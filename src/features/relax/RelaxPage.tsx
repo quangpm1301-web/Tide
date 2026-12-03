@@ -126,7 +126,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
   });
 
   return (
-    <div className="fixed inset-0 z-30 overflow-hidden select-none">
+    <div className="fixed inset-0 z-40 overflow-hidden select-none tide-view-enter">
       {/* Full-bleed Ocean Sanctuary Canvas */}
       <OceanCanvas
         night={preferences.oceanNight}
@@ -147,28 +147,35 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
       {/* Slide-out Glass Navigation Drawer (Edge-Hover OR Keyboard Button) */}
       {navDrawerOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Điều hướng rời chế độ Relax"
           className="fixed inset-0 z-50 flex"
           onClick={() => setNavDrawerOpen(false)}
         >
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-black/35 backdrop-blur-[2px] tide-drawer-backdrop"
+          />
           <aside
             onMouseLeave={() => setNavDrawerOpen(false)}
             onClick={(e) => e.stopPropagation()}
-            aria-label="Điều hướng rời chế độ Relax"
-            className="w-[244px] max-w-[80vw] h-full glass-panel-strong p-4 flex flex-col gap-2 shadow-2xl"
+            className="relative z-10 w-[264px] max-w-[82vw] h-full glass-panel-strong tide-drawer-panel p-4 flex flex-col gap-2 shadow-2xl"
           >
-            <div className="flex items-center justify-between px-1 mb-2">
-              <span className="font-title font-extrabold text-[22px] tracking-[-0.04em]">Tide</span>
+            <div className="flex items-center justify-between px-1.5 mb-3">
+              <span className="font-title font-extrabold text-[1.5rem] tracking-[-0.04em]">Tide</span>
               <button
                 type="button"
+                autoFocus
                 onClick={() => setNavDrawerOpen(false)}
                 aria-label="Đóng menu"
-                className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <nav className="space-y-1">
+            <nav className="space-y-1.5">
               {quickNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -179,9 +186,9 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                       setNavDrawerOpen(false);
                       setActiveSection(item.id);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                    className="w-full flex items-center gap-4 px-3.5 py-3 rounded-2xl text-[1.0625rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon className="w-5 h-5 shrink-0" />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -195,10 +202,10 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                   setNavDrawerOpen(false);
                   openSettings('appearance');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                className="w-full flex items-center gap-4 px-3.5 py-3 rounded-2xl text-[1.0625rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
               >
-                <Settings className="w-4 h-4 shrink-0" />
-                <span>Cài đặt & Sao lưu</span>
+                <Settings className="w-5 h-5 shrink-0" />
+                <span>Cài đặt</span>
               </button>
             </div>
           </aside>

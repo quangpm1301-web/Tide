@@ -248,58 +248,59 @@ export function App() {
         </div>
       )}
 
-      {/* Active View Container — gentle 185ms fade without touching continuous Ocean background */}
-      <div key={activeSection} className="tide-view-enter">
-        {activeSection === 'planner' && (
-          <PlannerPage
-            db={db}
-            preferences={preferences}
-            deviceSettings={device}
-            taskGroups={taskGroups}
-            workItems={workItems}
-            exceptions={workItemExceptions}
-          />
-        )}
+      {/* Full-Viewport Relax Sanctuary renders outside <main> flow wrapper */}
+      {activeSection === 'relax' ? (
+        <RelaxPage db={db} preferences={preferences} deviceSettings={device} />
+      ) : (
+        /* Active View Container — gentle 185ms fade without touching continuous Ocean background */
+        <div key={activeSection} className="tide-view-enter">
+          {activeSection === 'planner' && (
+            <PlannerPage
+              db={db}
+              preferences={preferences}
+              deviceSettings={device}
+              taskGroups={taskGroups}
+              workItems={workItems}
+              exceptions={workItemExceptions}
+            />
+          )}
 
-        {activeSection === 'quick-notes' && (
-          <QuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
-        )}
+          {activeSection === 'quick-notes' && (
+            <QuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
+          )}
 
-        {activeSection === 'projects' && (
-          <ProjectsPage
-            db={db}
-            projects={projects}
-            projectNodes={projectNodes}
-            motionEnabled={device.motionEnabled}
-          />
-        )}
+          {activeSection === 'projects' && (
+            <ProjectsPage
+              db={db}
+              projects={projects}
+              projectNodes={projectNodes}
+              motionEnabled={device.motionEnabled}
+            />
+          )}
 
-        {activeSection === 'finance' && (
-          <FinancePage
-            db={db}
-            funds={financeFunds}
-            transactions={financeTransactions}
-            budgets={financeMonthlyBudgets}
-          />
-        )}
+          {activeSection === 'finance' && (
+            <FinancePage
+              db={db}
+              funds={financeFunds}
+              transactions={financeTransactions}
+              budgets={financeMonthlyBudgets}
+            />
+          )}
 
-        {activeSection === 'relax' && (
-          <RelaxPage db={db} preferences={preferences} deviceSettings={device} />
-        )}
-
-        {activeSection === 'trash' && (
-          <TrashPage
-            db={db}
-            taskGroups={taskGroups}
-            workItems={workItems}
-            noteGroups={noteGroups}
-            quickNotes={quickNotes}
-            projects={projects}
-            projectNodes={projectNodes}
-            financeTransactions={financeTransactions}
-          />
-        )}
-      </div>
+          {activeSection === 'trash' && (
+            <TrashPage
+              db={db}
+              taskGroups={taskGroups}
+              workItems={workItems}
+              noteGroups={noteGroups}
+              quickNotes={quickNotes}
+              projects={projects}
+              projectNodes={projectNodes}
+              financeTransactions={financeTransactions}
+            />
+          )}
+        </div>
+      )}
 
       <SettingsModal
         db={db}

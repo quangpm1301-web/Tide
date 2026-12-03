@@ -249,6 +249,8 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
             <button
               type="button"
               onClick={toggleCollapse}
+              aria-label={collapsed ? 'Mở rộng menu' : 'Thu nhỏ menu'}
+              title={collapsed ? 'Mở rộng menu' : undefined}
               className="w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[0.875rem] font-medium opacity-75 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07] cursor-pointer"
             >
               {collapsed ? (

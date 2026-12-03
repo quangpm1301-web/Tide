@@ -169,24 +169,13 @@ textarea {
   border-right: 1px solid var(--line);
 }
 
-/* Compositor-only gentle view & tab reveal (150-185ms, respects reduced motion) */
+/* Compositor-only gentle view & tab reveal (pure opacity — never creates a transform containing block for fixed overlays!) */
 @keyframes tide-fade-in {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes tide-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -211,30 +200,27 @@ textarea {
 }
 
 .tide-view-enter {
-  animation: tide-fade-in var(--motion-base) var(--ease-tide) both;
+  animation: tide-fade-in var(--motion-base) var(--ease-tide);
 }
 
 .tide-toast-enter {
-  animation: tide-fade-in var(--motion-fast) var(--ease-tide) both;
+  animation: tide-fade-in var(--motion-fast) var(--ease-tide) backwards;
 }
 
 .tide-drawer-backdrop {
-  animation: tide-fade-in var(--motion-drawer) var(--ease-tide) both;
+  animation: tide-fade-in var(--motion-drawer) var(--ease-tide) backwards;
 }
 
 .tide-drawer-panel {
-  animation: tide-fade-in var(--motion-fast) var(--ease-tide) both;
+  animation: tide-fade-in var(--motion-fast) var(--ease-tide) backwards;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduced']) .tide-view-enter {
-    animation-name: tide-rise-in;
-  }
   :root:not([data-motion='reduced']) .tide-toast-enter {
     animation-name: tide-toast-pop;
   }
   :root:not([data-motion='reduced']) .tide-drawer-panel {
-    animation: tide-drawer-slide var(--motion-drawer) var(--ease-tide) both;
+    animation: tide-drawer-slide var(--motion-drawer) var(--ease-tide) backwards;
   }
 }
 

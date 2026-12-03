@@ -72,7 +72,7 @@ export function ProjectsPage({
   }
 
   return (
-    <div className="pb-24">
+    <div className="pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
           <h1 className="tide-page-title">Project</h1>
@@ -191,9 +191,9 @@ export function ProjectsPage({
         </div>
       )}
 
-      {/* Floating Bottom Quick-Capture Pill */}
-      <div className="fixed bottom-5 left-1/2 md:left-[calc(50%+132px)] -translate-x-1/2 z-30 w-[min(500px,calc(100vw-28px))]">
-        <div className="flex items-center gap-2 p-2 pl-4 rounded-full glass-panel-strong shadow-lg tide-focus-shell">
+      {/* Centered Sticky Bottom Quick-Capture Pill (always dead-center inside main regardless of sidebar state!) */}
+      <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto w-[min(520px,100%)] flex items-center gap-2 p-2 pl-4 rounded-full glass-panel-strong shadow-lg tide-focus-shell">
           <input
             type="text"
             value={newProjectTitle}

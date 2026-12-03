@@ -619,60 +619,62 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
         })}
       </div>
 
-      {/* Floating Bulk Selection Pill */}
+      {/* Centered Sticky Bulk Selection Pill */}
       {bulkMode && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-panel-strong shadow-lg">
-          <span className="text-[13px] font-semibold tabular-nums">
-            Đã chọn {selectedIds.size}
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedIds(new Set(activeNotes.map((n) => n.id)))}
-            className="text-[12.5px] font-semibold hover:underline cursor-pointer"
-          >
-            Tất cả
-          </button>
-          {selectedIds.size > 0 && (
-            <>
-              <select
-                aria-label="Chuyển các ghi chú đã chọn sang cột"
-                defaultValue=""
-                onChange={(e) => {
-                  if (e.target.value) void handleBulkMove(e.target.value);
-                }}
-                className="text-[12px] rounded-full px-2.5 py-1 border bg-white/85 dark:bg-slate-900/85 cursor-pointer"
-                style={{ borderColor: 'var(--line-strong)' }}
-              >
-                <option value="" disabled>
-                  Chuyển cột...
-                </option>
-                {activeColumns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+        <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-panel-strong shadow-lg tide-toast-enter">
+            <span className="text-[0.9375rem] font-semibold tabular-nums">
+              Đã chọn {selectedIds.size}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set(activeNotes.map((n) => n.id)))}
+              className="text-[0.875rem] font-semibold hover:underline cursor-pointer"
+            >
+              Tất cả
+            </button>
+            {selectedIds.size > 0 && (
+              <>
+                <select
+                  aria-label="Chuyển các ghi chú đã chọn sang cột"
+                  defaultValue=""
+                  onChange={(e) => {
+                    if (e.target.value) void handleBulkMove(e.target.value);
+                  }}
+                  className="text-[0.875rem] rounded-full px-3 py-1.5 border bg-white/85 dark:bg-slate-900/85 cursor-pointer"
+                  style={{ borderColor: 'var(--line-strong)' }}
+                >
+                  <option value="" disabled>
+                    Chuyển cột...
                   </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => void handleDeleteNotes([...selectedIds])}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[12px] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Xóa
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setBulkMode(false);
-              setSelectedIds(new Set());
-            }}
-            aria-label="Thoát chọn nhiều"
-            className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+                  {activeColumns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteNotes([...selectedIds])}
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[0.875rem] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Xóa
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setBulkMode(false);
+                setSelectedIds(new Set());
+              }}
+              aria-label="Thoát chọn nhiều"
+              className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
     </div>
