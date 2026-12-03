@@ -69,6 +69,24 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
   } = useUiStore();
   const { pick } = useI18n();
   const [quickCapture, setQuickCapture] = useState('');
+  const [mainGlide, setMainGlide] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 0,
+    visible: false,
+  });
+  const [utilGlide, setUtilGlide] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 0,
+    visible: false,
+  });
+
+  const updateGlide = (
+    setter: typeof setMainGlide,
+    el: HTMLElement | null
+  ) => {
+    if (!el) return;
+    setter({ top: el.offsetTop, height: el.offsetHeight, visible: true });
+  };
 
   const collapsed = deviceSettings.sidebarCollapsed;
 
@@ -136,7 +154,22 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
           </div>
         )}
 
-        <nav aria-label={pick('Chính', 'Primary')} className="space-y-1.5">
+        <nav
+          aria-label={pick('Chính', 'Primary')}
+          onMouseLeave={() => setMainGlide((g) => ({ ...g, visible: false }))}
+          className="relative space-y-1.5"
+        >
+          {!isMobile && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 rounded-2xl tide-glide-bg bg-black/[0.055] dark:bg-white/[0.08]"
+              style={{
+                transform: `translateY(${mainGlide.top}px)`,
+                height: `${mainGlide.height}px`,
+                opacity: mainGlide.visible ? 1 : 0,
+              }}
+            />
+          )}
           {mainNav.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -144,15 +177,17 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
               <button
                 key={item.id}
                 type="button"
+                onMouseEnter={(e) => {
+                  if (!isMobile && !active) updateGlide(setMainGlide, e.currentTarget);
+                  else if (active) setMainGlide((g) => ({ ...g, visible: false }));
+                }}
                 onClick={() => setActiveSection(item.id)}
                 title={isCompact ? item.label : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full flex items-center ${
+                className={`relative z-10 w-full flex items-center ${
                   isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
-                } py-3 rounded-2xl text-[1.125rem] leading-snug transition-colors cursor-pointer ${
-                  active
-                    ? 'shadow-sm font-[650]'
-                    : 'font-semibold opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                } py-3 rounded-2xl text-[1.125rem] leading-snug transition-colors cursor-pointer active:scale-[0.985] ${
+                  active ? 'shadow-sm font-[650]' : 'font-semibold opacity-90 hover:opacity-100'
                 }`}
                 style={
                   active
@@ -169,18 +204,35 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
 
         <div className="my-5 border-t" style={{ borderColor: 'var(--line)' }} />
 
-        <nav aria-label={pick('Tiện ích', 'Utilities')} className="space-y-1.5">
+        <nav
+          aria-label={pick('Tiện ích', 'Utilities')}
+          onMouseLeave={() => setUtilGlide((g) => ({ ...g, visible: false }))}
+          className="relative space-y-1.5"
+        >
+          {!isMobile && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 rounded-2xl tide-glide-bg bg-black/[0.055] dark:bg-white/[0.08]"
+              style={{
+                transform: `translateY(${utilGlide.top}px)`,
+                height: `${utilGlide.height}px`,
+                opacity: utilGlide.visible ? 1 : 0,
+              }}
+            />
+          )}
           <button
             type="button"
+            onMouseEnter={(e) => {
+              if (!isMobile && activeSection !== 'trash') updateGlide(setUtilGlide, e.currentTarget);
+              else if (activeSection === 'trash') setUtilGlide((g) => ({ ...g, visible: false }));
+            }}
             onClick={() => setActiveSection('trash')}
             title={isCompact ? pick('Thùng rác', 'Trash') : undefined}
             aria-current={activeSection === 'trash' ? 'page' : undefined}
-            className={`w-full flex items-center ${
+            className={`relative z-10 w-full flex items-center ${
               isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
-            } py-3 rounded-2xl text-[1.125rem] leading-snug transition-colors cursor-pointer ${
-              activeSection === 'trash'
-                ? 'shadow-sm font-[650]'
-                : 'font-semibold opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+            } py-3 rounded-2xl text-[1.125rem] leading-snug transition-colors cursor-pointer active:scale-[0.985] ${
+              activeSection === 'trash' ? 'shadow-sm font-[650]' : 'font-semibold opacity-90 hover:opacity-100'
             }`}
             style={
               activeSection === 'trash'
@@ -203,11 +255,12 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
 
           <button
             type="button"
+            onMouseEnter={(e) => !isMobile && updateGlide(setUtilGlide, e.currentTarget)}
             onClick={openSupport}
             title={isCompact ? pick('Ủng hộ', 'Support') : undefined}
-            className={`group w-full flex items-center ${
+            className={`group relative z-10 w-full flex items-center ${
               isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
-            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]`}
+            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer active:scale-[0.985] opacity-90 hover:opacity-100`}
           >
             <Heart className="w-[21px] h-[21px] shrink-0 text-rose-500 tide-heart-hover" strokeWidth={2} />
             {!isCompact && <span className="flex-1 text-left truncate">{pick('Ủng hộ', 'Support')}</span>}
@@ -215,11 +268,12 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
 
           <button
             type="button"
+            onMouseEnter={(e) => !isMobile && updateGlide(setUtilGlide, e.currentTarget)}
             onClick={() => openSettings('appearance')}
             title={isCompact ? pick('Cài đặt', 'Settings') : undefined}
-            className={`w-full flex items-center ${
+            className={`relative z-10 w-full flex items-center ${
               isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
-            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]`}
+            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer active:scale-[0.985] opacity-90 hover:opacity-100`}
           >
             <Settings className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
             {!isCompact && <span className="flex-1 text-left truncate">{pick('Cài đặt', 'Settings')}</span>}

@@ -597,3 +597,83 @@ select:not(.tide-bare-input):focus-visible {
 :root[data-motion='reduced'] .tide-bar-grow {
   animation-duration: 0.01ms !important;
 }
+
+/* Rolling digit strip (AnimatedNumber) */
+.tide-digit-strip {
+  transition: transform 420ms var(--ease-tide);
+  will-change: transform;
+}
+
+/* Gliding hover highlight backdrop (Highlight Grid pattern — 0 extra dependencies) */
+.tide-glide-bg {
+  transition:
+    transform 220ms var(--ease-tide),
+    height 220ms var(--ease-tide),
+    opacity 160ms ease;
+  will-change: transform, height, opacity;
+}
+
+/* Line Hover Link (subtle sliding hairline underline) */
+.tide-line-link {
+  position: relative;
+  display: inline-block;
+  text-decoration: none;
+}
+
+.tide-line-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background: currentColor;
+  border-radius: 9999px;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 220ms var(--ease-tide);
+}
+
+.tide-line-link:hover::after,
+.tide-line-link:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Subtle lofi audio equalizer bars for Relax mini-pill */
+@keyframes tide-eq-pulse {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.tide-eq-bar {
+  transform-origin: bottom center;
+  animation: tide-eq-pulse 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tide-digit-strip,
+  .tide-glide-bg,
+  .tide-line-link::after {
+    transition-duration: 0.01ms !important;
+  }
+  .tide-eq-bar {
+    animation: none !important;
+    transform: scaleY(0.65);
+  }
+}
+
+:root[data-motion='reduced'] .tide-digit-strip,
+:root[data-motion='reduced'] .tide-glide-bg,
+:root[data-motion='reduced'] .tide-line-link::after {
+  transition-duration: 0.01ms !important;
+}
+
+:root[data-motion='reduced'] .tide-eq-bar {
+  animation: none !important;
+  transform: scaleY(0.65);
+}

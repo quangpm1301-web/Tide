@@ -35,6 +35,7 @@ interface UiState {
   settingsOpen: boolean;
   settingsInitialTab: 'appearance' | 'backup';
   supportOpen: boolean;
+  commandOpen: boolean;
   language: TideLang;
   reviewModalOpen: boolean;
   workItemModal: WorkItemModalState;
@@ -55,6 +56,9 @@ interface UiState {
   closeSettings: () => void;
   openSupport: () => void;
   closeSupport: () => void;
+  openCommand: () => void;
+  closeCommand: () => void;
+  toggleCommand: () => void;
   setLanguage: (lang: TideLang) => void;
   openReviewModal: () => void;
   closeReviewModal: () => void;
@@ -80,6 +84,7 @@ export const useUiStore = create<UiState>((set) => ({
   settingsOpen: false,
   settingsInitialTab: 'appearance',
   supportOpen: false,
+  commandOpen: false,
   language: readStoredLanguage(),
   reviewModalOpen: false,
   workItemModal: {
@@ -118,6 +123,9 @@ export const useUiStore = create<UiState>((set) => ({
   closeSettings: () => set({ settingsOpen: false }),
   openSupport: () => set({ supportOpen: true, mobileDrawerOpen: false }),
   closeSupport: () => set({ supportOpen: false }),
+  openCommand: () => set({ commandOpen: true, mobileDrawerOpen: false }),
+  closeCommand: () => set({ commandOpen: false }),
+  toggleCommand: () => set((s) => ({ commandOpen: !s.commandOpen, mobileDrawerOpen: false })),
   setLanguage: (language) => {
     persistLanguage(language);
     set({ language });

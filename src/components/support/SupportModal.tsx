@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Coffee, Copy, ExternalLink, Heart, MessageCircle, Sparkles, X } from 'lucide-react';
+import { Check, Coffee, Copy, Download, ExternalLink, Heart, MessageCircle, Sparkles, X } from 'lucide-react';
 import { handleTabListKeyDown } from '../../lib/a11y';
 import { SOCIAL_LINKS, SUPPORT_INFO, useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
@@ -152,8 +152,8 @@ export function SupportModal() {
             </svg>
 
             <div className="relative z-10 grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-center">
-              {/* Crisp White QR Frame with corner scan brackets */}
-              <div className="mx-auto sm:mx-0">
+              {/* Crisp White QR Frame with corner scan brackets + Save QR */}
+              <div className="mx-auto sm:mx-0 flex flex-col items-center gap-2.5">
                 <div className="relative bg-white p-3.5 rounded-2xl shadow-md inline-block">
                   {/* Corner scan brackets */}
                   <span
@@ -190,6 +190,14 @@ export function SupportModal() {
                     className="w-44 h-44 object-contain rounded-lg block tide-view-enter"
                   />
                 </div>
+                <a
+                  href={isMb ? '/qr-mbbank.png' : '/qr-momo.png'}
+                  download={isMb ? 'tide-mbbank-qr.png' : 'tide-momo-qr.png'}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[0.75rem] font-semibold glass-panel hover:scale-[1.03] transition-transform"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {pick('Tải mã QR', 'Save QR')}
+                </a>
               </div>
 
               {/* Account Details & One-Click Copy */}

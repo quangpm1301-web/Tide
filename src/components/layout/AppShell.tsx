@@ -9,6 +9,7 @@ import {
   Menu,
   RefreshCw,
   RotateCcw,
+  Search,
   Settings,
 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
@@ -53,7 +54,7 @@ export function AppShell({
   onOpenSyncModal,
   children,
 }: AppShellProps) {
-  const { activeSection, mobileDrawerOpen, setMobileDrawerOpen, openSettings, showNotice } = useUiStore();
+  const { activeSection, mobileDrawerOpen, setMobileDrawerOpen, openSettings, openCommand, showNotice } = useUiStore();
   const { pick } = useI18n();
   const { localAvatarUrl } = useLocalAvatar(db);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -190,9 +191,34 @@ export function AppShell({
             <TideLogo />
           </div>
 
-          <div className="hidden md:block" />
+          <div className="hidden md:flex items-center">
+            <button
+              type="button"
+              onClick={openCommand}
+              aria-label={pick('Mở tìm nhanh và bảng lệnh (Ctrl+K)', 'Open Quick Search and Command Palette (Ctrl+K)')}
+              className="inline-flex items-center gap-2.5 pl-3.5 pr-2.5 py-2 rounded-full text-[0.875rem] font-medium glass-panel cursor-pointer hover:scale-[1.015] active:scale-[0.985] transition-transform"
+              style={{ color: 'var(--muted)' }}
+            >
+              <Search className="w-4 h-4 opacity-75 shrink-0" />
+              <span>{pick('Tìm nhanh...', 'Quick search...')}</span>
+              <kbd
+                className="ml-2 px-2 py-0.5 rounded-full text-[0.75rem] font-bold border"
+                style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)', color: 'var(--ink)' }}
+              >
+                ⌘K
+              </kbd>
+            </button>
+          </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCommand}
+              aria-label={pick('Tìm nhanh (Ctrl+K)', 'Quick search (Ctrl+K)')}
+              className="md:hidden w-9 h-9 rounded-full flex items-center justify-center glass-panel cursor-pointer active:scale-95 transition-transform"
+            >
+              <Search className="w-4 h-4" />
+            </button>
             <LanguageToggle size="sm" />
 
             {/* Sync Status & Conflict Pill */}
@@ -388,16 +414,16 @@ export function AppShell({
         >
           <span>{pick('Tide — Không gian làm việc tĩnh lặng', 'Tide — Calm Productivity Workspace')}</span>
           <nav aria-label={pick('Thông tin và hỗ trợ', 'Information and support')} className="flex flex-wrap items-center gap-4">
-            <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4">
+            <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="tide-line-link">
               Facebook
             </a>
-            <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4">
+            <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="tide-line-link">
               Instagram
             </a>
-            <a href="/help" className="hover:underline underline-offset-4">
+            <a href="/help" className="tide-line-link">
               {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
             </a>
-            <a href="/privacy" className="hover:underline underline-offset-4">
+            <a href="/privacy" className="tide-line-link">
               {pick('Quyền riêng tư', 'Privacy')}
             </a>
           </nav>

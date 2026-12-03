@@ -4,6 +4,7 @@ import { computeMonthlyFinanceSummary, formatVnd } from '../../domain/finance';
 import { handleTabListKeyDown } from '../../lib/a11y';
 import { formatYearMonthLabel, localizeDefaultName, useI18n } from '../../lib/i18n';
 import type { FinanceTransaction } from '../../types/models';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 
 export type FinanceChartType = 'line' | 'pie' | 'bar';
 
@@ -373,7 +374,7 @@ export function FinanceChartsPanel({
                       : pick('Tổng thu', 'Total Income')}
                   </span>
                   <span className="font-title font-extrabold text-[1rem] tabular-nums mt-0.5 leading-tight">
-                    {formatVnd(activePieSlice ? activePieSlice.amount : pieSlices.total)}
+                    <AnimatedNumber value={formatVnd(activePieSlice ? activePieSlice.amount : pieSlices.total)} />
                   </span>
                   {activePieSlice && (
                     <span className="text-[0.75rem] font-bold tabular-nums mt-0.5" style={{ color: activePieSlice.color }}>

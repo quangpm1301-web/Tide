@@ -15,6 +15,7 @@ import {
 import { AppShell } from './components/layout/AppShell';
 import { UndoToast } from './components/ui/UndoToast';
 import { SupportModal } from './components/support/SupportModal';
+import { CommandPalette } from './components/command/CommandPalette';
 import { SyncStatusModal } from './components/sync/SyncStatusModal';
 import { GuestImportModal } from './components/sync/GuestImportModal';
 import { PlannerPage } from './features/planner/PlannerPage';
@@ -38,10 +39,22 @@ export function App() {
   // Strict multi-account IndexedDB isolation: tide_db_guest vs tide_db_user_<uid>
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
-  const { activeSection, notice, clearNotice, showNotice } = useUiStore();
+  const { activeSection, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
+
+  // Global Ctrl/Cmd + K shortcut to open Tide Command Palette
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        toggleCommand();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleCommand]);
 
   // Keep RelaxPage mounted briefly during exit so Sidebar glides back in & HUD fades smoothly
   useEffect(() => {
@@ -412,6 +425,15 @@ export function App() {
       )}
 
       <SupportModal />
+
+      <CommandPalette
+        db={db}
+        preferences={preferences}
+        workItems={workItems}
+        quickNotes={quickNotes}
+        projects={projects}
+        financeTransactions={financeTransactions}
+      />
 
       <UndoToast db={db} />
     </AppShell>

@@ -38,6 +38,7 @@ import {
   type FinanceTxKind,
 } from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { FinanceChartsPanel } from './FinanceChartsPanel';
 
 type FinanceTab = 'overview' | 'monthly' | 'funds';
@@ -687,7 +688,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 {pick('Tổng tài sản', 'Total Net Worth')}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
-                {formatVnd(totalNetWorthVnd)}
+                <AnimatedNumber value={formatVnd(totalNetWorthVnd)} />
               </div>
               <div className="text-[12px] mt-1.5 opacity-85">
                 {pick(`${funds.length} quỹ (${activeFunds.length} đang dùng)`, `${funds.length} funds (${activeFunds.length} active)`)}
@@ -702,7 +703,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 {pick('Thu', 'Income')} {formatYearMonthLabel(yearMonth, lang)}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
-                {formatVnd(monthSummary.totalIncomeVnd)}
+                <AnimatedNumber value={formatVnd(monthSummary.totalIncomeVnd)} />
               </div>
               <div className="text-[12px] mt-1.5 opacity-85">
                 {pick('Tổng thu nhập trong tháng', 'Total income this month')}
@@ -717,7 +718,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 {pick('Chi ròng tháng này', 'Net Expense')}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
-                {formatVnd(monthSummary.netExpenseVnd)}
+                <AnimatedNumber value={formatVnd(monthSummary.netExpenseVnd)} />
               </div>
               <div className="text-[12px] mt-1.5 opacity-90 tabular-nums">
                 {monthSummary.totalRefundVnd > 0n
@@ -737,7 +738,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 {pick('Tiết kiệm ròng', 'Net Savings')}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
-                {formatVnd(monthSummary.netSavingsVnd)}
+                <AnimatedNumber value={formatVnd(monthSummary.netSavingsVnd)} />
               </div>
               <div className="text-[12px] mt-1.5 opacity-85 tabular-nums">
                 {monthSummary.totalIncomeVnd > 0n

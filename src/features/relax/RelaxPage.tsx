@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
+  ChevronDown,
+  ChevronUp,
   CloudDrizzle,
   CloudRain,
   CloudRainWind,
@@ -51,6 +53,7 @@ export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: 
   const [rainMode, setRainMode] = useState<RainMode>('drizzle');
   const [wind, setWind] = useState(30);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [dockCompact, setDockCompact] = useState(false);
   const [showClock, setShowClock] = useState(true);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
@@ -281,13 +284,81 @@ export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: 
         </div>
       )}
 
-      {/* Bottom Floating Sanctuary Control Dock (glides up smoothly) */}
+      {/* Bottom Floating Sanctuary Control Dock (Full OR Collapsible Mini Glass Pill) */}
       {controlsVisible && (
-        <div className="fixed bottom-5 left-1/2 z-40 w-[min(740px,calc(100vw-24px))] tide-relax-dock">
-          <div className="rounded-3xl p-4 glass-panel-strong space-y-3.5">
+        <div
+          className={`fixed bottom-5 left-1/2 z-40 tide-relax-dock ${
+            dockCompact ? 'w-auto max-w-[calc(100vw-24px)]' : 'w-[min(740px,calc(100vw-24px))]'
+          }`}
+        >
+          {dockCompact ? (
+            <div className="rounded-full px-3.5 py-2 glass-panel-strong flex items-center gap-2.5 shadow-lg tide-view-enter">
+              <button
+                type="button"
+                onClick={() => void updateDevice({ audioEnabled: !deviceSettings.audioEnabled })}
+                aria-pressed={deviceSettings.audioEnabled}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-transform active:scale-95"
+                style={
+                  deviceSettings.audioEnabled
+                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                    : { background: 'var(--soft)', border: '1px solid var(--line-strong)' }
+                }
+              >
+                {deviceSettings.audioEnabled ? (
+                  <>
+                    <span className="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+                      <span className="w-[2.5px] h-3 rounded-full bg-current tide-eq-bar" style={{ animationDelay: '0ms' }} />
+                      <span className="w-[2.5px] h-3.5 rounded-full bg-current tide-eq-bar" style={{ animationDelay: '180ms' }} />
+                      <span className="w-[2.5px] h-2.5 rounded-full bg-current tide-eq-bar" style={{ animationDelay: '340ms' }} />
+                    </span>
+                    <span>{pick('Đang phát', 'Playing')}</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="w-3.5 h-3.5" />
+                    <span>{pick('Âm thanh', 'Sound')}</span>
+                  </>
+                )}
+              </button>
+
+              {(() => {
+                const activeLvl = RAIN_LEVELS.find((l) => l.id === rainMode) ?? RAIN_LEVELS[0]!;
+                const ActiveIcon = activeLvl.icon;
+                return (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold"
+                    style={{ color: 'var(--muted)', background: 'var(--soft)' }}
+                  >
+                    <ActiveIcon className="w-3.5 h-3.5" />
+                    <span>{pick(activeLvl.vi, activeLvl.en)}</span>
+                  </span>
+                );
+              })()}
+
+              <button
+                type="button"
+                onClick={() => void toggleNight()}
+                aria-label={preferences.oceanNight ? pick('Chuyển sang Biển ngày', 'Switch to Ocean Day') : pick('Chuyển sang Biển đêm', 'Switch to Ocean Night')}
+                className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+              >
+                {preferences.oceanNight ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDockCompact(false)}
+                aria-label={pick('Mở rộng bảng điều khiển', 'Expand relax controls')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[12px] font-semibold hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <ChevronUp className="w-4 h-4" />
+                <span className="hidden sm:inline">{pick('Mở rộng', 'Expand')}</span>
+              </button>
+            </div>
+          ) : (
+          <div className="rounded-3xl p-4 glass-panel-strong space-y-3.5 tide-view-enter">
             {/* Row 1: 5 Rain Levels */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mức mưa">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={pick('Mức mưa', 'Rain level')}>
                 {RAIN_LEVELS.map((lvl) => {
                   const Icon = lvl.icon;
                   const active = rainMode === lvl.id;
@@ -316,6 +387,16 @@ export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: 
               </div>
 
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDockCompact(true)}
+                  aria-label={pick('Thu gọn thanh điều khiển thành viên thuốc nhỏ', 'Collapse controls into mini pill')}
+                  title={pick('Thu gọn', 'Minimize')}
+                  className="p-2 rounded-full border cursor-pointer hover:bg-black/6 dark:hover:bg-white/10"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => void toggleNight()}
@@ -432,6 +513,7 @@ export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: 
               </div>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

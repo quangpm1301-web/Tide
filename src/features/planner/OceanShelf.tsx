@@ -62,6 +62,11 @@ export function OceanShelf({
   const [editingGroupName, setEditingGroupName] = useState('');
   const [menuGroupId, setMenuGroupId] = useState<string | null>(null);
   const [colorPickerGroupId, setColorPickerGroupId] = useState<string | null>(null);
+  const [groupGlide, setGroupGlide] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 0,
+    visible: false,
+  });
   const shelfRef = useRef<HTMLElement>(null);
   const lastMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -363,7 +368,19 @@ export function OceanShelf({
               </div>
             )}
 
-            <ul className="space-y-1">
+            <ul
+              onMouseLeave={() => setGroupGlide((g) => ({ ...g, visible: false }))}
+              className="relative space-y-1"
+            >
+              <li
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 rounded-2xl tide-glide-bg bg-white/65 dark:bg-slate-900/55"
+                style={{
+                  transform: `translateY(${groupGlide.top}px)`,
+                  height: `${groupGlide.height}px`,
+                  opacity: groupGlide.visible ? 1 : 0,
+                }}
+              />
               {activeGroups.map((group, idx) => {
                 const count = activeTasks.filter(
                   (t) => t.groupId === group.id && !t.completed
@@ -373,12 +390,24 @@ export function OceanShelf({
                 const menuOpen = menuGroupId === group.id;
 
                 return (
-                  <li key={group.id} className="relative">
+                  <li
+                    key={group.id}
+                    onMouseEnter={(e) => {
+                      if (!selected) {
+                        setGroupGlide({
+                          top: e.currentTarget.offsetTop,
+                          height: e.currentTarget.offsetHeight,
+                          visible: true,
+                        });
+                      } else {
+                        setGroupGlide((g) => ({ ...g, visible: false }));
+                      }
+                    }}
+                    className="relative z-10"
+                  >
                     <div
                       className={`group flex items-center gap-2.5 px-3 py-2 rounded-2xl transition-colors ${
-                        selected
-                          ? 'bg-white/85 dark:bg-slate-900/80 shadow-xs'
-                          : 'hover:bg-white/55 dark:hover:bg-slate-900/45'
+                        selected ? 'bg-white/88 dark:bg-slate-900/82 shadow-xs' : ''
                       }`}
                     >
                       {/* Color Halo Dot */}
