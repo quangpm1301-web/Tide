@@ -655,21 +655,6 @@ select:not(.tide-bare-input):focus-visible {
   animation: tide-eq-pulse 900ms ease-in-out infinite;
 }
 
-/* Smooth clockwise spinning vinyl record (pauses in place via animation-play-state) */
-@keyframes tide-vinyl-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.tide-vinyl-spin {
-  animation: tide-vinyl-spin 14s linear infinite;
-  will-change: transform;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tide-digit-strip,
   .tide-glide-bg,
@@ -679,9 +664,6 @@ select:not(.tide-bare-input):focus-visible {
   .tide-eq-bar {
     animation: none !important;
     transform: scaleY(0.65);
-  }
-  .tide-vinyl-spin {
-    animation: none !important;
   }
 }
 
@@ -694,8 +676,4 @@ select:not(.tide-bare-input):focus-visible {
 :root[data-motion='reduced'] .tide-eq-bar {
   animation: none !important;
   transform: scaleY(0.65);
-}
-
-:root[data-motion='reduced'] .tide-vinyl-spin {
-  animation: none !important;
 }

@@ -17,6 +17,12 @@ import {
   fetchSpotifyOembedArtwork,
   spotifyUriToOpenUrl,
 } from '../../lib/spotifyArtwork';
+import {
+  normalizeAngle,
+  shortestAngleDelta,
+  stepVinylPhysics,
+  VINYL_AUTO_SPIN_DEG_PER_SEC,
+} from '../../lib/vinylPhysics';
 import { parseSpotifyPlaylistUrl } from '../../lib/spotifyPlaylists';
 
 describe('Spotify Playlist URL parsing & validation', () => {
@@ -263,5 +269,71 @@ describe('Spotify Vinyl Artwork oEmbed Resolver', () => {
     });
     expect(second).toEqual(first);
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Interactive Vinyl Physics (0°/360° wrapping, inertia, reduced-motion)', () => {
+  it('computes shortest signed delta across the 0°/360° and -180°/+180° seam without jumping', () => {
+    expect(shortestAngleDelta(355, 5)).toBe(10);
+    expect(shortestAngleDelta(5, 355)).toBe(-10);
+    expect(shortestAngleDelta(175, -175)).toBe(10);
+    expect(shortestAngleDelta(-175, 175)).toBe(-10);
+    expect(normalizeAngle(-15)).toBe(345);
+    expect(normalizeAngle(375)).toBe(15);
+  });
+
+  it('blends flick inertia smoothly back into steady clockwise auto-spin when playing', () => {
+    let state = { angle: 120, velocity: 260 };
+    for (let i = 0; i < 120; i++) {
+      const next = stepVinylPhysics({
+        angle: state.angle,
+        velocity: state.velocity,
+        dtSec: 1 / 60,
+        isPlaying: true,
+        reducedMotion: false,
+      });
+      expect(next.shouldContinue).toBe(true);
+      state = { angle: next.angle, velocity: next.velocity };
+    }
+    expect(state.velocity).toBeCloseTo(VINYL_AUTO_SPIN_DEG_PER_SEC, 0);
+  });
+
+  it('decelerates flick inertia cleanly to a full stop and halts rAF when paused', () => {
+    let angle = 45;
+    let velocity = 180;
+    let shouldContinue = true;
+    let frames = 0;
+
+    while (shouldContinue && frames < 300) {
+      const next = stepVinylPhysics({
+        angle,
+        velocity,
+        dtSec: 1 / 60,
+        isPlaying: false,
+        reducedMotion: false,
+      });
+      angle = next.angle;
+      velocity = next.velocity;
+      shouldContinue = next.shouldContinue;
+      frames++;
+    }
+
+    expect(shouldContinue).toBe(false);
+    expect(velocity).toBe(0);
+    expect(frames).toBeGreaterThan(20);
+    expect(frames).toBeLessThan(200);
+  });
+
+  it('disables auto-spin and inertia under reduced motion while preserving current angle', () => {
+    const res = stepVinylPhysics({
+      angle: 137.5,
+      velocity: 300,
+      dtSec: 1 / 60,
+      isPlaying: true,
+      reducedMotion: true,
+    });
+    expect(res.angle).toBe(137.5);
+    expect(res.velocity).toBe(0);
+    expect(res.shouldContinue).toBe(false);
   });
 });

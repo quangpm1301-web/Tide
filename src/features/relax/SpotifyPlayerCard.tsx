@@ -107,8 +107,9 @@ export function SpotifyPlayerCard({
   const [embedStatus, setEmbedStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [embedPlaying, setEmbedPlaying] = useState(false);
   const [playlistActivated, setPlaylistActivated] = useState(false);
-  const [activeEmbedUri, setActiveEmbedUri] = useState<string | null>(null);
-  const [embedArtworkUrl, setEmbedArtworkUrl] = useState<string | null>(null);
+  const [activeTrackUri, setActiveTrackUri] = useState<string | null>(null);
+  const [playlistArtworkUrl, setPlaylistArtworkUrl] = useState<string | null>(null);
+  const [trackArtworkUrl, setTrackArtworkUrl] = useState<string | null>(null);
   const [embedArtworkTitle, setEmbedArtworkTitle] = useState<string | null>(null);
   const embedHostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
@@ -238,7 +239,7 @@ export function SpotifyPlayerCard({
               markReady();
               setEmbedPlaying(!evt.data.isPaused);
               if (evt.data.playingURI) {
-                setActiveEmbedUri(evt.data.playingURI);
+                setActiveTrackUri(evt.data.playingURI);
               }
             });
 
@@ -247,7 +248,7 @@ export function SpotifyPlayerCard({
               markReady();
               setEmbedPlaying(true);
               if (evt.data.playingURI) {
-                setActiveEmbedUri(evt.data.playingURI);
+                setActiveTrackUri(evt.data.playingURI);
               }
             });
           }
@@ -267,7 +268,8 @@ export function SpotifyPlayerCard({
 
   // Switch playlist using loadEntity() on the SAME controller (never auto-plays!)
   useEffect(() => {
-    setActiveEmbedUri(selectedPlaylist?.uri ?? null);
+    setActiveTrackUri(null);
+    setTrackArtworkUrl(null);
     const ctrl = controllerRef.current;
     if (!ctrl || !selectedPlaylist) return;
     if (loadedUriRef.current === selectedPlaylist.uri) return;
@@ -287,18 +289,39 @@ export function SpotifyPlayerCard({
     }
   }, [selectedPlaylist?.uri]);
 
-  // Resolve current track / playlist artwork via public Spotify oEmbed when expanded in Playlist mode
-  const artworkTargetUri = activeEmbedUri ?? selectedPlaylist?.uri ?? null;
+  // Resolve playlist fallback artwork via public Spotify oEmbed when expanded in Playlist mode
   useEffect(() => {
-    if (!expanded || mode !== 'playlist' || !artworkTargetUri) return;
+    const uri = selectedPlaylist?.uri;
+    if (!expanded || mode !== 'playlist' || !uri) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
     let cancelled = false;
-    void fetchSpotifyOembedArtwork(artworkTargetUri).then((meta) => {
+    void fetchSpotifyOembedArtwork(uri).then((meta) => {
       if (cancelled) return;
-      if (meta.thumbnailUrl) {
-        setEmbedArtworkUrl(meta.thumbnailUrl);
+      setPlaylistArtworkUrl(meta.thumbnailUrl);
+      if (meta.title && !activeTrackUri) {
+        setEmbedArtworkTitle(meta.title);
       }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, mode, selectedPlaylist?.uri, activeTrackUri]);
+
+  // Resolve currently playing track artwork (falls back to playlistArtworkUrl if unavailable)
+  useEffect(() => {
+    if (!expanded || mode !== 'playlist' || !activeTrackUri) return;
+    if (activeTrackUri === selectedPlaylist?.uri) {
+      setTrackArtworkUrl(null);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    let cancelled = false;
+    void fetchSpotifyOembedArtwork(activeTrackUri).then((meta) => {
+      if (cancelled) return;
+      setTrackArtworkUrl(meta.thumbnailUrl);
       if (meta.title) {
         setEmbedArtworkTitle(meta.title);
       }
@@ -307,7 +330,7 @@ export function SpotifyPlayerCard({
     return () => {
       cancelled = true;
     };
-  }, [expanded, mode, artworkTargetUri]);
+  }, [expanded, mode, activeTrackUri, selectedPlaylist?.uri]);
 
   // Clean up controller ONLY when leaving Relax completely (unmount)
   useEffect(() => {
@@ -535,20 +558,23 @@ export function SpotifyPlayerCard({
       ? Math.min(100, Math.round((liveProgressMs / nowPlayingTrack.durationMs) * 100))
       : 0;
 
-  const vinylArtworkUrl = mode === 'now-playing' ? (nowPlayingTrack?.coverUrl ?? null) : embedArtworkUrl;
+  const vinylArtworkUrl = mode === 'now-playing' ? (nowPlayingTrack?.coverUrl ?? null) : trackArtworkUrl;
+  const vinylFallbackArtworkUrl = mode === 'now-playing' ? null : playlistArtworkUrl;
   const vinylArtworkAlt =
     mode === 'now-playing'
       ? nowPlayingTrack
         ? `${nowPlayingTrack.title} - ${nowPlayingTrack.artists}`
-        : pick('Đĩa than Spotify', 'Spotify Vinyl Record')
-      : embedArtworkTitle || selectedPlaylist?.name || pick('Đĩa than Spotify', 'Spotify Vinyl Record');
+        : pick('Đĩa vinyl Spotify', 'Spotify Vinyl Record')
+      : embedArtworkTitle || selectedPlaylist?.name || pick('Đĩa vinyl Spotify', 'Spotify Vinyl Record');
+  const showVinylInCard =
+    mode === 'playlist' ? Boolean(selectedPlaylist) : Boolean(nowPlayingTrack);
 
   return (
     <aside
       aria-label={pick('Trình phát Spotify cho Thư giãn', 'Spotify Player for Relax')}
-      className="fixed top-16 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-[356px] max-w-[calc(100vw-24px)] pointer-events-none tide-relax-top"
+      className="fixed top-16 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-[356px] max-w-[calc(100vw-24px)] pointer-events-auto tide-relax-top"
     >
-      <div className="pointer-events-auto rounded-[24px] glass-panel-strong shadow-lg overflow-hidden transition-all duration-200">
+      <div className="rounded-[24px] glass-panel-strong shadow-lg overflow-hidden transition-all duration-200">
         {/* Compact Header Bar (Always Visible — Collapsed & Expanded) */}
         <div className="px-3.5 py-2.5 flex items-center gap-2.5">
           {/* Leading Artwork / Disc Icon */}
@@ -666,11 +692,11 @@ export function SpotifyPlayerCard({
           </div>
         </div>
 
-        {/* Expanded Body (Scrollable inside 390x844 safe viewport budget; hosts persistent single EmbedController) */}
+        {/* Expanded Body (Scrollable inside safe viewport budget; hosts persistent single EmbedController & Vinyl) */}
         <div
           className={`transition-all duration-200 ${
             expanded
-              ? 'max-h-[min(560px,calc(100dvh-250px))] sm:max-h-[min(580px,calc(100dvh-210px))] opacity-100 border-t overflow-y-auto'
+              ? 'max-h-[min(680px,calc(100dvh-210px))] sm:max-h-[min(700px,calc(100dvh-165px))] opacity-100 border-t overflow-y-auto overflow-x-hidden'
               : 'max-h-0 opacity-0 overflow-hidden pointer-events-none'
           }`}
           style={{ borderColor: 'var(--line)' }}
@@ -1141,7 +1167,7 @@ export function SpotifyPlayerCard({
           <div
             className={
               expanded && mode === 'playlist' && selectedPlaylist && embedStatus !== 'error'
-                ? 'px-3.5 pb-3.5 pt-0.5'
+                ? 'px-3.5 pt-0.5'
                 : 'h-0 overflow-hidden opacity-0 pointer-events-none'
             }
             aria-hidden={!(expanded && mode === 'playlist')}
@@ -1151,19 +1177,20 @@ export function SpotifyPlayerCard({
               className="w-full min-h-[152px] rounded-2xl overflow-hidden bg-black/5 dark:bg-white/5"
             />
           </div>
+
+          {/* Interactive Decorative Vinyl inside the same card, 24px below the Spotify player */}
+          {showVinylInCard && (
+            <div className="mt-6 pb-5 px-3.5 flex justify-center">
+              <SpinningVinyl
+                artworkUrl={vinylArtworkUrl}
+                fallbackArtworkUrl={vinylFallbackArtworkUrl}
+                artworkAlt={vinylArtworkAlt}
+                isPlaying={expanded && showActiveRhythm}
+              />
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Spinning Vinyl Record directly below the playlist panel, centered in the empty space */}
-      {expanded && (
-        <div className="mt-1 sm:mt-2 flex justify-center tide-view-enter">
-          <SpinningVinyl
-            artworkUrl={vinylArtworkUrl}
-            artworkAlt={vinylArtworkAlt}
-            isPlaying={showActiveRhythm}
-          />
-        </div>
-      )}
     </aside>
   );
 }
