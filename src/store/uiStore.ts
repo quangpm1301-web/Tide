@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persistLanguage, readStoredLanguage, type TideLang } from '../lib/i18n';
 import type { UndoSnapshot, WorkItemKind } from '../types/models';
 
 export type NavSection = 'planner' | 'trash' | 'quick-notes' | 'projects' | 'relax' | 'finance';
@@ -33,6 +34,8 @@ interface UiState {
   mobileDrawerOpen: boolean;
   settingsOpen: boolean;
   settingsInitialTab: 'appearance' | 'backup';
+  supportOpen: boolean;
+  language: TideLang;
   reviewModalOpen: boolean;
   workItemModal: WorkItemModalState;
   activeUndo: UndoSnapshot | null;
@@ -50,6 +53,9 @@ interface UiState {
   setMobileDrawerOpen: (open: boolean) => void;
   openSettings: (tab?: 'appearance' | 'backup') => void;
   closeSettings: () => void;
+  openSupport: () => void;
+  closeSupport: () => void;
+  setLanguage: (lang: TideLang) => void;
   openReviewModal: () => void;
   closeReviewModal: () => void;
   openWorkItemModal: (opts: Partial<Omit<WorkItemModalState, 'open'>>) => void;
@@ -73,6 +79,8 @@ export const useUiStore = create<UiState>((set) => ({
   mobileDrawerOpen: false,
   settingsOpen: false,
   settingsInitialTab: 'appearance',
+  supportOpen: false,
+  language: readStoredLanguage(),
   reviewModalOpen: false,
   workItemModal: {
     open: false,
@@ -108,6 +116,12 @@ export const useUiStore = create<UiState>((set) => ({
   openSettings: (tab = 'appearance') =>
     set({ settingsOpen: true, settingsInitialTab: tab, mobileDrawerOpen: false }),
   closeSettings: () => set({ settingsOpen: false }),
+  openSupport: () => set({ supportOpen: true, mobileDrawerOpen: false }),
+  closeSupport: () => set({ supportOpen: false }),
+  setLanguage: (language) => {
+    persistLanguage(language);
+    set({ language });
+  },
   openReviewModal: () => set({ reviewModalOpen: true }),
   closeReviewModal: () => set({ reviewModalOpen: false }),
   openWorkItemModal: (opts) =>

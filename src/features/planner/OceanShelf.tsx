@@ -17,6 +17,7 @@ import { todayLocalDate } from '../../domain/recurrence';
 import { deleteTaskGroupWithUndo } from '../../domain/trash';
 import { maybeEnqueueDeleteTaskGroup, maybeEnqueueTaskGroup } from '../../lib/plannerOutboxHook';
 import { handleMenuKeyDown, handleTabListKeyDown } from '../../lib/a11y';
+import { localizeDefaultName, useI18n } from '../../lib/i18n';
 import { useUiStore, type ReminderBucket } from '../../store/uiStore';
 import {
   STAGE_SWATCHES,
@@ -53,6 +54,7 @@ export function OceanShelf({
     setActiveUndo,
     showNotice,
   } = useUiStore();
+  const { lang, pick } = useI18n();
 
   const [addingGroup, setAddingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -206,11 +208,11 @@ export function OceanShelf({
   };
 
   const reminderBuckets: { id: ReminderBucket; label: string; color: string; count: number }[] = [
-    { id: 'overdue', label: 'Quá hạn', color: '#e05a47', count: overdueCount },
-    { id: 'today', label: 'Hôm nay', color: '#3b6b88', count: todayCount },
-    { id: 'important', label: 'Quan trọng', color: '#eab308', count: importantCount },
-    { id: 'upcoming', label: 'Sắp tới', color: '#1d8a99', count: upcomingCount },
-    { id: 'completed', label: 'Đã hoàn thành', color: '#10b981', count: completedRemindersCount },
+    { id: 'overdue', label: pick('Quá hạn', 'Overdue'), color: '#e05a47', count: overdueCount },
+    { id: 'today', label: pick('Hôm nay', 'Today'), color: '#3b6b88', count: todayCount },
+    { id: 'important', label: pick('Quan trọng', 'Important'), color: '#eab308', count: importantCount },
+    { id: 'upcoming', label: pick('Sắp tới', 'Upcoming'), color: '#1d8a99', count: upcomingCount },
+    { id: 'completed', label: pick('Đã hoàn thành', 'Completed'), color: '#10b981', count: completedRemindersCount },
   ];
 
   // Unscheduled backlog tasks for quick visibility
@@ -253,7 +255,7 @@ export function OceanShelf({
         {/* Top Segmented Pill: Công việc | Lời nhắc */}
         <div
           role="tablist"
-          aria-label="Phân mục Kế hoạch"
+          aria-label={pick('Phân mục Kế hoạch', 'Planner category')}
           onKeyDown={(e) => handleTabListKeyDown(e, ['tasks', 'reminders'] as const, shelfTab, setShelfTab)}
           className="grid grid-cols-2 p-1 rounded-full border mb-5"
           style={{
@@ -274,7 +276,7 @@ export function OceanShelf({
                 : { color: 'var(--muted)' }
             }
           >
-            Công việc
+            {pick('Công việc', 'Tasks')}
           </button>
           <button
             type="button"
@@ -289,7 +291,7 @@ export function OceanShelf({
                 : { color: 'var(--muted)' }
             }
           >
-            Lời nhắc
+            {pick('Lời nhắc', 'Reminders')}
           </button>
         </div>
 
@@ -306,7 +308,7 @@ export function OceanShelf({
                     : 'opacity-75 hover:opacity-100'
                 }`}
               >
-                Tất cả ({activeTasks.filter((t) => !t.completed).length})
+                {pick('Tất cả', 'All')} ({activeTasks.filter((t) => !t.completed).length})
               </button>
 
               <button
@@ -315,7 +317,7 @@ export function OceanShelf({
                 className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold px-3 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Thêm nhóm
+                {pick('Thêm nhóm', 'Add Group')}
               </button>
             </div>
 
@@ -334,7 +336,7 @@ export function OceanShelf({
                       setNewGroupName('');
                     }
                   }}
-                  placeholder="Tên nhóm mới..."
+                  placeholder={pick('Tên nhóm mới...', 'New group name...')}
                   autoFocus
                   className="flex-1 min-w-0 rounded-xl px-3.5 py-2 text-[1rem] border bg-white/90 dark:bg-slate-900/85"
                   style={{ borderColor: 'var(--line-strong)' }}
@@ -345,7 +347,7 @@ export function OceanShelf({
                   className="px-3.5 py-2 rounded-xl text-[0.9375rem] font-semibold cursor-pointer shrink-0"
                   style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                 >
-                  Lưu
+                  {pick('Lưu', 'Save')}
                 </button>
                 <button
                   type="button"
@@ -353,7 +355,7 @@ export function OceanShelf({
                     setAddingGroup(false);
                     setNewGroupName('');
                   }}
-                  aria-label="Hủy tạo nhóm"
+                  aria-label={pick('Hủy tạo nhóm', 'Cancel creating group')}
                   className="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
@@ -424,14 +426,14 @@ export function OceanShelf({
                           onClick={() =>
                             setSelectedTaskGroupId(selected ? null : group.id)
                           }
-                          className="flex-1 flex items-center gap-2 text-left text-[1.0625rem] font-semibold cursor-pointer min-w-0 py-0.5"
+                          className="flex-1 flex items-center justify-between gap-2 text-left text-[1.0625rem] font-semibold cursor-pointer min-w-0 py-0.5"
                         >
-                          <span className="truncate">{group.name}</span>
+                          <span className="truncate">{localizeDefaultName(group.name, lang)}</span>
                           <span
-                            className="tabular-nums text-[0.875rem] font-medium shrink-0"
-                            style={{ color: 'var(--muted)' }}
+                            className="tabular-nums text-[0.875rem] font-semibold shrink-0 px-2 py-0.5 rounded-full"
+                            style={{ color: 'var(--muted)', background: 'var(--soft)' }}
                           >
-                            · {count}
+                            {count}
                           </span>
                         </button>
                       )}
@@ -478,7 +480,7 @@ export function OceanShelf({
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
                         >
                           <Palette className="w-4 h-4 opacity-75" />
-                          Đổi màu nhóm
+                          {pick('Đổi màu nhóm', 'Change color')}
                         </button>
                         <button
                           type="button"
@@ -491,7 +493,7 @@ export function OceanShelf({
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
                         >
                           <Pencil className="w-4 h-4 opacity-75" />
-                          Đổi tên
+                          {pick('Đổi tên', 'Rename')}
                         </button>
                         <button
                           type="button"
@@ -501,7 +503,7 @@ export function OceanShelf({
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
                         >
                           <ArrowUp className="w-4 h-4 opacity-75" />
-                          Di chuyển lên
+                          {pick('Di chuyển lên', 'Move up')}
                         </button>
                         <button
                           type="button"
@@ -511,7 +513,7 @@ export function OceanShelf({
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
                         >
                           <ArrowDown className="w-4 h-4 opacity-75" />
-                          Di chuyển xuống
+                          {pick('Di chuyển xuống', 'Move down')}
                         </button>
                         {!group.isDefault && (
                           <button
@@ -521,7 +523,7 @@ export function OceanShelf({
                             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer text-left"
                           >
                             <Trash2 className="w-4 h-4" />
-                            Xóa nhóm
+                            {pick('Xóa nhóm', 'Delete group')}
                           </button>
                         )}
                       </div>
@@ -570,7 +572,7 @@ export function OceanShelf({
                   className="text-[0.8125rem] font-semibold px-2 mb-2"
                   style={{ color: 'var(--muted)' }}
                 >
-                  Chưa xếp ngày ({unscheduledTasks.length})
+                  {pick('Chưa xếp ngày', 'Unscheduled')} ({unscheduledTasks.length})
                 </div>
                 <div className="flex flex-wrap gap-1.5 px-1">
                   {unscheduledTasks.slice(0, 6).map((task) => (
@@ -600,7 +602,7 @@ export function OceanShelf({
                     : 'opacity-75 hover:opacity-100'
                 }`}
               >
-                Tất cả ({activeReminders.length})
+                {pick('Tất cả', 'All')} ({activeReminders.length})
               </button>
               <button
                 type="button"
@@ -610,7 +612,7 @@ export function OceanShelf({
                 className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold px-3 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Lời nhắc mới
+                {pick('Lời nhắc mới', 'New Reminder')}
               </button>
             </div>
 
@@ -637,12 +639,12 @@ export function OceanShelf({
                           style={{ backgroundColor: b.color }}
                         />
                       </span>
-                      <span className="truncate">{b.label}</span>
+                      <span className="truncate flex-1 text-left">{b.label}</span>
                       <span
-                        className="tabular-nums text-[0.875rem] font-medium"
-                        style={{ color: 'var(--muted)' }}
+                        className="tabular-nums text-[0.875rem] font-semibold shrink-0 px-2 py-0.5 rounded-full"
+                        style={{ color: 'var(--muted)', background: 'var(--soft)' }}
                       >
-                        · {b.count}
+                        {b.count}
                       </span>
                     </button>
                   </li>
@@ -660,8 +662,8 @@ export function OceanShelf({
             aria-pressed={preferences.oceanNight}
             aria-label={
               preferences.oceanNight
-                ? 'Chuyển cảnh biển sang ban ngày'
-                : 'Chuyển cảnh biển sang ban đêm'
+                ? pick('Chuyển cảnh biển sang ban ngày', 'Switch to Ocean Day')
+                : pick('Chuyển cảnh biển sang ban đêm', 'Switch to Ocean Night')
             }
             className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm border cursor-pointer transition-transform hover:scale-105 shrink-0"
             style={{
@@ -690,7 +692,7 @@ export function OceanShelf({
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
             <Plus className="w-4 h-4" />
-            {shelfTab === 'reminders' ? 'Thêm lời nhắc' : 'Thêm công việc'}
+            {shelfTab === 'reminders' ? pick('Thêm lời nhắc', 'Add Reminder') : pick('Thêm công việc', 'Add Task')}
           </button>
         </div>
       </div>

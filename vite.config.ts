@@ -27,6 +27,8 @@ export default defineConfig({
         'icon-192.png',
         'icon-512.png',
         'og-tide.png',
+        'qr-mbbank.png',
+        'qr-momo.png',
       ],
       manifest: {
         name: 'Tide — Không gian làm việc tĩnh lặng',

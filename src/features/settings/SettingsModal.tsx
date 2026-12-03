@@ -10,6 +10,7 @@ import {
   type BackupImportPreview,
 } from '../../domain/backup';
 import { removeLocalWallpaper, saveLocalWallpaper } from '../../lib/wallpaperStore';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
   AccountPreferences,
@@ -24,6 +25,7 @@ import type {
   WorkItem,
 } from '../../types/models';
 import { GRADIENT_PRESETS } from '../../components/background/BackgroundLayer';
+import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { ModalDialog } from '../../components/ui/ModalDialog';
 
 interface SettingsModalProps {
@@ -64,6 +66,7 @@ export function SettingsModal({
   financeTransactions,
 }: SettingsModalProps) {
   const { settingsOpen, settingsInitialTab, closeSettings, showNotice } = useUiStore();
+  const { pick } = useI18n();
   const [activeTab, setActiveTab] = useState<'appearance' | 'backup'>(settingsInitialTab);
   const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -295,12 +298,12 @@ export function SettingsModal({
     <ModalDialog open={settingsOpen} onClose={closeSettings} titleId="settings-modal-title" wide>
       <div className="flex items-center justify-between mb-4">
         <h1 id="settings-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
-          Cài đặt & Sao lưu
+          {pick('Cài đặt & Sao lưu', 'Settings & Backup')}
         </h1>
         <button
           type="button"
           onClick={closeSettings}
-          aria-label="Đóng cài đặt"
+          aria-label={pick('Đóng cài đặt', 'Close settings')}
           className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -322,7 +325,7 @@ export function SettingsModal({
               : { color: 'var(--muted)' }
           }
         >
-          Nền biển & Giao diện
+          {pick('Nền biển & Giao diện', 'Ocean & Appearance')}
         </button>
         <button
           type="button"
@@ -334,16 +337,35 @@ export function SettingsModal({
               : { color: 'var(--muted)' }
           }
         >
-          Sao lưu JSON & CSV
+          {pick('Sao lưu JSON & CSV', 'JSON & CSV Backup')}
         </button>
       </div>
 
       {activeTab === 'appearance' ? (
         <div key="settings-appearance" className="space-y-5 tide-view-enter">
+          {/* Language Switcher (VIE | ENG) */}
+          <div
+            className="p-4 rounded-2xl border flex items-center justify-between gap-4 flex-wrap"
+            style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+          >
+            <div>
+              <div className="text-[0.9375rem] font-semibold">
+                {pick('Ngôn ngữ hiển thị', 'Display Language')}
+              </div>
+              <div className="text-[0.8125rem] mt-0.5" style={{ color: 'var(--muted)' }}>
+                {pick(
+                  'Chuyển nhanh giữa Tiếng Việt và English bất cứ lúc nào.',
+                  'Switch instantly between Vietnamese and English anytime.'
+                )}
+              </div>
+            </div>
+            <LanguageToggle size="md" />
+          </div>
+
           {/* Account-scoped background mode */}
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2">
-              Không gian nền (Theo tài khoản)
+              {pick('Không gian nền (Theo tài khoản)', 'Background Atmosphere (Account)')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
@@ -356,8 +378,8 @@ export function SettingsModal({
                     : { borderColor: 'var(--line-strong)' }
                 }
               >
-                <div className="font-semibold text-[13px]">Biển động 2D</div>
-                <div className="text-[11px] opacity-75">Sóng nhẹ nhiều tầng</div>
+                <div className="font-semibold text-[13px]">{pick('Biển động 2D', 'Living Ocean 2D')}</div>
+                <div className="text-[11px] opacity-75">{pick('Sóng nhẹ nhiều tầng', 'Layered calm waves')}</div>
               </button>
               <button
                 type="button"
@@ -369,8 +391,8 @@ export function SettingsModal({
                     : { borderColor: 'var(--line-strong)' }
                 }
               >
-                <div className="font-semibold text-[13px]">Gradient ven biển</div>
-                <div className="text-[11px] opacity-75">Màu tĩnh êm mắt</div>
+                <div className="font-semibold text-[13px]">{pick('Gradient ven biển', 'Coastal Gradient')}</div>
+                <div className="text-[11px] opacity-75">{pick('Màu tĩnh êm mắt', 'Still soothing tones')}</div>
               </button>
               <button
                 type="button"
@@ -382,8 +404,8 @@ export function SettingsModal({
                     : { borderColor: 'var(--line-strong)' }
                 }
               >
-                <div className="font-semibold text-[13px]">Ảnh nền riêng</div>
-                <div className="text-[11px] opacity-75">Lưu riêng trên máy này</div>
+                <div className="font-semibold text-[13px]">{pick('Ảnh nền riêng', 'Custom Wallpaper')}</div>
+                <div className="text-[11px] opacity-75">{pick('Lưu riêng trên máy này', 'Saved on this device')}</div>
               </button>
             </div>
 
@@ -486,7 +508,7 @@ export function SettingsModal({
           <div className="space-y-3.5 p-4 rounded-2xl border" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>
               <div className="flex justify-between text-[13px] font-medium mb-1">
-                <label htmlFor="glass-opacity">Độ đục lớp kính</label>
+                <label htmlFor="glass-opacity">{pick('Độ đục lớp kính', 'Glass Opacity')}</label>
                 <span className="tabular-nums font-semibold">{preferences.glassOpacity}%</span>
               </div>
               <input
@@ -503,7 +525,7 @@ export function SettingsModal({
 
             <div>
               <div className="flex justify-between text-[13px] font-medium mb-1">
-                <label htmlFor="glass-blur">Độ mờ nền</label>
+                <label htmlFor="glass-blur">{pick('Độ mờ nền', 'Backdrop Blur')}</label>
                 <span className="tabular-nums font-semibold">{preferences.glassBlur}px</span>
               </div>
               <input
@@ -520,9 +542,9 @@ export function SettingsModal({
 
             <label className="flex items-center justify-between pt-1 cursor-pointer">
               <div>
-                <div className="text-[13px] font-medium">Chế độ ban đêm (Biển đêm)</div>
+                <div className="text-[13px] font-medium">{pick('Chế độ ban đêm (Biển đêm)', 'Night Mode (Ocean Night)')}</div>
                 <div className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
-                  Chuyển toàn bộ workspace sang bảng màu đêm dịu mắt
+                  {pick('Chuyển toàn bộ workspace sang bảng màu đêm dịu mắt', 'Switch the entire workspace to calm ocean night tones')}
                 </div>
               </div>
               <input
@@ -537,13 +559,13 @@ export function SettingsModal({
           {/* Device-scoped settings (v4.1 split!) */}
           <div className="p-4 rounded-2xl border" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2.5">
-              Thiết lập riêng thiết bị này (Không đồng bộ)
+              {pick('Thiết lập riêng thiết bị này (Không đồng bộ)', 'This Device Only (Not Synced)')}
             </div>
             <label className="flex items-center justify-between cursor-pointer">
               <div>
-                <div className="text-[13px] font-medium">Bật chuyển động nền biển</div>
+                <div className="text-[13px] font-medium">{pick('Bật chuyển động nền biển', 'Enable Ocean Motion')}</div>
                 <div className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
-                  Tắt độc lập trên thiết bị cấu hình thấp hoặc khi muốn đứng yên hoàn toàn
+                  {pick('Tắt độc lập trên thiết bị cấu hình thấp hoặc khi muốn đứng yên hoàn toàn', 'Disable on low-power devices or when you prefer still water')}
                 </div>
               </div>
               <input
@@ -560,9 +582,12 @@ export function SettingsModal({
           {/* JSON Backup Section */}
           <div className="p-4 rounded-2xl border space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>
-              <div className="font-semibold text-[14px]">Sao lưu & Khôi phục JSON</div>
+              <div className="font-semibold text-[14px]">{pick('Sao lưu & Khôi phục JSON', 'JSON Backup & Restore')}</div>
               <p className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                Lưu toàn bộ công việc, ghi chú, dự án, tài chính và thiết lập giao diện (tối đa 10 MB).
+                {pick(
+                  'Lưu toàn bộ công việc, ghi chú, dự án, tài chính và thiết lập giao diện (tối đa 10 MB).',
+                  'Export all tasks, notes, projects, finance data, and preferences (max 10 MB).'
+                )}
               </p>
             </div>
 
@@ -574,7 +599,7 @@ export function SettingsModal({
                 style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
               >
                 <Download className="w-4 h-4" />
-                Tải bản sao (.json)
+                {pick('Tải bản sao (.json)', 'Download Backup (.json)')}
               </button>
 
               <button
@@ -584,7 +609,7 @@ export function SettingsModal({
                 style={{ borderColor: 'var(--line-strong)' }}
               >
                 <Upload className="w-4 h-4" />
-                Chọn file nhập (.json)
+                {pick('Chọn file nhập (.json)', 'Choose Backup (.json)')}
               </button>
               <input
                 ref={fileInputRef}
@@ -615,8 +640,8 @@ export function SettingsModal({
                   <div>Giao dịch: <strong>{importPreview.counts.financeTransactions}</strong></div>
                 </div>
                 <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-                  Trùng ID giống nội dung: <strong>{importPreview.identicalIdCount}</strong> · Trùng ID
-                  khác nội dung: <strong>{importPreview.conflictingIdCount}</strong>
+                  {pick('Trùng ID giống nội dung:', 'Identical IDs:')} <strong>{importPreview.identicalIdCount}</strong>,{' '}
+                  {pick('trùng ID khác nội dung:', 'conflicting IDs:')} <strong>{importPreview.conflictingIdCount}</strong>
                 </div>
 
                 <ul className="space-y-1 text-[12px]">
@@ -654,9 +679,12 @@ export function SettingsModal({
           {/* Safe CSV Exporter */}
           <div className="p-4 rounded-2xl border space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>
-              <div className="font-semibold text-[14px]">Xuất bảng tính CSV</div>
+              <div className="font-semibold text-[14px]">{pick('Xuất bảng tính CSV', 'Export CSV Spreadsheet')}</div>
               <p className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                Xuất dữ liệu ra file CSV mở trực tiếp bằng Excel hoặc Google Sheets.
+                {pick(
+                  'Xuất dữ liệu ra file CSV mở trực tiếp bằng Excel hoặc Google Sheets.',
+                  'Export your data to a CSV file ready for Excel or Google Sheets.'
+                )}
               </p>
             </div>
 
@@ -667,7 +695,7 @@ export function SettingsModal({
                   checked={csvIncludeTasks}
                   onChange={(e) => setCsvIncludeTasks(e.target.checked)}
                 />
-                <span>Công việc</span>
+                <span>{pick('Công việc', 'Tasks')}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -675,7 +703,7 @@ export function SettingsModal({
                   checked={csvIncludeReminders}
                   onChange={(e) => setCsvIncludeReminders(e.target.checked)}
                 />
-                <span>Lời nhắc</span>
+                <span>{pick('Lời nhắc', 'Reminders')}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -714,7 +742,7 @@ export function SettingsModal({
                     : { borderColor: 'var(--line-strong)' }
                 }
               >
-                Tất cả thời gian
+                {pick('Tất cả thời gian', 'All time')}
               </button>
               <button
                 type="button"
@@ -726,13 +754,13 @@ export function SettingsModal({
                     : { borderColor: 'var(--line-strong)' }
                 }
               >
-                Theo tháng
+                {pick('Theo tháng', 'By month')}
               </button>
 
               {csvScope === 'month' && (
                 <div className="flex items-center gap-1.5 ml-1">
                   <select
-                    aria-label="Chọn tháng xuất CSV"
+                    aria-label={pick('Chọn tháng xuất CSV', 'Choose month for CSV export')}
                     value={csvMonth}
                     onChange={(e) => setCsvMonth(Number(e.target.value))}
                     className="rounded-lg px-2 py-1 border bg-white/80 dark:bg-slate-900/80 tabular-nums"
@@ -740,12 +768,12 @@ export function SettingsModal({
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={m}>
-                        Tháng {m}
+                        {pick(`Tháng ${m}`, `Month ${m}`)}
                       </option>
                     ))}
                   </select>
                   <input
-                    aria-label="Chọn năm xuất CSV"
+                    aria-label={pick('Chọn năm xuất CSV', 'Choose year for CSV export')}
                     type="number"
                     value={csvYear}
                     onChange={(e) => setCsvYear(Number(e.target.value))}
@@ -763,7 +791,7 @@ export function SettingsModal({
               style={{ borderColor: 'var(--line-strong)' }}
             >
               <FileSpreadsheet className="w-4 h-4" />
-              Xuất file CSV
+              {pick('Xuất file CSV', 'Export CSV')}
             </button>
           </div>
         </div>

@@ -3,9 +3,11 @@ import { AlertTriangle, Cloud, CloudOff, Download, HardDrive, Menu, RefreshCw, S
 import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
+import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
 import { BackgroundLayer } from '../background/BackgroundLayer';
+import { LanguageToggle } from '../ui/LanguageToggle';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar, TideLogo } from './Sidebar';
 
@@ -37,6 +39,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { mobileDrawerOpen, setMobileDrawerOpen, openSettings, showNotice } = useUiStore();
+  const { pick } = useI18n();
   const [accountOpen, setAccountOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
@@ -100,16 +103,16 @@ export function AppShell({
       a.click();
       URL.revokeObjectURL(url);
       setAccountOpen(false);
-      showNotice('success', 'Đã tải xuống bản sao lưu JSON (v1).');
+      showNotice('success', pick('Đã tải xuống bản sao lưu JSON (v1).', 'Downloaded JSON backup (v1).'));
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xuất sao lưu.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xuất sao lưu.', 'Could not export backup.'));
     }
   };
 
   return (
     <div className="min-h-dvh flex relative">
       <a href="#main-content" className="tide-skip-link">
-        Bỏ qua đến nội dung chính
+        {pick('Bỏ qua đến nội dung chính', 'Skip to main content')}
       </a>
 
       <BackgroundLayer db={db} preferences={preferences} deviceSettings={deviceSettings} />
@@ -124,7 +127,7 @@ export function AppShell({
               ref={mobileMenuBtnRef}
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Mở menu điều hướng"
+              aria-label={pick('Mở menu điều hướng', 'Open navigation menu')}
               aria-expanded={mobileDrawerOpen}
               aria-controls="tide-mobile-drawer"
               className="glass-panel p-2.5 rounded-xl cursor-pointer"
@@ -136,12 +139,14 @@ export function AppShell({
 
           <div className="hidden md:block" />
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <LanguageToggle size="sm" />
+
             {/* Sync Status & Conflict Pill */}
             <button
               type="button"
               onClick={onOpenSyncModal}
-              aria-label="Mở trạng thái đồng bộ và xung đột"
+              aria-label={pick('Mở trạng thái đồng bộ và xung đột', 'Open cloud sync and conflict status')}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
               style={
                 openConflictCount > 0 || epochStashCount > 0
@@ -152,29 +157,31 @@ export function AppShell({
               {openConflictCount > 0 ? (
                 <>
                   <AlertTriangle className="w-4 h-4" />
-                  <span>Xung đột ({openConflictCount})</span>
+                  <span>{pick(`Xung đột (${openConflictCount})`, `Conflicts (${openConflictCount})`)}</span>
                 </>
               ) : epochStashCount > 0 ? (
                 <>
                   <AlertTriangle className="w-4 h-4" />
-                  <span>Phục hồi ({epochStashCount})</span>
+                  <span>{pick(`Phục hồi (${epochStashCount})`, `Recovery (${epochStashCount})`)}</span>
                 </>
               ) : syncing ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span className="hidden sm:inline">Đang đồng bộ...</span>
+                  <span className="hidden sm:inline">{pick('Đang đồng bộ...', 'Syncing...')}</span>
                 </>
               ) : userEmail ? (
                 <>
                   <Cloud className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                   <span className="hidden sm:inline">
-                    {pendingOutboxCount > 0 ? `Chờ đồng bộ (${pendingOutboxCount})` : 'Đã đồng bộ'}
+                    {pendingOutboxCount > 0
+                      ? pick(`Chờ đồng bộ (${pendingOutboxCount})`, `Pending (${pendingOutboxCount})`)
+                      : pick('Đã đồng bộ', 'Synced')}
                   </span>
                 </>
               ) : (
                 <>
                   <CloudOff className="w-4 h-4 opacity-70" />
-                  <span className="hidden sm:inline">Cục bộ</span>
+                  <span className="hidden sm:inline">{pick('Cục bộ', 'Local')}</span>
                 </>
               )}
             </button>
@@ -187,7 +194,7 @@ export function AppShell({
               onClick={() => setAccountOpen((v) => !v)}
               aria-expanded={accountOpen}
               aria-haspopup="menu"
-              aria-label="Tài khoản và sao lưu Tide"
+              aria-label={pick('Tài khoản và sao lưu Tide', 'Tide account and backup')}
               className="w-10 h-10 rounded-full flex items-center justify-center font-title font-bold text-[1rem] shadow-sm cursor-pointer transition-transform hover:scale-[1.03]"
               style={{
                 background: 'var(--active-pill-bg)',
@@ -200,7 +207,7 @@ export function AppShell({
             {accountOpen && (
               <div
                 role="menu"
-                aria-label="Tài khoản và sao lưu"
+                aria-label={pick('Tài khoản và sao lưu', 'Account and backup')}
                 onKeyDown={handleMenuKeyDown}
                 className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-panel-strong z-30 tide-view-enter"
               >
@@ -211,10 +218,10 @@ export function AppShell({
                     ) : (
                       <HardDrive className="w-4 h-4 text-emerald-500" />
                     )}
-                    {userEmail ? 'Đã kết nối Cloud' : 'Chế độ cục bộ'}
+                    {userEmail ? pick('Đã kết nối Cloud', 'Cloud Connected') : pick('Chế độ cục bộ', 'Local Mode')}
                   </div>
                   <div className="text-[0.8125rem] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
-                    {userEmail ?? 'Lưu trực tiếp trên thiết bị này'}
+                    {userEmail ?? pick('Lưu trực tiếp trên thiết bị này', 'Saved locally on this device')}
                   </div>
                 </div>
 
@@ -229,7 +236,7 @@ export function AppShell({
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
                   <Cloud className="w-4 h-4 opacity-75 shrink-0" />
-                  Đồng bộ Cloud & Xung đột
+                  {pick('Đồng bộ Cloud & Xung đột', 'Cloud Sync & Conflicts')}
                 </button>
 
                 <button
@@ -242,7 +249,7 @@ export function AppShell({
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
                   <Settings className="w-4 h-4 opacity-75 shrink-0" />
-                  Cài đặt nền & giao diện
+                  {pick('Cài đặt nền & giao diện', 'Appearance & Language')}
                 </button>
 
                 <button
@@ -255,7 +262,7 @@ export function AppShell({
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
                   <Download className="w-4 h-4 opacity-75 shrink-0" />
-                  Sao lưu JSON & Xuất CSV
+                  {pick('Sao lưu JSON & Xuất CSV', 'JSON Backup & CSV Export')}
                 </button>
 
                 <button
@@ -265,7 +272,7 @@ export function AppShell({
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
                   <Download className="w-4 h-4 opacity-75 shrink-0" />
-                  Tải nhanh bản sao (.json)
+                  {pick('Tải nhanh bản sao (.json)', 'Quick Backup (.json)')}
                 </button>
               </div>
             )}
@@ -281,13 +288,19 @@ export function AppShell({
           className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem]"
           style={{ color: 'var(--muted)' }}
         >
-          <span>Tide · Không gian làm việc tĩnh lặng</span>
-          <nav aria-label="Thông tin và hỗ trợ" className="flex items-center gap-4">
+          <span>{pick('Tide — Không gian làm việc tĩnh lặng', 'Tide — Calm Productivity Workspace')}</span>
+          <nav aria-label={pick('Thông tin và hỗ trợ', 'Information and support')} className="flex flex-wrap items-center gap-4">
+            <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4">
+              Facebook
+            </a>
+            <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4">
+              Instagram
+            </a>
             <a href="/help" className="hover:underline underline-offset-4">
-              Hướng dẫn & FAQ
+              {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
             </a>
             <a href="/privacy" className="hover:underline underline-offset-4">
-              Quyền riêng tư
+              {pick('Quyền riêng tư', 'Privacy')}
             </a>
           </nav>
         </footer>

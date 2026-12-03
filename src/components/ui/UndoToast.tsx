@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { executeUndo } from '../../domain/trash';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 
 interface UndoToastProps {
@@ -10,6 +11,7 @@ interface UndoToastProps {
 
 export function UndoToast({ db }: UndoToastProps) {
   const { activeUndo, setActiveUndo, showNotice } = useUiStore();
+  const { pick } = useI18n();
   const [remainingSec, setRemainingSec] = useState(8);
 
   useEffect(() => {
@@ -34,14 +36,23 @@ export function UndoToast({ db }: UndoToastProps) {
     setActiveUndo(null);
     const res = await executeUndo(db, snap);
     if (res.expired) {
-      showNotice('info', 'Đã hết thời gian hoàn tác nhanh (8 giây). Bạn vẫn có thể khôi phục trong Thùng rác.');
+      showNotice(
+        'info',
+        pick(
+          'Đã hết thời gian hoàn tác nhanh (8 giây). Bạn vẫn có thể khôi phục trong Thùng rác.',
+          'Quick undo expired (8s). You can still restore it from Trash.'
+        )
+      );
     } else if (res.skippedIds.length > 0) {
       showNotice(
         'info',
-        `Đã hoàn tác ${res.restoredCount} mục; bỏ qua ${res.skippedIds.length} mục vì đã có chỉnh sửa mới hơn.`
+        pick(
+          `Đã hoàn tác ${res.restoredCount} mục; bỏ qua ${res.skippedIds.length} mục vì đã có chỉnh sửa mới hơn.`,
+          `Restored ${res.restoredCount} item(s); skipped ${res.skippedIds.length} newer edit(s).`
+        )
       );
     } else {
-      showNotice('success', 'Đã hoàn tác thao tác xóa.');
+      showNotice('success', pick('Đã hoàn tác thao tác xóa.', 'Deletion undone.'));
     }
   };
 
@@ -59,12 +70,12 @@ export function UndoToast({ db }: UndoToastProps) {
         style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
       >
         <RotateCcw className="w-4 h-4" />
-        Hoàn tác ({remainingSec}s)
+        {pick(`Hoàn tác (${remainingSec}s)`, `Undo (${remainingSec}s)`)}
       </button>
       <button
         type="button"
         onClick={() => setActiveUndo(null)}
-        aria-label="Đóng thông báo hoàn tác"
+        aria-label={pick('Đóng thông báo hoàn tác', 'Dismiss undo toast')}
         className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
       >
         <X className="w-4 h-4" />

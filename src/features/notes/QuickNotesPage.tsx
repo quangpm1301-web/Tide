@@ -19,6 +19,7 @@ import {
   deleteNoteGroupWithUndo,
   softDeleteQuickNotesWithUndo,
 } from '../../domain/notes';
+import { localizeDefaultName, useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type { NoteGroup, QuickNote } from '../../types/models';
 
@@ -39,6 +40,7 @@ function isSafeHttpUrl(url: string): boolean {
 
 export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPageProps) {
   const { setActiveUndo, showNotice } = useUiStore();
+  const { lang, pick } = useI18n();
 
   const [query, setQuery] = useState('');
   const [bulkMode, setBulkMode] = useState(false);
@@ -221,7 +223,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm ghi chú..."
+              placeholder={pick('Tìm ghi chú...', 'Search notes...')}
               className="pl-10 pr-3.5 py-2.5 rounded-full text-[1rem] border glass-panel w-52 sm:w-60"
               style={{ borderColor: 'var(--line-strong)' }}
             />
@@ -242,7 +244,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
             }
           >
             <CheckSquare className="w-4 h-4" />
-            Chọn nhiều
+            {pick('Chọn nhiều', 'Select')}
           </button>
 
           <button
@@ -252,7 +254,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
             style={{ background: 'var(--soft)', borderColor: 'var(--line-strong)' }}
           >
             <Plus className="w-4 h-4" />
-            Thêm cột
+            {pick('Thêm cột', 'Add Column')}
           </button>
 
           <button
@@ -268,7 +270,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
             <Plus className="w-4 h-4" />
-            Thêm ghi chú
+            {pick('Thêm ghi chú', 'Add Note')}
           </button>
         </div>
       </div>
@@ -361,7 +363,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="font-title font-bold text-[1.0625rem] truncate">{col.name}</h2>
+                      <h2 className="font-title font-bold text-[1.0625rem] truncate">{localizeDefaultName(col.name, lang)}</h2>
                       <span className="text-[0.875rem] tabular-nums font-medium" style={{ color: 'var(--muted)' }}>
                         {colNotes.length}
                       </span>

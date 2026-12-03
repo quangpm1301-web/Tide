@@ -23,6 +23,13 @@ import {
 import { useUiStore } from '../../store/uiStore';
 import { maybeEnqueueException, maybeEnqueueWorkItem } from '../../lib/plannerOutboxHook';
 import { handleTabListKeyDown } from '../../lib/a11y';
+import {
+  formatDayHeading,
+  formatMonthSubLabel,
+  formatMonthTitle,
+  localizeDefaultName,
+  useI18n,
+} from '../../lib/i18n';
 import type {
   AccountPreferences,
   CompletedDisplayMode,
@@ -35,8 +42,8 @@ import { OceanShelf } from './OceanShelf';
 import { WorkItemModal } from './WorkItemModal';
 import { PlanningReviewModal } from './PlanningReviewModal';
 
-const WEEKDAY_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-const WEEKDAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAY_SHORT_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 interface PlannerPageProps {
   db: TideDatabase;
@@ -71,6 +78,7 @@ export function PlannerPage({
     openWorkItemModal,
     openReviewModal,
   } = useUiStore();
+  const { lang, pick } = useI18n();
 
   const today = todayLocalDate();
   const tomorrow = addDaysLocal(today, 1);
@@ -265,9 +273,7 @@ export function PlannerPage({
   }, [viewYear, viewMonth, today, occurrencesByDate]);
 
   const formatDayHeader = (dateStr: string) => {
-    if (dateStr === today) return 'Hôm Nay';
-    if (dateStr === tomorrow) return 'Ngày Mai';
-    return WEEKDAY_VI[dayOfWeekLocal(dateStr)] ?? '';
+    return formatDayHeading(dateStr, today, tomorrow, lang);
   };
 
   const formatShortDate = (dateStr: string) => {
@@ -350,14 +356,14 @@ export function PlannerPage({
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: dotColor }}
               />
-              {group ? group.name : isToday ? 'Hôm nay' : 'Lời nhắc'}
+              {group ? localizeDefaultName(group.name, lang) : isToday ? pick('Hôm nay', 'Today') : pick('Lời nhắc', 'Reminder')}
             </span>
             <span className="tabular-nums">
               {formatShortDate(occ.effectiveDueDate)}
-              {occ.effectiveDueTime ? ` · ${occ.effectiveDueTime}` : ''}
+              {occ.effectiveDueTime ? ` ${occ.effectiveDueTime}` : ''}
             </span>
             {item.originalGroupName && group?.isDefault && (
-              <span>· chuyển từ {item.originalGroupName}</span>
+              <span>{pick(`chuyển từ ${item.originalGroupName}`, `moved from ${item.originalGroupName}`)}</span>
             )}
           </div>
         </button>
@@ -365,7 +371,7 @@ export function PlannerPage({
         {occ.isImportant && (
           <Star
             className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0"
-            aria-label="Quan trọng"
+            aria-label={pick('Quan trọng', 'Important')}
           />
         )}
       </div>
@@ -378,7 +384,7 @@ export function PlannerPage({
     <div>
       {/* Page Title & Immediate Primary CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <h1 className="tide-page-title">Kế hoạch</h1>
+        <h1 className="tide-page-title">{pick('Kế hoạch', 'Planner')}</h1>
 
         <button
           type="button"
@@ -393,7 +399,7 @@ export function PlannerPage({
           style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
         >
           <Plus className="w-[18px] h-[18px]" />
-          {shelfTab === 'reminders' ? 'Thêm lời nhắc' : 'Thêm công việc'}
+          {shelfTab === 'reminders' ? pick('Thêm lời nhắc', 'Add Reminder') : pick('Thêm công việc', 'Add Task')}
         </button>
       </div>
 
@@ -438,12 +444,12 @@ export function PlannerPage({
                   aria-expanded={monthPickerOpen}
                   className="tide-section-title px-2 py-1 rounded-xl hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer tabular-nums"
                 >
-                  Tháng {viewMonth}, {viewYear}
+                  {formatMonthTitle(viewYear, viewMonth, lang)}
                 </button>
                 <button
                   type="button"
                   onClick={() => stepMonth(1)}
-                  aria-label="Tháng sau"
+                  aria-label={pick('Tháng sau', 'Next month')}
                   className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -457,17 +463,17 @@ export function PlannerPage({
                   className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
-                  Hôm nay
+                  {pick('Hôm nay', 'Today')}
                 </button>
                 <button
                   type="button"
                   onClick={openReviewModal}
-                  aria-label="Mở tổng kết Nhìn lại"
+                  aria-label={pick('Mở tổng kết Nhìn lại', 'Open Review summary')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
                   <Sparkles className="w-4 h-4 text-amber-500" />
-                  <span>Nhìn lại</span>
+                  <span>{pick('Nhìn lại', 'Review')}</span>
                 </button>
               </div>
 
@@ -538,7 +544,7 @@ export function PlannerPage({
                       : { color: 'var(--muted)' }
                   }
                 >
-                  Dòng thời gian
+                  {pick('Dòng thời gian', 'Timeline')}
                 </button>
                 <button
                   type="button"
@@ -553,7 +559,7 @@ export function PlannerPage({
                       : { color: 'var(--muted)' }
                   }
                 >
-                  Lịch tháng
+                  {pick('Lịch tháng', 'Month')}
                 </button>
               </div>
 
@@ -566,12 +572,12 @@ export function PlannerPage({
                     setDisplayMenuOpen((v) => !v);
                   }}
                   aria-expanded={displayMenuOpen}
-                  aria-label="Tùy chọn việc đã xong"
+                  aria-label={pick('Tùy chọn việc đã xong', 'Completed items options')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
                   <Eye className="w-4 h-4 opacity-75" />
-                  <span>Đã xong ({completedInMonthCount})</span>
+                  <span>{pick('Đã xong', 'Done')} ({completedInMonthCount})</span>
                 </button>
 
                 {displayMenuOpen && (
@@ -581,7 +587,11 @@ export function PlannerPage({
                       onClick={toggleShowCompleted}
                       className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                     >
-                      <span>{showCompleted ? 'Ẩn việc đã xong' : 'Hiện việc đã xong'}</span>
+                      <span>
+                        {showCompleted
+                          ? pick('Ẩn việc đã xong', 'Hide completed')
+                          : pick('Hiện việc đã xong', 'Show completed')}
+                      </span>
                       {showCompleted && <Check className="w-4 h-4" />}
                     </button>
                     <div className="border-t my-1" style={{ borderColor: 'var(--line)' }} />
@@ -589,13 +599,13 @@ export function PlannerPage({
                       className="px-3 py-1 text-[0.75rem] font-semibold uppercase tracking-[0.08em]"
                       style={{ color: 'var(--muted)' }}
                     >
-                      Kiểu hiển thị
+                      {pick('Kiểu hiển thị', 'Display Style')}
                     </div>
                     {(
                       [
-                        { id: 'strike', label: 'Gạch ngang' },
-                        { id: 'flexible', label: 'Làm mờ nhẹ' },
-                        { id: 'hide', label: 'Ẩn hoàn toàn' },
+                        { id: 'strike', label: pick('Gạch ngang', 'Strikethrough') },
+                        { id: 'flexible', label: pick('Làm mờ nhẹ', 'Subtle dim') },
+                        { id: 'hide', label: pick('Ẩn hoàn toàn', 'Hide completely') },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -650,14 +660,16 @@ export function PlannerPage({
                           className="text-[0.875rem] font-medium tabular-nums"
                           style={{ color: 'var(--muted)' }}
                         >
-                          tháng {monthNum} · {yearNum}
+                          {formatMonthSubLabel(yearNum, monthNum, lang)}
                         </div>
                         <div
                           className="text-[0.875rem] font-medium mt-0.5 tabular-nums"
                           style={{ color: 'var(--muted)' }}
                         >
                           {dayItems.length}{' '}
-                          {shelfTab === 'reminders' ? 'lời nhắc' : 'công việc'}
+                          {shelfTab === 'reminders'
+                            ? pick('lời nhắc', dayItems.length === 1 ? 'reminder' : 'reminders')
+                            : pick('công việc', dayItems.length === 1 ? 'task' : 'tasks')}
                         </div>
                       </div>
                     </div>
@@ -671,8 +683,8 @@ export function PlannerPage({
                             style={{ color: 'var(--muted)' }}
                           >
                             {shelfTab === 'reminders'
-                              ? 'Không có lời nhắc'
-                              : 'Không có công việc'}
+                              ? pick('Không có lời nhắc', 'No reminders')
+                              : pick('Không có công việc', 'No tasks')}
                           </span>
                           <button
                             type="button"
@@ -686,7 +698,7 @@ export function PlannerPage({
                             className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
-                            Thêm
+                            {pick('Thêm', 'Add')}
                           </button>
                         </div>
                       ) : (
@@ -705,7 +717,7 @@ export function PlannerPage({
                             className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
-                            Thêm mục ngày {dayNum}/{monthNum}
+                            {pick(`Thêm mục ngày ${dayNum}/${monthNum}`, `Add item for ${monthNum}/${dayNum}`)}
                           </button>
                         </>
                       )}
@@ -718,7 +730,7 @@ export function PlannerPage({
             /* View 2: 7-Column Month Grid */
             <div key="view-month" className="mt-4 tide-view-enter">
               <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-2">
-                {WEEKDAY_SHORT.map((wd) => (
+                {(lang === 'en' ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_VI).map((wd) => (
                   <div
                     key={wd}
                     className="text-center text-[0.8125rem] font-bold uppercase tracking-[0.06em] py-1"
@@ -863,13 +875,13 @@ export function PlannerPage({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="font-title font-bold text-[1.0625rem]">
-                      {formatDayHeader(selectedMobileDate)} ·{' '}
-                      <span className="tabular-nums">
+                      {formatDayHeader(selectedMobileDate)}{' '}
+                      <span className="tabular-nums opacity-75">
                         {Number(selectedMobileDate.slice(8, 10))}/{Number(selectedMobileDate.slice(5, 7))}
                       </span>
                     </div>
                     <div className="text-[0.875rem] font-medium" style={{ color: 'var(--muted)' }}>
-                      {selectedMobileItems.length} mục
+                      {selectedMobileItems.length} {pick('mục', selectedMobileItems.length === 1 ? 'item' : 'items')}
                     </div>
                   </div>
                   <button
@@ -885,13 +897,13 @@ export function PlannerPage({
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
                     <Plus className="w-4 h-4" />
-                    Thêm mục
+                    {pick('Thêm mục', 'Add Item')}
                   </button>
                 </div>
 
                 {selectedMobileItems.length === 0 ? (
                   <div className="text-[0.9375rem] py-2" style={{ color: 'var(--muted)' }}>
-                    Chưa có công việc hay lời nhắc trong ngày này.
+                    {pick('Chưa có công việc hay lời nhắc trong ngày này.', 'No tasks or reminders for this day yet.')}
                   </div>
                 ) : (
                   <div className="space-y-2">{selectedMobileItems.map(renderOccurrenceCard)}</div>

@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderKanban,
+  Heart,
   NotebookPen,
   Send,
   Settings,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { createQuickNote } from '../../domain/notes';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { DeviceSettings } from '../../types/models';
 
@@ -55,8 +57,16 @@ interface SidebarProps {
 }
 
 export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
-  const { activeSection, setActiveSection, openSettings, mobileDrawerOpen, setMobileDrawerOpen, showNotice } =
-    useUiStore();
+  const {
+    activeSection,
+    setActiveSection,
+    openSettings,
+    openSupport,
+    mobileDrawerOpen,
+    setMobileDrawerOpen,
+    showNotice,
+  } = useUiStore();
+  const { pick } = useI18n();
   const [quickCapture, setQuickCapture] = useState('');
 
   const collapsed = deviceSettings.sidebarCollapsed;
@@ -83,14 +93,14 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
     try {
       await createQuickNote(db, trimmed);
       setQuickCapture('');
-      showNotice('success', 'Đã lưu nhanh vào Quick Note.');
+      showNotice('success', pick('Đã lưu nhanh vào Quick Note.', 'Saved to Quick Note.'));
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể lưu ghi chú.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể lưu ghi chú.', 'Could not save note.'));
     }
   };
 
   const mainNav: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
-    { id: 'planner', label: 'Kế hoạch', icon: CalendarDays },
+    { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
     { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen },
     { id: 'projects', label: 'Project', icon: FolderKanban },
     { id: 'finance', label: 'Finance', icon: Wallet },
@@ -108,7 +118,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
               type="button"
               autoFocus
               onClick={() => setMobileDrawerOpen(false)}
-              aria-label="Đóng menu"
+              aria-label={pick('Đóng menu', 'Close menu')}
               className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -125,7 +135,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
           </div>
         )}
 
-        <nav aria-label="Chính" className="space-y-1.5">
+        <nav aria-label={pick('Chính', 'Primary')} className="space-y-1.5">
           {mainNav.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -158,11 +168,11 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
 
         <div className="my-5 border-t" style={{ borderColor: 'var(--line)' }} />
 
-        <nav aria-label="Tiện ích" className="space-y-1.5">
+        <nav aria-label={pick('Tiện ích', 'Utilities')} className="space-y-1.5">
           <button
             type="button"
             onClick={() => setActiveSection('trash')}
-            title={isCompact ? 'Thùng rác' : undefined}
+            title={isCompact ? pick('Thùng rác', 'Trash') : undefined}
             aria-current={activeSection === 'trash' ? 'page' : undefined}
             className={`w-full flex items-center ${
               isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
@@ -180,7 +190,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
             <Trash2 className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
             {!isCompact && (
               <>
-                <span className="flex-1 text-left truncate">Thùng rác</span>
+                <span className="flex-1 text-left truncate">{pick('Thùng rác', 'Trash')}</span>
                 {trashCount > 0 && (
                   <span className="tabular-nums text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full bg-black/10 dark:bg-white/15">
                     {trashCount}
@@ -192,14 +202,26 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
 
           <button
             type="button"
+            onClick={openSupport}
+            title={isCompact ? pick('Ủng hộ', 'Support') : undefined}
+            className={`group w-full flex items-center ${
+              isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
+            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]`}
+          >
+            <Heart className="w-[21px] h-[21px] shrink-0 text-rose-500 tide-heart-hover" strokeWidth={2} />
+            {!isCompact && <span className="flex-1 text-left truncate">{pick('Ủng hộ', 'Support')}</span>}
+          </button>
+
+          <button
+            type="button"
             onClick={() => openSettings('appearance')}
-            title={isCompact ? 'Cài đặt' : undefined}
+            title={isCompact ? pick('Cài đặt', 'Settings') : undefined}
             className={`w-full flex items-center ${
               isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
             } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]`}
           >
             <Settings className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
-            {!isCompact && <span className="flex-1 text-left truncate">Cài đặt</span>}
+            {!isCompact && <span className="flex-1 text-left truncate">{pick('Cài đặt', 'Settings')}</span>}
           </button>
         </nav>
 
@@ -221,12 +243,12 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                   <button
                     type="button"
                     onClick={() => void handleSidebarCapture()}
-                    aria-label="Lưu ghi chú nhanh"
+                    aria-label={pick('Lưu ghi chú nhanh', 'Save quick note')}
                     className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer"
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
                     <Send className="w-3 h-3" />
-                    Lưu
+                    {pick('Lưu', 'Save')}
                   </button>
                 )}
               </div>
@@ -241,7 +263,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                     void handleSidebarCapture();
                   }
                 }}
-                placeholder="Đang nghĩ gì? Gõ ở đây..."
+                placeholder={pick('Đang nghĩ gì? Gõ ở đây...', "What's on your mind?...")}
                 className="w-full text-[0.9375rem] bg-transparent outline-none resize-none leading-snug tide-bare-input"
               />
             </div>
@@ -251,8 +273,8 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
             <button
               type="button"
               onClick={toggleCollapse}
-              aria-label={collapsed ? 'Mở rộng menu' : 'Thu nhỏ menu'}
-              title={collapsed ? 'Mở rộng menu' : undefined}
+              aria-label={collapsed ? pick('Mở rộng menu', 'Expand menu') : pick('Thu nhỏ menu', 'Collapse menu')}
+              title={collapsed ? pick('Mở rộng menu', 'Expand menu') : undefined}
               className="w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[0.875rem] font-medium opacity-75 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07] cursor-pointer"
             >
               {collapsed ? (
@@ -260,7 +282,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
               ) : (
                 <>
                   <ChevronLeft className="w-4 h-4" />
-                  <span>Thu nhỏ menu</span>
+                  <span>{pick('Thu nhỏ menu', 'Collapse menu')}</span>
                 </>
               )}
             </button>

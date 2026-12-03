@@ -238,7 +238,7 @@ export function SyncStatusModal({
           <div>
             <div className="font-semibold text-[13.5px]">Hàng đợi đồng bộ</div>
             <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-              Đang chờ gửi: <strong>{outbox.length - rejectedOps.length}</strong> · Từ chối:{' '}
+              Đang chờ gửi: <strong>{outbox.length - rejectedOps.length}</strong>, từ chối:{' '}
               <strong>{rejectedOps.length}</strong>
             </div>
           </div>

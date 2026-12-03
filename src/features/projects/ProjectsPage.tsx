@@ -4,6 +4,7 @@ import type { TideDatabase } from '../../db/dexie';
 import { createProject } from '../../domain/projects';
 import { softDeleteProjectWithUndo } from '../../domain/trash';
 import { handleTabListKeyDown } from '../../lib/a11y';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import { MindMapCanvas } from './MindMapCanvas';
@@ -23,6 +24,7 @@ export function ProjectsPage({
   motionEnabled,
 }: ProjectsPageProps) {
   const { setActiveUndo, showNotice } = useUiStore();
+  const { pick } = useI18n();
   const [openProjectId, setOpenProjectId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'orbit' | 'grid'>('orbit');
   const [newProjectTitle, setNewProjectTitle] = useState('');
@@ -78,14 +80,17 @@ export function ProjectsPage({
         <div>
           <h1 className="tide-page-title">Project</h1>
           <p className="text-[0.9375rem] mt-1.5" style={{ color: 'var(--muted)' }}>
-            Tổ chức ý tưởng theo sơ đồ nhánh. Chọn một dự án để mở bảng vẽ.
+            {pick(
+              'Tổ chức ý tưởng theo sơ đồ nhánh. Chọn một dự án để mở bảng vẽ.',
+              'Organize ideas as mind-map branches. Select a project to open its canvas.'
+            )}
           </p>
         </div>
 
         {/* View Toggle: Vũ trụ Quỹ đạo | Danh sách */}
         <div
           role="tablist"
-          aria-label="Chế độ xem dự án"
+          aria-label={pick('Chế độ xem dự án', 'Project view mode')}
           onKeyDown={(e) => handleTabListKeyDown(e, ['orbit', 'grid'] as const, viewMode, setViewMode)}
           className="inline-flex p-1 rounded-full border gap-1"
           style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
@@ -104,7 +109,7 @@ export function ProjectsPage({
             }
           >
             <Orbit className="w-4 h-4" />
-            <span>Quỹ đạo</span>
+            <span>{pick('Quỹ đạo', 'Orbit')}</span>
           </button>
           <button
             type="button"
@@ -120,7 +125,7 @@ export function ProjectsPage({
             }
           >
             <LayoutGrid className="w-4 h-4" />
-            <span>Danh sách</span>
+            <span>{pick('Danh sách', 'List')}</span>
           </button>
         </div>
       </div>
@@ -137,9 +142,12 @@ export function ProjectsPage({
       ) : activeProjects.length === 0 ? (
         <div key="proj-empty" className="rounded-3xl p-10 text-center glass-panel max-w-xl mx-auto tide-view-enter">
           <FolderKanban className="w-9 h-9 mx-auto mb-2 opacity-40" />
-          <div className="font-semibold text-[1.0625rem]">Chưa có dự án nào</div>
+          <div className="font-semibold text-[1.0625rem]">{pick('Chưa có dự án nào', 'No projects yet')}</div>
           <div className="text-[0.9375rem] mt-1" style={{ color: 'var(--muted)' }}>
-            Nhập tên dự án ở thanh bên dưới để bắt đầu gieo nhánh ý tưởng đầu tiên.
+            {pick(
+              'Nhập tên dự án ở thanh bên dưới để bắt đầu gieo nhánh ý tưởng đầu tiên.',
+              'Enter a project name below to plant your first mind-map.'
+            )}
           </div>
         </div>
       ) : (
@@ -168,7 +176,8 @@ export function ProjectsPage({
                     <h2 className="font-title font-bold text-[17px] truncate">{proj.title}</h2>
                   </div>
                   <div className="text-[12.5px] font-medium tabular-nums" style={{ color: 'var(--muted)' }}>
-                    {pNodes.length} nhánh {doneCount > 0 ? `· ${doneCount} hoàn thành` : ''}
+                    {pick(`${pNodes.length} nhánh`, `${pNodes.length} branches`)}
+                    {doneCount > 0 ? pick(`, ${doneCount} hoàn thành`, `, ${doneCount} done`) : ''}
                   </div>
                 </button>
 
@@ -178,12 +187,12 @@ export function ProjectsPage({
                     onClick={() => setOpenProjectId(proj.id)}
                     className="text-[12.5px] font-semibold hover:underline cursor-pointer"
                   >
-                    Mở Mind-Map →
+                    {pick('Mở Mind-Map →', 'Open Mind-Map →')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteProject(proj)}
-                    aria-label={`Xóa dự án ${proj.title}`}
+                    aria-label={pick(`Xóa dự án ${proj.title}`, `Delete project ${proj.title}`)}
                     className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -208,7 +217,7 @@ export function ProjectsPage({
                 void handleCreateProject();
               }
             }}
-            placeholder="Một project đang nghĩ tới..."
+            placeholder={pick('Một project đang nghĩ tới...', 'A project on your mind...')}
             className="flex-1 bg-transparent text-[1rem] outline-none tide-bare-input"
           />
           <button
@@ -218,7 +227,7 @@ export function ProjectsPage({
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
             <Plus className="w-4 h-4" />
-            Tạo
+            {pick('Tạo', 'Create')}
           </button>
         </div>
       </div>

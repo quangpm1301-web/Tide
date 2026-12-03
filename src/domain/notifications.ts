@@ -130,11 +130,11 @@ export async function runNotificationTick(
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         if (alerts.length === 1) {
           const first = alerts[0]!;
-          new Notification(`Tide · Sắp đến hạn (${first.offsetLabel})`, {
+          new Notification(`Tide — Sắp đến hạn (${first.offsetLabel})`, {
             body: `${first.title} — hạn ${first.effectiveDueDate}${first.effectiveDueTime ? ` lúc ${first.effectiveDueTime}` : ''}`,
           });
         } else {
-          new Notification(`Tide · ${alerts.length} mục sắp đến hạn`, {
+          new Notification(`Tide — ${alerts.length} mục sắp đến hạn`, {
             body: alerts.slice(0, 3).map((a) => a.title).join(', '),
           });
         }

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { sharedOceanAudio } from '../../lib/oceanAudio';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings, RainMode } from '../../types/models';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
@@ -34,16 +35,17 @@ interface RelaxPageProps {
   deviceSettings: DeviceSettings;
 }
 
-const RAIN_LEVELS: { id: RainMode; label: string; icon: typeof Sun }[] = [
-  { id: 'off', label: 'Tạnh', icon: Sun },
-  { id: 'drizzle', label: 'Mưa bụi', icon: CloudDrizzle },
-  { id: 'moderate', label: 'Mưa vừa', icon: CloudRain },
-  { id: 'heavy', label: 'Mưa rào', icon: CloudRainWind },
-  { id: 'random', label: 'Ngẫu nhiên', icon: Shuffle },
+const RAIN_LEVELS: { id: RainMode; vi: string; en: string; icon: typeof Sun }[] = [
+  { id: 'off', vi: 'Tạnh', en: 'Clear', icon: Sun },
+  { id: 'drizzle', vi: 'Mưa bụi', en: 'Drizzle', icon: CloudDrizzle },
+  { id: 'moderate', vi: 'Mưa vừa', en: 'Rain', icon: CloudRain },
+  { id: 'heavy', vi: 'Mưa rào', en: 'Storm', icon: CloudRainWind },
+  { id: 'random', vi: 'Ngẫu nhiên', en: 'Auto', icon: Shuffle },
 ];
 
 export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
   const { setActiveSection, openSettings } = useUiStore();
+  const { locale, pick } = useI18n();
 
   const [rainMode, setRainMode] = useState<RainMode>('drizzle');
   const [wind, setWind] = useState(30);
@@ -111,15 +113,15 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
   };
 
   const quickNavItems: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
-    { id: 'planner', label: 'Kế hoạch', icon: CalendarDays },
+    { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
     { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen },
     { id: 'projects', label: 'Project', icon: FolderKanban },
     { id: 'finance', label: 'Finance', icon: Wallet },
-    { id: 'trash', label: 'Thùng rác', icon: Trash2 },
+    { id: 'trash', label: pick('Thùng rác', 'Trash'), icon: Trash2 },
   ];
 
-  const timeStr = nowTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const dateStr = nowTime.toLocaleDateString('vi-VN', {
+  const timeStr = nowTime.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const dateStr = nowTime.toLocaleDateString(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -205,7 +207,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                 className="w-full flex items-center gap-4 px-3.5 py-3 rounded-2xl text-[1.0625rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
               >
                 <Settings className="w-5 h-5 shrink-0" />
-                <span>Cài đặt</span>
+                <span>{pick('Cài đặt', 'Settings')}</span>
               </button>
             </div>
           </aside>
@@ -218,7 +220,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
           <button
             type="button"
             onClick={() => setNavDrawerOpen(true)}
-            aria-label="Mở menu điều hướng"
+            aria-label={pick('Mở menu điều hướng', 'Open navigation menu')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel-strong cursor-pointer hover:scale-[1.02] transition-transform"
           >
             <Menu className="w-4 h-4" />
@@ -230,7 +232,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
             onClick={() => setActiveSection('planner')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform"
           >
-            Thoát Relax
+            {pick('Thoát Relax', 'Exit Relax')}
           </button>
         </div>
 
@@ -240,18 +242,18 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
             onClick={() => setShowClock((v) => !v)}
             className="px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
           >
-            {showClock ? 'Ẩn đồng hồ' : 'Hiện đồng hồ'}
+            {showClock ? pick('Ẩn đồng hồ', 'Hide clock') : pick('Hiện đồng hồ', 'Show clock')}
           </button>
 
           <button
             type="button"
             onClick={() => setControlsVisible((v) => !v)}
-            aria-label={controlsVisible ? 'Ẩn bảng điều khiển' : 'Hiện bảng điều khiển'}
+            aria-label={controlsVisible ? pick('Ẩn bảng điều khiển', 'Hide controls') : pick('Hiện bảng điều khiển', 'Show controls')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
           >
             {controlsVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline">
-              {controlsVisible ? 'Ẩn điều khiển' : 'Điều khiển'}
+              {controlsVisible ? pick('Ẩn điều khiển', 'Hide controls') : pick('Điều khiển', 'Controls')}
             </span>
           </button>
         </div>
@@ -303,7 +305,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                       }
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span>{lvl.label}</span>
+                      <span>{pick(lvl.vi, lvl.en)}</span>
                     </button>
                   );
                 })}
@@ -320,12 +322,12 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                   {preferences.oceanNight ? (
                     <>
                       <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Biển ngày</span>
+                      <span>{pick('Biển ngày', 'Ocean Day')}</span>
                     </>
                   ) : (
                     <>
                       <Moon className="w-3.5 h-3.5" />
-                      <span>Biển đêm</span>
+                      <span>{pick('Biển đêm', 'Ocean Night')}</span>
                     </>
                   )}
                 </button>
@@ -340,12 +342,12 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                   {deviceSettings.motionEnabled ? (
                     <>
                       <Pause className="w-3.5 h-3.5" />
-                      <span>Dừng sóng</span>
+                      <span>{pick('Dừng sóng', 'Pause Waves')}</span>
                     </>
                   ) : (
                     <>
                       <Play className="w-3.5 h-3.5" />
-                      <span>Chạy sóng</span>
+                      <span>{pick('Chạy sóng', 'Play Waves')}</span>
                     </>
                   )}
                 </button>
@@ -358,7 +360,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
               <div className="flex items-center gap-2.5">
                 <Wind className="w-4 h-4 shrink-0 opacity-75" />
                 <label htmlFor="relax-wind-slider" className="text-[12.5px] font-medium whitespace-nowrap">
-                  Gió biển
+                  {pick('Gió biển', 'Sea Wind')}
                 </label>
                 <input
                   id="relax-wind-slider"
@@ -391,18 +393,18 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
                   {deviceSettings.audioEnabled ? (
                     <>
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>Đang phát</span>
+                      <span>{pick('Đang phát', 'Playing')}</span>
                     </>
                   ) : (
                     <>
                       <VolumeX className="w-3.5 h-3.5" />
-                      <span>Âm thanh</span>
+                      <span>{pick('Âm thanh', 'Sound')}</span>
                     </>
                   )}
                 </button>
 
                 <input
-                  aria-label="Âm lượng sóng và mưa"
+                  aria-label={pick('Âm lượng sóng và mưa', 'Ocean and rain volume')}
                   type="range"
                   min={0}
                   max={100}
@@ -419,7 +421,10 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
 
             {!deviceSettings.motionEnabled && (
               <div className="text-[11.5px] text-center" style={{ color: 'var(--muted)' }}>
-                Chuyển động nền đang tạm dừng — âm thanh sóng & mưa vẫn hoạt động độc lập.
+                {pick(
+                  'Chuyển động nền đang tạm dừng — âm thanh sóng & mưa vẫn hoạt động độc lập.',
+                  'Wave motion is paused — ambient wave & rain audio remains independent.'
+                )}
               </div>
             )}
           </div>

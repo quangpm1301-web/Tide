@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, BellRing, Check } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { runNotificationTick, type ActiveAdvanceAlert } from '../../domain/notifications';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 
 interface NotificationBellProps {
@@ -10,6 +11,7 @@ interface NotificationBellProps {
 
 export function NotificationBell({ db }: NotificationBellProps) {
   const { openWorkItemModal } = useUiStore();
+  const { pick } = useI18n();
   const [open, setOpen] = useState(false);
   const [alerts, setAlerts] = useState<ActiveAdvanceAlert[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
@@ -73,7 +75,7 @@ export function NotificationBell({ db }: NotificationBellProps) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={`Thông báo sắp đến hạn (${alerts.length})`}
+        aria-label={pick(`Thông báo sắp đến hạn (${alerts.length})`, `Upcoming alerts (${alerts.length})`)}
         className="relative w-10 h-10 rounded-full flex items-center justify-center glass-panel cursor-pointer hover:scale-[1.03] transition-transform"
       >
         {alerts.length > 0 ? <BellRing className="w-4 h-4 text-amber-500" /> : <Bell className="w-4 h-4" />}
@@ -87,7 +89,7 @@ export function NotificationBell({ db }: NotificationBellProps) {
       {open && (
         <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-panel-strong z-30 space-y-2.5">
           <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--line)' }}>
-            <div className="font-semibold text-[13.5px]">Báo trước hạn</div>
+            <div className="font-semibold text-[13.5px]">{pick('Báo trước hạn', 'Advance Alerts')}</div>
             {alerts.length > 0 && (
               <button
                 type="button"
@@ -95,14 +97,14 @@ export function NotificationBell({ db }: NotificationBellProps) {
                 className="text-[11.5px] font-medium hover:underline cursor-pointer"
                 style={{ color: 'var(--muted)' }}
               >
-                Đã xem hết
+                {pick('Đã xem hết', 'Mark all read')}
               </button>
             )}
           </div>
 
           {alerts.length === 0 ? (
             <div className="py-4 text-center text-[12.5px]" style={{ color: 'var(--muted)' }}>
-              Hiện chưa có lời nhắc sắp đến hạn mới.
+              {pick('Hiện chưa có lời nhắc sắp đến hạn mới.', 'No upcoming reminders right now.')}
             </div>
           ) : (
             <div className="space-y-1.5 max-h-60 overflow-y-auto">
@@ -122,8 +124,8 @@ export function NotificationBell({ db }: NotificationBellProps) {
                 >
                   <div className="text-[13px] font-semibold truncate">{a.title}</div>
                   <div className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-                    Còn {a.offsetLabel} · Hạn {a.effectiveDueDate}
-                    {a.effectiveDueTime ? ` lúc ${a.effectiveDueTime}` : ''}
+                    {pick(`Còn ${a.offsetLabel}, hạn ${a.effectiveDueDate}`, `In ${a.offsetLabel}, due ${a.effectiveDueDate}`)}
+                    {a.effectiveDueTime ? (pick(` lúc ${a.effectiveDueTime}`, ` at ${a.effectiveDueTime}`)) : ''}
                   </div>
                 </button>
               ))}
@@ -138,17 +140,20 @@ export function NotificationBell({ db }: NotificationBellProps) {
                 className="w-full py-1.5 px-3 rounded-xl font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                 style={{ borderColor: 'var(--line-strong)' }}
               >
-                Bật thông báo trình duyệt
+                {pick('Bật thông báo trình duyệt', 'Enable browser notifications')}
               </button>
             )}
             {permission === 'granted' && (
               <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
                 <Check className="w-3.5 h-3.5" />
-                Thông báo trình duyệt đang bật
+                {pick('Thông báo trình duyệt đang bật', 'Browser notifications enabled')}
               </div>
             )}
             <div style={{ color: 'var(--muted)' }}>
-              Phạm vi: hoạt động khi ứng dụng đang mở (không gửi Push khi đã đóng trình duyệt).
+              {pick(
+                'Phạm vi: hoạt động khi ứng dụng đang mở (không gửi Push khi đã đóng trình duyệt).',
+                'Scope: active while Tide is open (no background Push when closed).'
+              )}
             </div>
           </div>
         </div>

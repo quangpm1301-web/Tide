@@ -29,6 +29,7 @@ import {
 } from '../../domain/finance';
 import { useUiStore } from '../../store/uiStore';
 import { handleTabListKeyDown } from '../../lib/a11y';
+import { formatYearMonthLabel, useI18n } from '../../lib/i18n';
 import {
   STAGE_SWATCHES,
   type FinanceFund,
@@ -117,6 +118,7 @@ const KIND_META: Record<
 
 export function FinancePage({ db, funds, transactions, budgets }: FinancePageProps) {
   const { setActiveUndo, showNotice } = useUiStore();
+  const { lang, pick } = useI18n();
   const [tab, setTab] = useState<FinanceTab>('overview');
   const [yearMonth, setYearMonth] = useState(currentYearMonth);
 
@@ -584,7 +586,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         <div>
           <h1 className="tide-page-title">Finance</h1>
           <p className="text-[0.9375rem] mt-1.5" style={{ color: 'var(--muted)' }}>
-            Theo dõi quỹ, thu chi và tiết kiệm theo tháng.
+            {pick('Theo dõi quỹ, thu chi và tiết kiệm theo tháng.', 'Track funds, cashflow, and monthly savings.')}
           </p>
         </div>
 
@@ -596,18 +598,18 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             <button
               type="button"
               onClick={() => setYearMonth((ym) => shiftYearMonth(ym, -1))}
-              aria-label="Tháng trước"
+              aria-label={pick('Tháng trước', 'Previous month')}
               className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <span className="px-2 text-[0.9375rem] font-semibold tabular-nums min-w-[120px] text-center">
-              {formatMonthLabel(yearMonth)}
+              {formatYearMonthLabel(yearMonth, lang)}
             </span>
             <button
               type="button"
               onClick={() => setYearMonth((ym) => shiftYearMonth(ym, 1))}
-              aria-label="Tháng sau"
+              aria-label={pick('Tháng sau', 'Next month')}
               className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
@@ -620,7 +622,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             className="px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold border glass-panel cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
             style={{ borderColor: 'var(--line-strong)' }}
           >
-            Tháng này
+            {pick('Tháng này', 'This Month')}
           </button>
 
           <button
@@ -630,7 +632,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
             <Plus className="w-[18px] h-[18px]" />
-            Ghi giao dịch
+            {pick('Ghi giao dịch', 'New Entry')}
           </button>
         </div>
       </div>
@@ -640,16 +642,16 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         className="inline-flex flex-wrap p-1 rounded-2xl sm:rounded-full border gap-1"
         style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         role="tablist"
-        aria-label="Phân mục Finance"
+        aria-label={pick('Phân mục Finance', 'Finance sections')}
         onKeyDown={(e) =>
           handleTabListKeyDown(e, ['overview', 'monthly', 'funds'] as const, tab, setTab)
         }
       >
         {(
           [
-            { id: 'overview', label: 'Tổng quan' },
-            { id: 'monthly', label: 'Kế hoạch tháng' },
-            { id: 'funds', label: 'Quỹ & Sổ giao dịch' },
+            { id: 'overview', label: pick('Tổng quan', 'Overview') },
+            { id: 'monthly', label: pick('Kế hoạch tháng', 'Monthly Plan') },
+            { id: 'funds', label: pick('Quỹ & Sổ giao dịch', 'Funds & Ledger') },
           ] as const
         ).map((t) => (
           <button
@@ -681,13 +683,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}
             >
               <div className="text-[11.5px] uppercase tracking-[0.1em] opacity-85 font-semibold">
-                Tổng tài sản
+                {pick('Tổng tài sản', 'Total Net Worth')}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
                 {formatVnd(totalNetWorthVnd)}
               </div>
               <div className="text-[12px] mt-1.5 opacity-85">
-                {funds.length} quỹ ({activeFunds.length} đang dùng)
+                {pick(`${funds.length} quỹ (${activeFunds.length} đang dùng)`, `${funds.length} funds (${activeFunds.length} active)`)}
               </div>
             </div>
 
@@ -696,13 +698,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               style={{ background: 'linear-gradient(135deg, #0f766e 0%, #1d8a99 100%)' }}
             >
               <div className="text-[11.5px] uppercase tracking-[0.1em] opacity-85 font-semibold">
-                Thu {formatMonthLabel(yearMonth)}
+                {pick('Thu', 'Income')} {formatYearMonthLabel(yearMonth, lang)}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
                 {formatVnd(monthSummary.totalIncomeVnd)}
               </div>
               <div className="text-[12px] mt-1.5 opacity-85">
-                Tổng thu nhập trong tháng
+                {pick('Tổng thu nhập trong tháng', 'Total income this month')}
               </div>
             </div>
 
@@ -711,15 +713,18 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               style={{ background: 'linear-gradient(135deg, #ca8a04 0%, #d97706 100%)' }}
             >
               <div className="text-[11.5px] uppercase tracking-[0.1em] opacity-90 font-semibold">
-                Chi ròng tháng này
+                {pick('Chi ròng tháng này', 'Net Expense')}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
                 {formatVnd(monthSummary.netExpenseVnd)}
               </div>
               <div className="text-[12px] mt-1.5 opacity-90 tabular-nums">
                 {monthSummary.totalRefundVnd > 0n
-                  ? `Chi gộp ${formatVnd(monthSummary.grossExpenseVnd)} − Hoàn ${formatVnd(monthSummary.totalRefundVnd)}`
-                  : 'Chưa có khoản hoàn tiền trong kỳ'}
+                  ? pick(
+                      `Chi gộp ${formatVnd(monthSummary.grossExpenseVnd)} − Hoàn ${formatVnd(monthSummary.totalRefundVnd)}`,
+                      `Gross ${formatVnd(monthSummary.grossExpenseVnd)} − Refund ${formatVnd(monthSummary.totalRefundVnd)}`
+                    )
+                  : pick('Chưa có khoản hoàn tiền trong kỳ', 'No refunds this period')}
               </div>
             </div>
 
@@ -728,15 +733,15 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               style={{ background: 'linear-gradient(135deg, #0f1d24 0%, #1e3a48 100%)' }}
             >
               <div className="text-[11.5px] uppercase tracking-[0.1em] opacity-85 font-semibold">
-                Tiết kiệm ròng
+                {pick('Tiết kiệm ròng', 'Net Savings')}
               </div>
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
                 {formatVnd(monthSummary.netSavingsVnd)}
               </div>
               <div className="text-[12px] mt-1.5 opacity-85 tabular-nums">
                 {monthSummary.totalIncomeVnd > 0n
-                  ? `Tỷ lệ tiết kiệm: ${savingsRatePct}% thu nhập`
-                  : 'Thu nhập − Chi ròng trong kỳ'}
+                  ? pick(`Tỷ lệ tiết kiệm: ${savingsRatePct}% thu nhập`, `Savings rate: ${savingsRatePct}% of income`)
+                  : pick('Thu nhập − Chi ròng trong kỳ', 'Income − Net expense')}
               </div>
             </div>
           </div>
@@ -750,11 +755,11 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500" />
                 </span>
                 <h2 className="font-title font-bold text-[16px]">
-                  Nhịp dòng tiền tích lũy · {formatMonthLabel(yearMonth)}
+                  {pick('Nhịp dòng tiền tích lũy', 'Cumulative Cashflow')} ({formatYearMonthLabel(yearMonth, lang)})
                 </h2>
               </div>
               <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-                Thấp nhất: <strong>{formatVnd(sparkline.minVal)}</strong> · Cao nhất:{' '}
+                {pick('Thấp nhất:', 'Min:')} <strong>{formatVnd(sparkline.minVal)}</strong>, {pick('cao nhất:', 'max:')}{' '}
                 <strong>{formatVnd(sparkline.maxVal)}</strong>
               </div>
             </div>
@@ -871,10 +876,11 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <div className="min-w-0">
                           <div className="font-semibold text-[14px] truncate">{tx.title}</div>
                           <div className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>
-                            {tx.txDate} · {tx.category} ·{' '}
+                            {tx.txDate} — {tx.category} ({' '}
                             {tx.kind === 'transfer'
                               ? `${fromFund?.name ?? '?'} → ${toFund?.name ?? '?'}`
-                              : fromFund?.name ?? 'Quỹ'}
+                              : fromFund?.name ?? pick('Quỹ', 'Fund')}
+                            )
                           </div>
                         </div>
                       </div>
@@ -948,7 +954,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           {/* Add / Update Category Budget */}
           <div className="rounded-3xl p-5 glass-panel-strong space-y-4">
             <h2 className="font-title font-bold text-[16px]">
-              Hạn mức ngân sách theo danh mục · {formatMonthLabel(yearMonth)}
+              {pick('Hạn mức ngân sách theo danh mục', 'Category Budgets')} ({formatYearMonthLabel(yearMonth, lang)})
             </h2>
 
             <div className="flex flex-wrap items-end gap-2.5">
@@ -1114,7 +1120,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       <div className="min-w-0">
                         <div className="font-semibold text-[14.5px] truncate">{f.name}</div>
                         <div className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
-                          {f.bankCode || 'QUỸ'} {f.isArchived ? '· Đã lưu trữ' : ''}
+                          {f.bankCode || pick('QUỸ', 'FUND')} {f.isArchived ? pick('(Đã lưu trữ)', '(Archived)') : ''}
                         </div>
                       </div>
                     </div>
@@ -1265,12 +1271,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                           <span className="font-semibold text-[14px]">{tx.title}</span>
                         </div>
                         <div className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                          {tx.txDate} · {tx.category} ·{' '}
+                          {tx.txDate} — {tx.category} (
                           {tx.kind === 'transfer'
                             ? `${fromFund?.name ?? '?'} → ${toFund?.name ?? '?'}`
-                            : fromFund?.name ?? 'Quỹ'}
-                          {parentExp && ` · Hoàn cho "${parentExp.title}"`}
-                          {tx.notes && ` · ${tx.notes}`}
+                            : fromFund?.name ?? pick('Quỹ', 'Fund')}
+                          )
+                          {parentExp && pick(` — Hoàn cho "${parentExp.title}"`, ` — Refund for "${parentExp.title}"`)}
+                          {tx.notes && ` — ${tx.notes}`}
                         </div>
                       </div>
 
@@ -1379,7 +1386,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                     const remain = BigInt(e.amountVnd) - refunded;
                     return (
                       <option key={e.id} value={e.id}>
-                        {e.txDate} · {e.title} ({formatVnd(e.amountVnd)} · còn hoàn tối đa {formatVnd(remain)})
+                        {e.txDate} — {e.title} ({formatVnd(e.amountVnd)}, {pick('còn hoàn tối đa', 'refundable up to')} {formatVnd(remain)})
                       </option>
                     );
                   })}

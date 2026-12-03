@@ -7,12 +7,14 @@ import { SupabaseSyncTransport } from './lib/syncTransport';
 import { runPlannerSyncCycle } from './lib/syncEngine';
 import { inspectGuestPlannerData, type GuestPlannerSummary } from './lib/guestImport';
 import { useUiStore } from './store/uiStore';
+import { useI18n } from './lib/i18n';
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
   DEFAULT_DEVICE_SETTINGS,
 } from './types/models';
 import { AppShell } from './components/layout/AppShell';
 import { UndoToast } from './components/ui/UndoToast';
+import { SupportModal } from './components/support/SupportModal';
 import { SyncStatusModal } from './components/sync/SyncStatusModal';
 import { GuestImportModal } from './components/sync/GuestImportModal';
 import { PlannerPage } from './features/planner/PlannerPage';
@@ -36,19 +38,35 @@ export function App() {
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
   const { activeSection, notice, clearNotice, showNotice } = useUiStore();
+  const { lang, pick } = useI18n();
 
-  // Dynamic WCAG 2.4.2 page title per active workspace view
+  // Dynamic WCAG 2.4.2 page title & html lang per active workspace view
   useEffect(() => {
-    const titles: Record<string, string> = {
-      planner: 'Kế hoạch | Tide',
-      'quick-notes': 'Quick Note | Tide',
-      projects: 'Project | Tide',
-      finance: 'Finance | Tide',
-      relax: 'Relax | Tide',
-      trash: 'Thùng rác | Tide',
-    };
-    document.title = titles[activeSection] ?? 'Tide — Nhẹ nhàng theo nhịp riêng của bạn';
-  }, [activeSection]);
+    document.documentElement.lang = lang;
+    const titles: Record<string, string> =
+      lang === 'en'
+        ? {
+            planner: 'Planner | Tide',
+            'quick-notes': 'Quick Note | Tide',
+            projects: 'Project | Tide',
+            finance: 'Finance | Tide',
+            relax: 'Relax | Tide',
+            trash: 'Trash | Tide',
+          }
+        : {
+            planner: 'Kế hoạch | Tide',
+            'quick-notes': 'Quick Note | Tide',
+            projects: 'Project | Tide',
+            finance: 'Finance | Tide',
+            relax: 'Relax | Tide',
+            trash: 'Thùng rác | Tide',
+          };
+    document.title =
+      titles[activeSection] ??
+      (lang === 'en'
+        ? 'Tide — Move gently at your own rhythm'
+        : 'Tide — Nhẹ nhàng theo nhịp riêng của bạn');
+  }, [activeSection, lang]);
 
   // Listen to Supabase Auth session when configured
   useEffect(() => {
@@ -218,7 +236,7 @@ export function App() {
       <div className="min-h-dvh flex items-center justify-center bg-[#d8ebf0] text-[#0f1d24]">
         <div className="text-center space-y-2">
           <Waves className="w-8 h-8 mx-auto animate-pulse" />
-          <div className="font-title font-bold text-lg">Đang mở Tide...</div>
+          <div className="font-title font-bold text-lg">{pick('Đang mở Tide...', 'Opening Tide...')}</div>
         </div>
       </div>
     );
@@ -354,6 +372,8 @@ export function App() {
           onImported={() => triggerSync({ manual: true })}
         />
       )}
+
+      <SupportModal />
 
       <UndoToast db={db} />
     </AppShell>

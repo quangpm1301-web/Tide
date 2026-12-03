@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FolderKanban, Sparkles } from 'lucide-react';
+import { useI18n } from '../../lib/i18n';
 import type { Project, ProjectNode } from '../../types/models';
 
 interface OrbitUniverseViewProps {
@@ -15,6 +16,7 @@ export function OrbitUniverseView({
   motionEnabled,
   onOpenProject,
 }: OrbitUniverseViewProps) {
+  const { pick } = useI18n();
   const [driftDeg, setDriftDeg] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -122,7 +124,9 @@ export function OrbitUniverseView({
       >
         <Sparkles className="w-4 h-4 mb-0.5 opacity-80" />
         <span className="font-title font-extrabold text-[14px] leading-none">Tide</span>
-        <span className="text-[10.5px] opacity-75 tabular-nums mt-0.5">{projects.length} dự án</span>
+        <span className="text-[10.5px] opacity-75 tabular-nums mt-0.5">
+          {pick(`${projects.length} dự án`, `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`)}
+        </span>
       </div>
 
       {/* Orbiting Project Planets */}
@@ -202,7 +206,10 @@ export function OrbitUniverseView({
         className="absolute bottom-3.5 left-4 text-[11.5px] pointer-events-none"
         style={{ color: 'var(--muted)' }}
       >
-        Bấm vào hành tinh bất kỳ để mở sơ đồ nhánh · Di chuột vào quỹ đạo để tạm dừng xoay
+        {pick(
+          'Bấm vào hành tinh bất kỳ để mở sơ đồ nhánh — Di chuột vào quỹ đạo để tạm dừng xoay',
+          'Click any planet to open its mind-map — Hover orbit to pause rotation'
+        )}
       </div>
     </div>
   );

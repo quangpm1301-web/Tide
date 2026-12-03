@@ -14,6 +14,7 @@ import {
   restoreProjectNodeFromTrash,
   restoreWorkItemFromTrash,
 } from '../../domain/trash';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
   FinanceTransaction,
@@ -59,6 +60,7 @@ export function TrashPage({
   financeTransactions,
 }: TrashPageProps) {
   const { showNotice } = useUiStore();
+  const { locale, pick } = useI18n();
   const [tab, setTab] = useState<TrashTab>('all');
   const [query, setQuery] = useState('');
 
@@ -118,8 +120,8 @@ export function TrashPage({
           category: 'task',
           title: t.title,
           subtitle: t.originalGroupName
-            ? `Task · từ nhóm đã xóa: ${t.originalGroupName}`
-            : 'Task · Kho công việc',
+            ? pick(`Công việc — từ nhóm đã xóa: ${t.originalGroupName}`, `Task — from deleted group: ${t.originalGroupName}`)
+            : pick('Công việc — Kho công việc', 'Task — Planner'),
           deletedAt: t.deletedAt!,
         });
       }
@@ -132,7 +134,7 @@ export function TrashPage({
           type: 'workItem',
           category: 'reminder',
           title: r.title,
-          subtitle: `Lời nhắc · hạn ${r.dueDate ?? 'không rõ'}`,
+          subtitle: pick(`Lời nhắc — hạn ${r.dueDate ?? 'không rõ'}`, `Reminder — due ${r.dueDate ?? 'unspecified'}`),
           deletedAt: r.deletedAt!,
         });
       }
@@ -145,10 +147,12 @@ export function TrashPage({
           type: 'taskGroup',
           category: 'group',
           title: g.name,
-          subtitle: 'Nhóm công việc',
+          subtitle: pick('Nhóm công việc', 'Task Group'),
           deletedAt: g.deletedAt!,
-          extraWarning:
+          extraWarning: pick(
             'Các mục con vẫn đang trong Thùng rác (nếu có) sẽ được chuyển tham chiếu về nhóm mặc định để vẫn có thể khôi phục.',
+            'Child items still in Trash (if any) will re-link to the default group so they remain restorable.'
+          ),
         });
       }
       for (const ng of deletedNoteGroups) {
@@ -157,10 +161,12 @@ export function TrashPage({
           type: 'noteGroup',
           category: 'group',
           title: ng.name,
-          subtitle: 'Cột Quick Note',
+          subtitle: pick('Cột Quick Note', 'Quick Note Column'),
           deletedAt: ng.deletedAt!,
-          extraWarning:
+          extraWarning: pick(
             'Các ghi chú còn nằm trong Thùng rác thuộc cột này (nếu có) sẽ chuyển tham chiếu về cột mặc định (Ý tưởng).',
+            'Notes still in Trash from this column (if any) will re-link to the default column.'
+          ),
         });
       }
     }
@@ -171,9 +177,9 @@ export function TrashPage({
           id: n.id,
           type: 'quickNote',
           category: 'note',
-          title: n.content.split('\n')[0]?.slice(0, 80) || '(Ghi chú trống)',
+          title: n.content.split('\n')[0]?.slice(0, 80) || pick('(Ghi chú trống)', '(Empty note)'),
           subtitle: n.originalGroupName
-            ? `Quick Note · từ cột đã xóa: ${n.originalGroupName}`
+            ? pick(`Quick Note — từ cột đã xóa: ${n.originalGroupName}`, `Quick Note — from deleted column: ${n.originalGroupName}`)
             : 'Quick Note',
           deletedAt: n.deletedAt!,
         });
@@ -188,11 +194,14 @@ export function TrashPage({
           type: 'project',
           category: 'project',
           title: p.title,
-          subtitle: `Dự án · ${nodeCount} nhánh ý tưởng`,
+          subtitle: pick(`Dự án — ${nodeCount} nhánh ý tưởng`, `Project — ${nodeCount} branches`),
           deletedAt: p.deletedAt!,
           extraWarning:
             nodeCount > 0
-              ? `Toàn bộ ${nodeCount} nhánh thuộc dự án này cũng sẽ bị xóa vĩnh viễn.`
+              ? pick(
+                  `Toàn bộ ${nodeCount} nhánh thuộc dự án này cũng sẽ bị xóa vĩnh viễn.`,
+                  `All ${nodeCount} branches in this project will also be permanently deleted.`
+                )
               : undefined,
         });
       }
@@ -204,8 +213,11 @@ export function TrashPage({
           category: 'project',
           title: pn.title,
           subtitle: proj
-            ? `Nhánh dự án · thuộc "${proj.title}"${proj.deletedAt ? ' (đang ở Thùng rác)' : ''}`
-            : 'Nhánh dự án · dự án gốc đã xóa vĩnh viễn',
+            ? pick(
+                `Nhánh dự án — thuộc "${proj.title}"${proj.deletedAt ? ' (đang ở Thùng rác)' : ''}`,
+                `Branch — in "${proj.title}"${proj.deletedAt ? ' (in Trash)' : ''}`
+              )
+            : pick('Nhánh dự án — dự án gốc đã xóa vĩnh viễn', 'Branch — parent project permanently deleted'),
           deletedAt: pn.deletedAt!,
         });
       }
@@ -218,7 +230,7 @@ export function TrashPage({
           type: 'financeTx',
           category: 'finance',
           title: tx.title,
-          subtitle: `Finance (${tx.kind}) · ${formatVnd(tx.amountVnd)} · ${tx.txDate}`,
+          subtitle: `Finance (${tx.kind}) — ${formatVnd(tx.amountVnd)} (${tx.txDate})`,
           deletedAt: tx.deletedAt!,
         });
       }
@@ -403,20 +415,23 @@ export function TrashPage({
     deletedFinanceTx.length;
 
   const tabs: { id: TrashTab; label: string; count: number }[] = [
-    { id: 'all', label: 'Tất cả', count: totalCount },
-    { id: 'task', label: 'Công việc', count: deletedTasks.length },
-    { id: 'reminder', label: 'Lời nhắc', count: deletedReminders.length },
-    { id: 'group', label: 'Nhóm / Cột', count: deletedTaskGroups.length + deletedNoteGroups.length },
+    { id: 'all', label: pick('Tất cả', 'All'), count: totalCount },
+    { id: 'task', label: pick('Công việc', 'Tasks'), count: deletedTasks.length },
+    { id: 'reminder', label: pick('Lời nhắc', 'Reminders'), count: deletedReminders.length },
+    { id: 'group', label: pick('Nhóm / Cột', 'Groups / Columns'), count: deletedTaskGroups.length + deletedNoteGroups.length },
     { id: 'note', label: 'Quick Note', count: deletedQuickNotes.length },
-    { id: 'project', label: 'Project & Nhánh', count: deletedProjects.length + deletedProjectNodes.length },
+    { id: 'project', label: pick('Project & Nhánh', 'Projects & Branches'), count: deletedProjects.length + deletedProjectNodes.length },
     { id: 'finance', label: 'Finance', count: deletedFinanceTx.length },
   ];
 
   return (
     <div>
-      <h1 className="tide-page-title mb-2">Thùng rác</h1>
+      <h1 className="tide-page-title mb-2">{pick('Thùng rác', 'Trash')}</h1>
       <p className="text-[0.9375rem] mb-6" style={{ color: 'var(--muted)' }}>
-        Dữ liệu trong Thùng rác được giữ nguyên cho đến khi bạn chủ động xóa vĩnh viễn.
+        {pick(
+          'Dữ liệu trong Thùng rác được giữ nguyên cho đến khi bạn chủ động xóa vĩnh viễn.',
+          'Deleted items remain safely in Trash until you permanently remove them.'
+        )}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -447,7 +462,7 @@ export function TrashPage({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm trong Thùng rác..."
+            placeholder={pick('Tìm trong Thùng rác...', 'Search in Trash...')}
             className="w-full pl-10 pr-3.5 py-2.5 rounded-full text-[1rem] border glass-panel"
             style={{ borderColor: 'var(--line-strong)' }}
           />
@@ -457,9 +472,12 @@ export function TrashPage({
       {entries.length === 0 ? (
         <div key={`trash-empty-${tab}`} className="rounded-3xl p-10 text-center glass-panel tide-view-enter">
           <Trash2 className="w-8 h-8 mx-auto mb-2 opacity-35" />
-          <div className="font-semibold text-[1.0625rem]">Thùng rác đang trống</div>
+          <div className="font-semibold text-[1.0625rem]">{pick('Thùng rác đang trống', 'Trash is empty')}</div>
           <div className="text-[0.9375rem] mt-1" style={{ color: 'var(--muted)' }}>
-            Các mục bạn xóa từ Kế hoạch, Quick Note, Project và Finance sẽ xuất hiện tại đây.
+            {pick(
+              'Các mục bạn xóa từ Kế hoạch, Quick Note, Project và Finance sẽ xuất hiện tại đây.',
+              'Items deleted from Planner, Quick Note, Project, and Finance will appear here.'
+            )}
           </div>
         </div>
       ) : (
@@ -472,7 +490,7 @@ export function TrashPage({
               <div className="min-w-0">
                 <div className="font-semibold text-[1.0625rem] truncate">{entry.title}</div>
                 <div className="text-[0.875rem] mt-0.5" style={{ color: 'var(--muted)' }}>
-                  {entry.subtitle} · Xóa lúc {new Date(entry.deletedAt).toLocaleString('vi-VN')}
+                  {entry.subtitle} ({pick('Xóa lúc', 'Deleted')} {new Date(entry.deletedAt).toLocaleString(locale)})
                 </div>
               </div>
 
@@ -484,7 +502,7 @@ export function TrashPage({
                   style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                 >
                   <RotateCcw className="w-4 h-4" />
-                  Khôi phục
+                  {pick('Khôi phục', 'Restore')}
                 </button>
                 <button
                   type="button"
@@ -499,7 +517,7 @@ export function TrashPage({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.9375rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Xóa vĩnh viễn
+                  {pick('Xóa vĩnh viễn', 'Delete forever')}
                 </button>
               </div>
             </div>
