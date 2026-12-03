@@ -128,6 +128,11 @@ export async function resolveDefaultTaskGroupId(db: TideDatabase): Promise<strin
   return existing?.id ?? getDefaultTaskGroupId(db.namespace);
 }
 
+export async function resolveDefaultNoteGroupId(db: TideDatabase): Promise<string> {
+  const existing = await db.noteGroups.filter((g) => g.isDefault && g.deletedAt === null).first();
+  return existing?.id ?? getDefaultNoteGroupId(db.namespace);
+}
+
 /**
  * Idempotently initializes workspace defaults (1 protected default task group,
  * 1 protected default note group, preferences, cursor meta) inside one transaction.
@@ -142,7 +147,7 @@ export async function ensureWorkspaceDefaults(db: TideDatabase): Promise<{
 
   await db.transaction(
     'rw',
-    [db.accountMeta, db.deviceSettings, db.syncCursorMeta, db.taskGroups, db.noteGroups],
+    [db.accountMeta, db.deviceSettings, db.syncCursorMeta, db.taskGroups, db.noteGroups, db.financeFunds],
     async () => {
       const existingMeta = await db.accountMeta.get('account');
       if (!existingMeta) {
@@ -223,6 +228,7 @@ export async function ensureWorkspaceDefaults(db: TideDatabase): Promise<{
       const existingDefaultNoteGroup = await db.noteGroups
         .filter((g) => g.isDefault && g.deletedAt === null)
         .first();
+      const totalNoteGroups = await db.noteGroups.count();
       if (existingDefaultNoteGroup) {
         defaultNoteGroupId = existingDefaultNoteGroup.id;
       } else {
@@ -240,6 +246,66 @@ export async function ensureWorkspaceDefaults(db: TideDatabase): Promise<{
           deleteBatchId: null,
           updatedAt: now,
         });
+      }
+
+      if (totalNoteGroups <= 1) {
+        const starterNotes = [
+          { key: 'personal', name: 'Cá nhân', color: '#2563eb', sortOrder: 1 },
+          { key: 'work', name: 'Công việc', color: '#10b981', sortOrder: 2 },
+          { key: 'meeting', name: 'Ghi chú họp', color: '#f59e0b', sortOrder: 3 },
+        ];
+        for (const ng of starterNotes) {
+          const id = deterministicUuid(db.namespace, `tide:starter_note_group:${ng.key}`);
+          if (!(await db.noteGroups.get(id))) {
+            await db.noteGroups.put({
+              id,
+              name: ng.name,
+              color: ng.color,
+              sortOrder: ng.sortOrder,
+              isDefault: false,
+              serverVersion: 0,
+              commitSeq: 0,
+              localRev: 1,
+              lastOpId: null,
+              deletedAt: null,
+              deleteBatchId: null,
+              updatedAt: now,
+            });
+          }
+        }
+      }
+
+      // Seed 2 default Finance funds ONLY if empty
+      const totalFunds = await db.financeFunds.count();
+      if (totalFunds === 0) {
+        await db.financeFunds.bulkPut([
+          {
+            id: deterministicUuid(db.namespace, 'tide:starter_fund:cash'),
+            name: 'Ví tiền mặt',
+            bankCode: null,
+            color: '#1d8a99',
+            openingBalanceVnd: '0',
+            isArchived: false,
+            serverVersion: 0,
+            commitSeq: 0,
+            localRev: 1,
+            lastOpId: null,
+            updatedAt: now,
+          },
+          {
+            id: deterministicUuid(db.namespace, 'tide:starter_fund:bank'),
+            name: 'Ngân hàng chính',
+            bankCode: 'BANK',
+            color: '#2563eb',
+            openingBalanceVnd: '0',
+            isArchived: false,
+            serverVersion: 0,
+            commitSeq: 0,
+            localRev: 1,
+            lastOpId: null,
+            updatedAt: now,
+          },
+        ]);
       }
     }
   );

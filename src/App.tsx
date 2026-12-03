@@ -16,29 +16,17 @@ import { UndoToast } from './components/ui/UndoToast';
 import { SyncStatusModal } from './components/sync/SyncStatusModal';
 import { GuestImportModal } from './components/sync/GuestImportModal';
 import { PlannerPage } from './features/planner/PlannerPage';
+import { QuickNotesPage } from './features/notes/QuickNotesPage';
+import { ProjectsPage } from './features/projects/ProjectsPage';
+import { FinancePage } from './features/finance/FinancePage';
 import { TrashPage } from './features/trash/TrashPage';
 import { SettingsModal } from './features/settings/SettingsModal';
 
 const PHASE_PLACEHOLDERS: Record<string, { title: string; phase: string; desc: string }> = {
-  'quick-notes': {
-    title: 'Quick Note',
-    phase: 'Giai đoạn 5A',
-    desc: 'Bảng ghi chú Kanban nhiều cột, nhập nhanh từ sidebar và chọn hàng loạt (kết nối sẵn với schema Dexie & Backup JSON v1).',
-  },
-  projects: {
-    title: 'Project',
-    phase: 'Giai đoạn 5B & 6',
-    desc: 'Vũ trụ Quỹ đạo Orbit & bảng vẽ Mind-Map cây ý tưởng với xóa cây theo đợt (logic lõi & kiểm thử đã hoàn tất ở GĐ 1).',
-  },
   relax: {
     title: 'Relax',
     phase: 'Giai đoạn 6',
     desc: 'Biển động toàn màn hình với 5 mức mưa, gió, âm thanh sóng/mưa Web Audio độc lập với nút dừng chuyển động.',
-  },
-  finance: {
-    title: 'Finance',
-    phase: 'Giai đoạn 5C',
-    desc: 'Quản lý quỹ & sổ giao dịch VND chính xác bằng BigInt, chuyển quỹ bảo toàn tổng tài sản và hoàn tiền theo kỳ (đã xong logic lõi & test ở GĐ 1).',
   },
 };
 
@@ -180,6 +168,13 @@ export function App() {
   const taskGroups = useLiveQuery(() => db.taskGroups.toArray(), [db]) ?? [];
   const workItems = useLiveQuery(() => db.workItems.toArray(), [db]) ?? [];
   const workItemExceptions = useLiveQuery(() => db.workItemExceptions.toArray(), [db]) ?? [];
+  const noteGroups = useLiveQuery(() => db.noteGroups.toArray(), [db]) ?? [];
+  const quickNotes = useLiveQuery(() => db.quickNotes.toArray(), [db]) ?? [];
+  const projects = useLiveQuery(() => db.projects.toArray(), [db]) ?? [];
+  const projectNodes = useLiveQuery(() => db.projectNodes.toArray(), [db]) ?? [];
+  const financeFunds = useLiveQuery(() => db.financeFunds.toArray(), [db]) ?? [];
+  const financeTransactions = useLiveQuery(() => db.financeTransactions.toArray(), [db]) ?? [];
+  const financeMonthlyBudgets = useLiveQuery(() => db.financeMonthlyBudgets.toArray(), [db]) ?? [];
   const syncCursorMeta = useLiveQuery(() => db.syncCursorMeta.get('meta'), [db]);
   const syncOutbox = useLiveQuery(() => db.syncOutbox.toArray(), [db]) ?? [];
   const syncConflicts = useLiveQuery(() => db.syncConflicts.toArray(), [db]) ?? [];
@@ -204,7 +199,12 @@ export function App() {
 
   const trashCount =
     workItems.filter((w) => w.deletedAt !== null).length +
-    taskGroups.filter((g) => g.deletedAt !== null).length;
+    taskGroups.filter((g) => g.deletedAt !== null).length +
+    noteGroups.filter((g) => g.deletedAt !== null).length +
+    quickNotes.filter((n) => n.deletedAt !== null).length +
+    projects.filter((p) => p.deletedAt !== null).length +
+    projectNodes.filter((n) => n.deletedAt !== null).length +
+    financeTransactions.filter((t) => t.deletedAt !== null).length;
   const openConflictCount = syncConflicts.filter((c) => c.status === 'open').length;
 
   if (!ready) {
@@ -266,8 +266,34 @@ export function App() {
         />
       )}
 
+      {activeSection === 'quick-notes' && (
+        <QuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
+      )}
+
+      {activeSection === 'projects' && (
+        <ProjectsPage db={db} projects={projects} projectNodes={projectNodes} />
+      )}
+
+      {activeSection === 'finance' && (
+        <FinancePage
+          db={db}
+          funds={financeFunds}
+          transactions={financeTransactions}
+          budgets={financeMonthlyBudgets}
+        />
+      )}
+
       {activeSection === 'trash' && (
-        <TrashPage db={db} taskGroups={taskGroups} workItems={workItems} />
+        <TrashPage
+          db={db}
+          taskGroups={taskGroups}
+          workItems={workItems}
+          noteGroups={noteGroups}
+          quickNotes={quickNotes}
+          projects={projects}
+          projectNodes={projectNodes}
+          financeTransactions={financeTransactions}
+        />
       )}
 
       {placeholder && (
@@ -300,6 +326,12 @@ export function App() {
         deviceSettings={device}
         taskGroups={taskGroups}
         workItems={workItems}
+        noteGroups={noteGroups}
+        quickNotes={quickNotes}
+        projects={projects}
+        projectNodes={projectNodes}
+        financeFunds={financeFunds}
+        financeTransactions={financeTransactions}
       />
 
       <SyncStatusModal

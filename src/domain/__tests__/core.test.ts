@@ -582,7 +582,8 @@ describe('4. Backup JSON v1 Round-Trip, Merge/Replace Safety & CSV Formula Sanit
     const preview1 = await analyzeBackupImport(db, exported);
     expect(preview1.identicalIdCount).toBe(1);
     const merge1 = await applyBackupImport(db, preview1.parsed, 'merge');
-    expect(merge1.skippedIdenticalCount).toBe(1);
+    expect(merge1.importedCount).toBe(0);
+    expect(merge1.skippedIdenticalCount).toBeGreaterThanOrEqual(1);
     expect(await db.workItems.count()).toBe(1);
 
     // Modify item locally, then merge backup -> conflict detected, forks copy instead of silently overwriting

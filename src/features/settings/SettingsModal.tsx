@@ -9,7 +9,18 @@ import {
   type BackupImportPreview,
 } from '../../domain/backup';
 import { useUiStore } from '../../store/uiStore';
-import type { AccountPreferences, DeviceSettings, TaskGroup, WorkItem } from '../../types/models';
+import type {
+  AccountPreferences,
+  DeviceSettings,
+  FinanceFund,
+  FinanceTransaction,
+  NoteGroup,
+  Project,
+  ProjectNode,
+  QuickNote,
+  TaskGroup,
+  WorkItem,
+} from '../../types/models';
 import { GRADIENT_PRESETS } from '../../components/background/BackgroundLayer';
 import { ModalDialog } from '../../components/ui/ModalDialog';
 
@@ -19,6 +30,12 @@ interface SettingsModalProps {
   deviceSettings: DeviceSettings;
   taskGroups: TaskGroup[];
   workItems: WorkItem[];
+  noteGroups: NoteGroup[];
+  quickNotes: QuickNote[];
+  projects: Project[];
+  projectNodes: ProjectNode[];
+  financeFunds: FinanceFund[];
+  financeTransactions: FinanceTransaction[];
 }
 
 function downloadTextFile(content: string, filename: string, mime: string) {
@@ -37,6 +54,12 @@ export function SettingsModal({
   deviceSettings,
   taskGroups,
   workItems,
+  noteGroups,
+  quickNotes,
+  projects,
+  projectNodes,
+  financeFunds,
+  financeTransactions,
 }: SettingsModalProps) {
   const { settingsOpen, settingsInitialTab, closeSettings, showNotice } = useUiStore();
   const [activeTab, setActiveTab] = useState<'appearance' | 'backup'>(settingsInitialTab);
@@ -47,6 +70,9 @@ export function SettingsModal({
   // CSV export filter state
   const [csvIncludeTasks, setCsvIncludeTasks] = useState(true);
   const [csvIncludeReminders, setCsvIncludeReminders] = useState(true);
+  const [csvIncludeNotes, setCsvIncludeNotes] = useState(true);
+  const [csvIncludeProjects, setCsvIncludeProjects] = useState(true);
+  const [csvIncludeFinance, setCsvIncludeFinance] = useState(true);
   const [csvScope, setCsvScope] = useState<'all' | 'month'>('all');
   const [csvYear, setCsvYear] = useState(new Date().getFullYear());
   const [csvMonth, setCsvMonth] = useState(new Date().getMonth() + 1);
@@ -132,34 +158,91 @@ export function SettingsModal({
 
   const handleExportCsv = () => {
     const groupNameMap = new Map(taskGroups.map((g) => [g.id, g.name]));
+    const noteGroupMap = new Map(noteGroups.map((g) => [g.id, g.name]));
+    const projectMap = new Map(projects.map((p) => [p.id, p.title]));
+    const fundMap = new Map(financeFunds.map((f) => [f.id, f.name]));
     const monthPrefix = `${String(csvYear).padStart(4, '0')}-${String(csvMonth).padStart(2, '0')}`;
 
-    const rows = workItems
-      .filter((w) => {
-        if (w.deletedAt !== null) return false;
-        if (w.kind === 'task' && !csvIncludeTasks) return false;
-        if (w.kind === 'reminder' && !csvIncludeReminders) return false;
-        if (csvScope === 'month' && (!w.dueDate || !w.dueDate.startsWith(monthPrefix))) return false;
-        return true;
-      })
-      .map((w) => [
+    const rows: string[][] = [];
+
+    for (const w of workItems) {
+      if (w.deletedAt !== null) continue;
+      if (w.kind === 'task' && !csvIncludeTasks) continue;
+      if (w.kind === 'reminder' && !csvIncludeReminders) continue;
+      if (csvScope === 'month' && (!w.dueDate || !w.dueDate.startsWith(monthPrefix))) continue;
+      rows.push([
         w.kind === 'task' ? 'Công việc' : 'Lời nhắc',
         w.title,
         w.groupId ? (groupNameMap.get(w.groupId) ?? '') : '',
         w.dueDate ?? '',
         w.dueTime ?? '',
-        w.isImportant ? 'Có' : 'Không',
-        w.completed ? 'Đã xong' : 'Chưa xong',
+        '',
+        w.completed ? 'Đã xong' : w.isImportant ? 'Quan trọng' : 'Chưa xong',
         w.notes,
       ]);
+    }
+
+    if (csvIncludeNotes) {
+      for (const n of quickNotes) {
+        if (n.deletedAt !== null) continue;
+        if (csvScope === 'month' && !n.updatedAt.startsWith(monthPrefix)) continue;
+        rows.push([
+          'Quick Note',
+          n.content.split('\n')[0] ?? '',
+          noteGroupMap.get(n.groupId) ?? '',
+          n.updatedAt.slice(0, 10),
+          '',
+          '',
+          'Đang dùng',
+          n.content,
+        ]);
+      }
+    }
+
+    if (csvIncludeProjects) {
+      for (const pn of projectNodes) {
+        if (pn.deletedAt !== null) continue;
+        if (csvScope === 'month' && !pn.updatedAt.startsWith(monthPrefix)) continue;
+        rows.push([
+          'Project Node',
+          pn.title,
+          projectMap.get(pn.projectId) ?? '',
+          pn.updatedAt.slice(0, 10),
+          '',
+          '',
+          pn.isTodo ? (pn.completed ? 'Todo đã xong' : 'Todo chưa xong') : 'Nhánh ý tưởng',
+          pn.richNote,
+        ]);
+      }
+    }
+
+    if (csvIncludeFinance) {
+      for (const tx of financeTransactions) {
+        if (tx.deletedAt !== null) continue;
+        if (csvScope === 'month' && !tx.txDate.startsWith(monthPrefix)) continue;
+        const fundLabel = tx.counterpartyFundId
+          ? `${fundMap.get(tx.fundId) ?? ''} -> ${fundMap.get(tx.counterpartyFundId) ?? ''}`
+          : (fundMap.get(tx.fundId) ?? '');
+        rows.push([
+          `Finance (${tx.kind})`,
+          tx.title,
+          `${tx.category} | ${fundLabel}`,
+          tx.txDate,
+          '',
+          tx.amountVnd,
+          tx.kind,
+          tx.notes,
+        ]);
+      }
+    }
 
     const csv = buildSafeCsv(
-      ['Loại', 'Tiêu đề', 'Nhóm', 'Ngày đến hạn', 'Giờ', 'Quan trọng', 'Trạng thái', 'Ghi chú'],
+      ['Loại', 'Tiêu đề', 'Nhóm / Quỹ', 'Ngày', 'Giờ', 'Số tiền (VND)', 'Trạng thái', 'Nội dung / Ghi chú'],
       rows
     );
     const suffix = csvScope === 'month' ? monthPrefix : 'all';
     downloadTextFile(csv, `tide-export-${suffix}.csv`, 'text/csv;charset=utf-8');
-    showNotice('success', `Đã xuất ${rows.length} dòng ra CSV (UTF-8 BOM, chống công thức độc hại).`);
+    showNotice('success', `Đã xuất ${rows.length} dòng ra file CSV.`);
   };
 
   return (
@@ -290,7 +373,7 @@ export function SettingsModal({
 
             <div>
               <div className="flex justify-between text-[13px] font-medium mb-1">
-                <label htmlFor="glass-blur">Độ nhòe nền (Backdrop blur)</label>
+                <label htmlFor="glass-blur">Độ mờ nền</label>
                 <span className="tabular-nums font-semibold">{preferences.glassBlur}px</span>
               </div>
               <input
@@ -347,10 +430,9 @@ export function SettingsModal({
           {/* JSON Backup Section */}
           <div className="p-4 rounded-2xl border space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>
-              <div className="font-semibold text-[14px]">Sao lưu & Khôi phục JSON (schemaVersion: 1)</div>
+              <div className="font-semibold text-[14px]">Sao lưu & Khôi phục JSON</div>
               <p className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                Bao gồm dữ liệu nghiệp vụ và thiết lập nền. <strong>Không</strong> nhúng ảnh nền tải lên
-                và không chứa metadata đồng bộ nội bộ. Giới hạn nhập tối đa 10 MB.
+                Lưu toàn bộ công việc, ghi chú, dự án, tài chính và thiết lập giao diện (tối đa 10 MB).
               </p>
             </div>
 
@@ -442,20 +524,20 @@ export function SettingsModal({
           {/* Safe CSV Exporter */}
           <div className="p-4 rounded-2xl border space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>
-              <div className="font-semibold text-[14px]">Xuất bảng tính CSV (UTF-8 BOM)</div>
+              <div className="font-semibold text-[14px]">Xuất bảng tính CSV</div>
               <p className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                Tự động trung hòa ký tự công thức (<code>= + - @</code>) để an toàn khi mở bằng Excel.
+                Xuất dữ liệu ra file CSV mở trực tiếp bằng Excel hoặc Google Sheets.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-4 text-[13px]">
+            <div className="flex flex-wrap gap-3.5 text-[13px]">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={csvIncludeTasks}
                   onChange={(e) => setCsvIncludeTasks(e.target.checked)}
                 />
-                <span>Công việc (Task)</span>
+                <span>Công việc</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -463,7 +545,31 @@ export function SettingsModal({
                   checked={csvIncludeReminders}
                   onChange={(e) => setCsvIncludeReminders(e.target.checked)}
                 />
-                <span>Lời nhắc (Reminder)</span>
+                <span>Lời nhắc</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={csvIncludeNotes}
+                  onChange={(e) => setCsvIncludeNotes(e.target.checked)}
+                />
+                <span>Quick Note</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={csvIncludeProjects}
+                  onChange={(e) => setCsvIncludeProjects(e.target.checked)}
+                />
+                <span>Project</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={csvIncludeFinance}
+                  onChange={(e) => setCsvIncludeFinance(e.target.checked)}
+                />
+                <span>Finance (VND)</span>
               </label>
             </div>
 

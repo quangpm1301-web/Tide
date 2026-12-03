@@ -147,10 +147,33 @@ dialog.tide-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-/* Focus ring accessibility */
+/* Focus ring accessibility — hug outer rounded borders cleanly */
 :focus-visible {
-  outline: 2px solid var(--accent-cobalt);
+  outline: 2px solid color-mix(in srgb, var(--accent-teal) 80%, transparent);
   outline-offset: 2px;
+}
+
+input:not(.tide-bare-input):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):focus-visible,
+textarea:not(.tide-bare-input):focus-visible,
+select:not(.tide-bare-input):focus-visible {
+  outline: none;
+  border-color: var(--accent-teal) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-teal) 26%, transparent);
+}
+
+.tide-bare-input:focus,
+.tide-bare-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.tide-focus-shell {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.tide-focus-shell:focus-within {
+  border-color: var(--accent-teal) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-teal) 26%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

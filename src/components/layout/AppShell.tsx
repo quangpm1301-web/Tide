@@ -170,7 +170,7 @@ export function AppShell({
                 color: 'var(--active-pill-ink)',
               }}
             >
-              T
+              {userEmail ? userEmail.charAt(0).toUpperCase() : 'T'}
             </button>
 
             {accountOpen && (
@@ -180,11 +180,15 @@ export function AppShell({
               >
                 <div className="px-3 py-2.5 border-b mb-1" style={{ borderColor: 'var(--line)' }}>
                   <div className="text-[13px] font-semibold flex items-center gap-2">
-                    <HardDrive className="w-3.5 h-3.5 text-emerald-500" />
-                    Chế độ Local-First
+                    {userEmail ? (
+                      <Cloud className="w-3.5 h-3.5 text-sky-500" />
+                    ) : (
+                      <HardDrive className="w-3.5 h-3.5 text-emerald-500" />
+                    )}
+                    {userEmail ? 'Đã kết nối Cloud' : 'Chế độ cục bộ'}
                   </div>
-                  <div className="text-[11px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                    Dữ liệu lưu trong IndexedDB ({db.name})
+                  <div className="text-[11.5px] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
+                    {userEmail ?? 'Lưu trực tiếp trên thiết bị này'}
                   </div>
                 </div>
 

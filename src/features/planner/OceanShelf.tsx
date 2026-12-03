@@ -318,7 +318,7 @@ export function OceanShelf({
                     setNewGroupName('');
                   }}
                   aria-label="Hủy tạo nhóm"
-                  className="p-1.5 rounded-xl hover:bg-black/10 cursor-pointer"
+                  className="p-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -380,7 +380,7 @@ export function OceanShelf({
                             type="button"
                             onClick={() => void handleRenameGroup(group)}
                             aria-label="Lưu tên nhóm"
-                            className="p-1 rounded-lg hover:bg-black/10 cursor-pointer"
+                            className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
                           </button>

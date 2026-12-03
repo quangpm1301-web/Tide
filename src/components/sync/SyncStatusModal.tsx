@@ -144,9 +144,11 @@ export function SyncStatusModal({
                   {userEmail ? `Đang đồng bộ: ${userEmail}` : 'Chế độ Local-First (Chưa đăng nhập)'}
                 </div>
                 <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-                  DB: {db.name} · Epoch #{cursorMeta?.workspaceEpoch ?? 1} · Cursor #{cursorMeta?.lastCommitSeq ?? 0}
-                  {cursorMeta?.lastSyncedAt &&
-                    ` · Đồng bộ lúc ${new Date(cursorMeta.lastSyncedAt).toLocaleTimeString('vi-VN')}`}
+                  {cursorMeta?.lastSyncedAt
+                    ? `Đồng bộ gần nhất lúc ${new Date(cursorMeta.lastSyncedAt).toLocaleTimeString('vi-VN')}`
+                    : userEmail
+                      ? 'Tự động đồng bộ khi có thay đổi'
+                      : 'Dữ liệu đang lưu riêng trên thiết bị này'}
                 </div>
               </div>
             </div>
@@ -234,16 +236,16 @@ export function SyncStatusModal({
           style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
         >
           <div>
-            <div className="font-semibold text-[13.5px]">Hàng đợi đồng bộ (Outbox bền vững)</div>
+            <div className="font-semibold text-[13.5px]">Hàng đợi đồng bộ</div>
             <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-              Đang chờ gửi: <strong>{outbox.length - rejectedOps.length}</strong> · Máy chủ từ chối:{' '}
+              Đang chờ gửi: <strong>{outbox.length - rejectedOps.length}</strong> · Từ chối:{' '}
               <strong>{rejectedOps.length}</strong>
             </div>
           </div>
           {outbox.length === 0 && openConflicts.length === 0 && (
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-4 h-4" />
-              Sạch hàng đợi
+              Đã đồng bộ hết
             </span>
           )}
         </div>

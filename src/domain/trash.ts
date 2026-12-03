@@ -1,6 +1,6 @@
 import {
   createUuid,
-  getDefaultNoteGroupId,
+  resolveDefaultNoteGroupId,
   resolveDefaultTaskGroupId,
   type TideDatabase,
 } from '../db/dexie';
@@ -624,7 +624,7 @@ export async function hardDeleteNoteGroupFromTrash(
   db: TideDatabase,
   groupId: string
 ): Promise<void> {
-  const defaultNoteGroupId = getDefaultNoteGroupId(db.namespace);
+  const defaultNoteGroupId = await resolveDefaultNoteGroupId(db);
   const nowIso = new Date().toISOString();
 
   await db.transaction('rw', [db.noteGroups, db.quickNotes], async () => {
@@ -646,6 +646,63 @@ export async function hardDeleteNoteGroupFromTrash(
       });
     }
     await db.noteGroups.delete(groupId);
+  });
+}
+
+/**
+ * Permanently deletes a soft-deleted ProjectNode and any soft-deleted descendants in its subtree.
+ */
+export async function hardDeleteProjectNodeFromTrash(
+  db: TideDatabase,
+  nodeId: string
+): Promise<number> {
+  return db.transaction('rw', db.projectNodes, async () => {
+    const node = await db.projectNodes.get(nodeId);
+    if (!node || node.deletedAt === null) {
+      throw new Error('Nhánh phải nằm trong Thùng rác mới có thể xóa vĩnh viễn.');
+    }
+    const allInProject = await db.projectNodes.where('projectId').equals(node.projectId).toArray();
+    const toDeleteIds = new Set<string>([node.id]);
+    const queue = [node.id];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const n of allInProject) {
+        if (n.parentId === curr && !toDeleteIds.has(n.id)) {
+          toDeleteIds.add(n.id);
+          queue.push(n.id);
+        }
+      }
+    }
+    await db.projectNodes.bulkDelete([...toDeleteIds]);
+    return toDeleteIds.size;
+  });
+}
+
+/**
+ * Permanently deletes a soft-deleted FinanceTransaction (and any trashed refunds referencing it).
+ */
+export async function hardDeleteFinanceTransactionFromTrash(
+  db: TideDatabase,
+  txId: string
+): Promise<number> {
+  return db.transaction('rw', db.financeTransactions, async () => {
+    const tx = await db.financeTransactions.get(txId);
+    if (!tx || tx.deletedAt === null) {
+      throw new Error('Giao dịch phải nằm trong Thùng rác mới có thể xóa vĩnh viễn.');
+    }
+    let count = 1;
+    if (tx.kind === 'expense') {
+      const linked = await db.financeTransactions.where('refundOfTxId').equals(tx.id).toArray();
+      if (linked.some((r) => r.deletedAt === null)) {
+        throw new Error('Khoản chi vẫn có hoàn tiền đang hoạt động.');
+      }
+      if (linked.length > 0) {
+        await db.financeTransactions.bulkDelete(linked.map((r) => r.id));
+        count += linked.length;
+      }
+    }
+    await db.financeTransactions.delete(tx.id);
+    return count;
   });
 }
 

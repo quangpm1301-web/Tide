@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   FolderKanban,
   NotebookPen,
+  Send,
   Settings,
   Trash2,
   Wallet,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
+import { createQuickNote } from '../../domain/notes';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { DeviceSettings } from '../../types/models';
 
@@ -50,8 +53,9 @@ interface SidebarProps {
 }
 
 export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
-  const { activeSection, setActiveSection, openSettings, mobileDrawerOpen, setMobileDrawerOpen } =
+  const { activeSection, setActiveSection, openSettings, mobileDrawerOpen, setMobileDrawerOpen, showNotice } =
     useUiStore();
+  const [quickCapture, setQuickCapture] = useState('');
 
   const collapsed = deviceSettings.sidebarCollapsed;
 
@@ -62,12 +66,24 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
     });
   };
 
+  const handleSidebarCapture = async () => {
+    const trimmed = quickCapture.trim();
+    if (!trimmed) return;
+    try {
+      await createQuickNote(db, trimmed);
+      setQuickCapture('');
+      showNotice('success', 'Đã lưu nhanh vào Quick Note (Ý tưởng).');
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Không thể lưu ghi chú.');
+    }
+  };
+
   const mainNav: { id: NavSection; label: string; icon: typeof CalendarDays; ready: boolean; badge?: string }[] = [
     { id: 'planner', label: 'Kế hoạch', icon: CalendarDays, ready: true },
-    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen, ready: false, badge: 'GĐ 5' },
-    { id: 'projects', label: 'Project', icon: FolderKanban, ready: false, badge: 'GĐ 5' },
+    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen, ready: true },
+    { id: 'projects', label: 'Project', icon: FolderKanban, ready: true },
+    { id: 'finance', label: 'Finance', icon: Wallet, ready: true },
     { id: 'relax', label: 'Relax', icon: Waves, ready: false, badge: 'GĐ 6' },
-    { id: 'finance', label: 'Finance', icon: Wallet, ready: false, badge: 'GĐ 5' },
   ];
 
   const renderContent = (isMobile: boolean) => {
@@ -178,16 +194,44 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
         <div className="mt-auto pt-4 space-y-2.5">
           {!isCompact && (
             <div
-              className="rounded-xl px-3 py-2.5 text-[11.5px] leading-relaxed border"
+              className="rounded-2xl p-2.5 border space-y-1.5 tide-focus-shell"
               style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
             >
-              <div className="font-semibold text-[11px] mb-0.5 flex items-center gap-1.5">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
-                Local-First (IndexedDB)
+              <div className="flex items-center justify-between px-0.5">
+                <label
+                  htmlFor={isMobile ? 'quick-capture-mobile' : 'quick-capture-desktop'}
+                  className="text-[11px] font-semibold uppercase tracking-[0.09em]"
+                  style={{ color: 'var(--muted)' }}
+                >
+                  Quick note
+                </label>
+                {quickCapture.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSidebarCapture()}
+                    aria-label="Lưu ghi chú nhanh"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full cursor-pointer"
+                    style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                  >
+                    <Send className="w-2.5 h-2.5" />
+                    Lưu
+                  </button>
+                )}
               </div>
-              <div style={{ color: 'var(--muted)' }}>
-                Lưu ngay trên máy, không cần đăng nhập. Dùng Cài đặt để sao lưu JSON/CSV.
-              </div>
+              <textarea
+                id={isMobile ? 'quick-capture-mobile' : 'quick-capture-desktop'}
+                rows={2}
+                value={quickCapture}
+                onChange={(e) => setQuickCapture(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void handleSidebarCapture();
+                  }
+                }}
+                placeholder="Đang nghĩ gì? Gõ ở đây..."
+                className="w-full text-[12.5px] bg-transparent outline-none resize-none leading-snug tide-bare-input"
+              />
             </div>
           )}
 

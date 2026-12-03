@@ -243,7 +243,7 @@ export async function saveFinanceTransaction(
       title: input.title.trim(),
       category: input.category.trim(),
       amountVnd: amt.toString(),
-      serverVersion: existing?.serverVersion ?? 1,
+      serverVersion: existing?.serverVersion ?? 0,
       commitSeq: existing?.commitSeq ?? 0,
       localRev: (existing?.localRev ?? 0) + 1,
       lastOpId: null,

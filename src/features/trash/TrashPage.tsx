@@ -1,45 +1,113 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
+import { formatVnd, restoreFinanceTransactionFromTrash } from '../../domain/finance';
+import { hardDeleteQuickNoteFromTrash, restoreQuickNoteFromTrash } from '../../domain/notes';
 import {
+  hardDeleteFinanceTransactionFromTrash,
+  hardDeleteNoteGroupFromTrash,
+  hardDeleteProjectFromTrash,
+  hardDeleteProjectNodeFromTrash,
   hardDeleteTaskGroupFromTrash,
   hardDeleteWorkItemFromTrash,
+  restoreProjectFromTrash,
+  restoreProjectNodeFromTrash,
   restoreWorkItemFromTrash,
 } from '../../domain/trash';
 import { useUiStore } from '../../store/uiStore';
-import type { TaskGroup, WorkItem } from '../../types/models';
+import type {
+  FinanceTransaction,
+  NoteGroup,
+  Project,
+  ProjectNode,
+  QuickNote,
+  TaskGroup,
+  WorkItem,
+} from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
 
-type TrashTab = 'all' | 'task' | 'reminder' | 'group';
+type TrashTab = 'all' | 'task' | 'reminder' | 'group' | 'note' | 'project' | 'finance';
+
+type EntryType =
+  | 'workItem'
+  | 'taskGroup'
+  | 'quickNote'
+  | 'noteGroup'
+  | 'project'
+  | 'projectNode'
+  | 'financeTx';
 
 interface TrashPageProps {
   db: TideDatabase;
   taskGroups: TaskGroup[];
   workItems: WorkItem[];
+  noteGroups: NoteGroup[];
+  quickNotes: QuickNote[];
+  projects: Project[];
+  projectNodes: ProjectNode[];
+  financeTransactions: FinanceTransaction[];
 }
 
-export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
+export function TrashPage({
+  db,
+  taskGroups,
+  workItems,
+  noteGroups,
+  quickNotes,
+  projects,
+  projectNodes,
+  financeTransactions,
+}: TrashPageProps) {
   const { showNotice } = useUiStore();
   const [tab, setTab] = useState<TrashTab>('all');
   const [query, setQuery] = useState('');
+
   const [confirmHardDelete, setConfirmHardDelete] = useState<{
-    type: 'workItem' | 'taskGroup';
+    type: EntryType;
     id: string;
     label: string;
+    extraWarning?: string;
   } | null>(null);
+
+  // Confirm restoring ancestors when restoring a ProjectNode whose parent project/nodes are in Trash
+  const [confirmRestoreAncestors, setConfirmRestoreAncestors] = useState<{
+    nodeId: string;
+    title: string;
+    ancestorProjectTitle?: string;
+    ancestorNodeCount: number;
+  } | null>(null);
+
+  // Pick a new active Project when restoring a ProjectNode whose original parent was permanently deleted
+  const [pickNewParentModal, setPickNewParentModal] = useState<{
+    nodeId: string;
+    title: string;
+  } | null>(null);
+  const [targetProjectId, setTargetProjectId] = useState<string>('');
+
+  const activeProjects = useMemo(
+    () => projects.filter((p) => p.deletedAt === null),
+    [projects]
+  );
+  const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
 
   const deletedTasks = workItems.filter((w) => w.deletedAt !== null && w.kind === 'task');
   const deletedReminders = workItems.filter((w) => w.deletedAt !== null && w.kind === 'reminder');
-  const deletedGroups = taskGroups.filter((g) => g.deletedAt !== null);
+  const deletedTaskGroups = taskGroups.filter((g) => g.deletedAt !== null);
+  const deletedNoteGroups = noteGroups.filter((g) => g.deletedAt !== null);
+  const deletedQuickNotes = quickNotes.filter((n) => n.deletedAt !== null);
+  const deletedProjects = projects.filter((p) => p.deletedAt !== null);
+  const deletedProjectNodes = projectNodes.filter((n) => n.deletedAt !== null);
+  const deletedFinanceTx = financeTransactions.filter((t) => t.deletedAt !== null);
 
   const entries = useMemo(() => {
     const list: {
       id: string;
-      type: 'workItem' | 'taskGroup';
-      category: 'task' | 'reminder' | 'group';
+      type: EntryType;
+      category: TrashTab;
       title: string;
       subtitle: string;
       deletedAt: string;
+      extraWarning?: string;
     }[] = [];
 
     if (tab === 'all' || tab === 'task') {
@@ -56,6 +124,7 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
         });
       }
     }
+
     if (tab === 'all' || tab === 'reminder') {
       for (const r of deletedReminders) {
         list.push({
@@ -68,8 +137,9 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
         });
       }
     }
+
     if (tab === 'all' || tab === 'group') {
-      for (const g of deletedGroups) {
+      for (const g of deletedTaskGroups) {
         list.push({
           id: g.id,
           type: 'taskGroup',
@@ -77,6 +147,79 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
           title: g.name,
           subtitle: 'Nhóm công việc',
           deletedAt: g.deletedAt!,
+          extraWarning:
+            'Các mục con vẫn đang trong Thùng rác (nếu có) sẽ được chuyển tham chiếu về nhóm mặc định để vẫn có thể khôi phục.',
+        });
+      }
+      for (const ng of deletedNoteGroups) {
+        list.push({
+          id: ng.id,
+          type: 'noteGroup',
+          category: 'group',
+          title: ng.name,
+          subtitle: 'Cột Quick Note',
+          deletedAt: ng.deletedAt!,
+          extraWarning:
+            'Các ghi chú còn nằm trong Thùng rác thuộc cột này (nếu có) sẽ chuyển tham chiếu về cột mặc định (Ý tưởng).',
+        });
+      }
+    }
+
+    if (tab === 'all' || tab === 'note') {
+      for (const n of deletedQuickNotes) {
+        list.push({
+          id: n.id,
+          type: 'quickNote',
+          category: 'note',
+          title: n.content.split('\n')[0]?.slice(0, 80) || '(Ghi chú trống)',
+          subtitle: n.originalGroupName
+            ? `Quick Note · từ cột đã xóa: ${n.originalGroupName}`
+            : 'Quick Note',
+          deletedAt: n.deletedAt!,
+        });
+      }
+    }
+
+    if (tab === 'all' || tab === 'project') {
+      for (const p of deletedProjects) {
+        const nodeCount = projectNodes.filter((n) => n.projectId === p.id).length;
+        list.push({
+          id: p.id,
+          type: 'project',
+          category: 'project',
+          title: p.title,
+          subtitle: `Dự án · ${nodeCount} nhánh ý tưởng`,
+          deletedAt: p.deletedAt!,
+          extraWarning:
+            nodeCount > 0
+              ? `Toàn bộ ${nodeCount} nhánh thuộc dự án này cũng sẽ bị xóa vĩnh viễn.`
+              : undefined,
+        });
+      }
+      for (const pn of deletedProjectNodes) {
+        const proj = projectMap.get(pn.projectId);
+        list.push({
+          id: pn.id,
+          type: 'projectNode',
+          category: 'project',
+          title: pn.title,
+          subtitle: proj
+            ? `Nhánh dự án · thuộc "${proj.title}"${proj.deletedAt ? ' (đang ở Thùng rác)' : ''}`
+            : 'Nhánh dự án · dự án gốc đã xóa vĩnh viễn',
+          deletedAt: pn.deletedAt!,
+        });
+      }
+    }
+
+    if (tab === 'all' || tab === 'finance') {
+      for (const tx of deletedFinanceTx) {
+        list.push({
+          id: tx.id,
+          type: 'financeTx',
+          category: 'finance',
+          title: tx.title,
+          subtitle: `Finance (${tx.kind}) · ${formatVnd(tx.amountVnd)} · ${tx.txDate}`,
+          deletedAt: tx.deletedAt!,
         });
       }
     }
@@ -85,9 +228,22 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
     return list
       .filter((e) => !q || e.title.toLowerCase().includes(q) || e.subtitle.toLowerCase().includes(q))
       .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  }, [tab, deletedTasks, deletedReminders, deletedGroups, query]);
+  }, [
+    tab,
+    deletedTasks,
+    deletedReminders,
+    deletedTaskGroups,
+    deletedNoteGroups,
+    deletedQuickNotes,
+    deletedProjects,
+    deletedProjectNodes,
+    deletedFinanceTx,
+    projectNodes,
+    projectMap,
+    query,
+  ]);
 
-  const handleRestore = async (entry: { type: 'workItem' | 'taskGroup'; id: string; title: string }) => {
+  const handleRestore = async (entry: { type: EntryType; id: string; title: string }) => {
     try {
       if (entry.type === 'workItem') {
         const res = await restoreWorkItemFromTrash(db, entry.id);
@@ -99,7 +255,7 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
               : `Đã khôi phục "${entry.title}".`
           );
         }
-      } else {
+      } else if (entry.type === 'taskGroup') {
         const grp = await db.taskGroups.get(entry.id);
         if (grp && grp.deletedAt !== null) {
           await db.taskGroups.put({
@@ -111,9 +267,102 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
           });
           showNotice('success', `Đã khôi phục nhóm "${entry.title}".`);
         }
+      } else if (entry.type === 'noteGroup') {
+        const ng = await db.noteGroups.get(entry.id);
+        if (ng && ng.deletedAt !== null) {
+          await db.noteGroups.put({
+            ...ng,
+            deletedAt: null,
+            deleteBatchId: null,
+            localRev: ng.localRev + 1,
+            updatedAt: new Date().toISOString(),
+          });
+          showNotice('success', `Đã khôi phục cột "${entry.title}".`);
+        }
+      } else if (entry.type === 'quickNote') {
+        const res = await restoreQuickNoteFromTrash(db, entry.id);
+        showNotice(
+          'success',
+          res.reassignedToDefault
+            ? `Đã khôi phục ghi chú về cột mặc định (Ý tưởng).`
+            : `Đã khôi phục ghi chú.`
+        );
+      } else if (entry.type === 'project') {
+        const res = await restoreProjectFromTrash(db, entry.id);
+        if (res.status === 'restored') {
+          showNotice(
+            'success',
+            `Đã khôi phục dự án "${entry.title}" cùng ${res.restoredCount - 1} nhánh bị xóa cùng đợt.`
+          );
+        }
+      } else if (entry.type === 'projectNode') {
+        const res = await restoreProjectNodeFromTrash(db, entry.id);
+        if (res.status === 'restored') {
+          showNotice('success', `Đã khôi phục nhánh "${entry.title}" (${res.restoredCount} mục).`);
+        } else if (res.status === 'needs_parent_confirm') {
+          const ancProj = res.ancestorProjectId ? projectMap.get(res.ancestorProjectId) : undefined;
+          setConfirmRestoreAncestors({
+            nodeId: entry.id,
+            title: entry.title,
+            ancestorProjectTitle: ancProj?.title,
+            ancestorNodeCount: res.ancestorNodeIds.length,
+          });
+        } else if (res.status === 'needs_new_parent') {
+          setTargetProjectId(activeProjects[0]?.id ?? '');
+          setPickNewParentModal({ nodeId: entry.id, title: entry.title });
+        }
+      } else if (entry.type === 'financeTx') {
+        const count = await restoreFinanceTransactionFromTrash(db, entry.id);
+        showNotice(
+          'success',
+          count > 1
+            ? `Đã khôi phục "${entry.title}" cùng ${count - 1} khoản liên kết cùng đợt.`
+            : `Đã khôi phục giao dịch "${entry.title}".`
+        );
       }
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : 'Không thể khôi phục.');
+    }
+  };
+
+  const handleConfirmRestoreWithAncestors = async () => {
+    if (!confirmRestoreAncestors) return;
+    try {
+      const res = await restoreProjectNodeFromTrash(db, confirmRestoreAncestors.nodeId, {
+        confirmRestoreAncestors: true,
+      });
+      if (res.status === 'restored') {
+        showNotice(
+          'success',
+          `Đã khôi phục nhánh "${confirmRestoreAncestors.title}" cùng các mục cha liên quan (${res.restoredCount} mục).`
+        );
+      }
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Không thể khôi phục nhánh.');
+    } finally {
+      setConfirmRestoreAncestors(null);
+    }
+  };
+
+  const handleConfirmRestoreToNewParent = async () => {
+    if (!pickNewParentModal || !targetProjectId) return;
+    try {
+      const res = await restoreProjectNodeFromTrash(db, pickNewParentModal.nodeId, {
+        confirmRestoreAncestors: true,
+        targetProjectId,
+        targetParentId: null,
+      });
+      if (res.status === 'restored') {
+        const proj = projectMap.get(targetProjectId);
+        showNotice(
+          'success',
+          `Đã khôi phục nhánh "${pickNewParentModal.title}" vào dự án "${proj?.title ?? 'đã chọn'}".`
+        );
+      }
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Không thể khôi phục nhánh.');
+    } finally {
+      setPickNewParentModal(null);
     }
   };
 
@@ -122,8 +371,18 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
     try {
       if (confirmHardDelete.type === 'workItem') {
         await hardDeleteWorkItemFromTrash(db, confirmHardDelete.id);
-      } else {
+      } else if (confirmHardDelete.type === 'taskGroup') {
         await hardDeleteTaskGroupFromTrash(db, confirmHardDelete.id);
+      } else if (confirmHardDelete.type === 'noteGroup') {
+        await hardDeleteNoteGroupFromTrash(db, confirmHardDelete.id);
+      } else if (confirmHardDelete.type === 'quickNote') {
+        await hardDeleteQuickNoteFromTrash(db, confirmHardDelete.id);
+      } else if (confirmHardDelete.type === 'project') {
+        await hardDeleteProjectFromTrash(db, confirmHardDelete.id);
+      } else if (confirmHardDelete.type === 'projectNode') {
+        await hardDeleteProjectNodeFromTrash(db, confirmHardDelete.id);
+      } else if (confirmHardDelete.type === 'financeTx') {
+        await hardDeleteFinanceTransactionFromTrash(db, confirmHardDelete.id);
       }
       showNotice('info', `Đã xóa vĩnh viễn "${confirmHardDelete.label}".`);
     } catch (err) {
@@ -133,11 +392,24 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
     }
   };
 
+  const totalCount =
+    deletedTasks.length +
+    deletedReminders.length +
+    deletedTaskGroups.length +
+    deletedNoteGroups.length +
+    deletedQuickNotes.length +
+    deletedProjects.length +
+    deletedProjectNodes.length +
+    deletedFinanceTx.length;
+
   const tabs: { id: TrashTab; label: string; count: number }[] = [
-    { id: 'all', label: 'Tất cả', count: deletedTasks.length + deletedReminders.length + deletedGroups.length },
+    { id: 'all', label: 'Tất cả', count: totalCount },
     { id: 'task', label: 'Task', count: deletedTasks.length },
     { id: 'reminder', label: 'Lời nhắc', count: deletedReminders.length },
-    { id: 'group', label: 'Nhóm', count: deletedGroups.length },
+    { id: 'group', label: 'Nhóm / Cột', count: deletedTaskGroups.length + deletedNoteGroups.length },
+    { id: 'note', label: 'Quick Note', count: deletedQuickNotes.length },
+    { id: 'project', label: 'Project & Nhánh', count: deletedProjects.length + deletedProjectNodes.length },
+    { id: 'finance', label: 'Finance', count: deletedFinanceTx.length },
   ];
 
   return (
@@ -189,7 +461,7 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
           <Trash2 className="w-8 h-8 mx-auto mb-2 opacity-35" />
           <div className="font-semibold text-[15px]">Thùng rác đang trống</div>
           <div className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
-            Các mục bạn xóa từ Kế hoạch sẽ xuất hiện tại đây để khôi phục khi cần.
+            Các mục bạn xóa từ Kế hoạch, Quick Note, Project và Finance sẽ xuất hiện tại đây.
           </div>
         </div>
       ) : (
@@ -219,7 +491,12 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    setConfirmHardDelete({ type: entry.type, id: entry.id, label: entry.title })
+                    setConfirmHardDelete({
+                      type: entry.type,
+                      id: entry.id,
+                      label: entry.title,
+                      extraWarning: entry.extraWarning,
+                    })
                   }
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                 >
@@ -232,6 +509,7 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
         </div>
       )}
 
+      {/* Hard-Delete Confirmation Modal */}
       <ModalDialog
         open={confirmHardDelete !== null}
         onClose={() => setConfirmHardDelete(null)}
@@ -243,8 +521,7 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
         <p className="text-[13.5px] mb-5 leading-relaxed" style={{ color: 'var(--muted)' }}>
           Hành động này sẽ xóa vĩnh viễn <strong>{confirmHardDelete?.label}</strong> và không thể
           khôi phục lại.
-          {confirmHardDelete?.type === 'taskGroup' &&
-            ' Các mục con vẫn đang trong Thùng rác (nếu có) sẽ được chuyển tham chiếu về nhóm mặc định để vẫn có thể khôi phục.'}
+          {confirmHardDelete?.extraWarning && ` ${confirmHardDelete.extraWarning}`}
         </p>
         <div className="flex justify-end gap-2">
           <button
@@ -261,6 +538,98 @@ export function TrashPage({ db, taskGroups, workItems }: TrashPageProps) {
             className="px-4 py-2 rounded-full text-[13px] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
           >
             Xóa vĩnh viễn
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* Restore Ancestors Confirmation Modal (ProjectNode) */}
+      <ModalDialog
+        open={confirmRestoreAncestors !== null}
+        onClose={() => setConfirmRestoreAncestors(null)}
+        titleId="confirm-restore-ancestors-title"
+      >
+        <h1 id="confirm-restore-ancestors-title" className="font-title font-bold text-[18px] mb-2">
+          Khôi phục kèm mục cha đang trong Thùng rác?
+        </h1>
+        <p className="text-[13.5px] mb-5 leading-relaxed" style={{ color: 'var(--muted)' }}>
+          Nhánh <strong>{confirmRestoreAncestors?.title}</strong> có mục cha đang nằm trong Thùng rác
+          {confirmRestoreAncestors?.ancestorProjectTitle
+            ? ` (dự án "${confirmRestoreAncestors.ancestorProjectTitle}")`
+            : ''}
+          {confirmRestoreAncestors && confirmRestoreAncestors.ancestorNodeCount > 0
+            ? ` và ${confirmRestoreAncestors.ancestorNodeCount} nhánh cha liên quan`
+            : ''}
+          . Bạn có muốn khôi phục đồng thời các mục cha này để giữ đúng cấu trúc cây?
+        </p>
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setConfirmRestoreAncestors(null)}
+            className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleConfirmRestoreWithAncestors()}
+            className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
+            style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+          >
+            Khôi phục cùng mục cha
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* Pick New Parent Modal (when original parent Project/Node was permanently deleted) */}
+      <ModalDialog
+        open={pickNewParentModal !== null}
+        onClose={() => setPickNewParentModal(null)}
+        titleId="pick-new-parent-title"
+      >
+        <h1 id="pick-new-parent-title" className="font-title font-bold text-[18px] mb-2">
+          Chọn dự án đích để khôi phục nhánh
+        </h1>
+        <p className="text-[13.5px] mb-4 leading-relaxed" style={{ color: 'var(--muted)' }}>
+          Dự án hoặc nhánh cha gốc của <strong>{pickNewParentModal?.title}</strong> đã bị xóa vĩnh
+          viễn. Tide không tự tạo dự án ảo — vui lòng chọn một dự án đang hoạt động để gắn nhánh này
+          vào.
+        </p>
+        {activeProjects.length === 0 ? (
+          <div className="text-[13px] mb-4 text-amber-700 dark:text-amber-300">
+            Hiện chưa có dự án nào đang hoạt động. Hãy tạo mới một dự án trong mục Project trước rồi
+            quay lại khôi phục.
+          </div>
+        ) : (
+          <select
+            aria-label="Chọn dự án đích"
+            value={targetProjectId}
+            onChange={(e) => setTargetProjectId(e.target.value)}
+            className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85 mb-4"
+            style={{ borderColor: 'var(--line-strong)' }}
+          >
+            {activeProjects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setPickNewParentModal(null)}
+            className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+          >
+            Đóng
+          </button>
+          <button
+            type="button"
+            disabled={!targetProjectId}
+            onClick={() => void handleConfirmRestoreToNewParent()}
+            className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer disabled:opacity-45"
+            style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+          >
+            Khôi phục vào dự án này
           </button>
         </div>
       </ModalDialog>
