@@ -543,7 +543,10 @@ export function SettingsModal({
                   </div>
                 ) : (
                   <div className="text-[12.5px]" style={{ color: 'var(--muted)' }}>
-                    Chưa có ảnh nền nào trên thiết bị này. Tải ảnh PNG, JPG hoặc WebP (tối đa 8 MB).
+                    {pick(
+                      'Chưa có ảnh nền nào trên thiết bị này. Tải ảnh PNG, JPG hoặc WebP (tối đa 8 MB).',
+                      'No custom wallpaper on this device yet. Upload PNG, JPG, or WebP (max 8 MB).'
+                    )}
                   </div>
                 )}
 
@@ -555,7 +558,9 @@ export function SettingsModal({
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
                     <ImagePlus className="w-3.5 h-3.5" />
-                    {wallpaperPreviewUrl ? 'Đổi ảnh nền' : 'Tải ảnh nền'}
+                    {wallpaperPreviewUrl
+                      ? pick('Đổi ảnh nền', 'Change wallpaper')
+                      : pick('Tải ảnh nền', 'Upload wallpaper')}
                   </button>
                   {wallpaperPreviewUrl && (
                     <button
@@ -564,7 +569,7 @@ export function SettingsModal({
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Xóa ảnh nền
+                      {pick('Xóa ảnh nền', 'Remove wallpaper')}
                     </button>
                   )}
                   <input
@@ -583,7 +588,10 @@ export function SettingsModal({
                 )}
 
                 <p className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
-                  Ảnh chỉ lưu trên thiết bị này (không đồng bộ và không kèm trong file sao lưu JSON). Lớp phủ tương phản tự động giúp chữ luôn dễ đọc.
+                  {pick(
+                    'Ảnh chỉ lưu trên thiết bị này (không đồng bộ và không kèm trong file sao lưu JSON). Lớp phủ tương phản tự động giúp chữ luôn dễ đọc.',
+                    'Saved locally on this device only (not synced and not included in JSON backups). An automatic contrast scrim keeps text legible.'
+                  )}
                 </p>
               </div>
             )}

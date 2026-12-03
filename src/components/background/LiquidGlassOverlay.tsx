@@ -408,27 +408,34 @@ export function LiquidGlassOverlay({
       gl.uniform2f(loc.res, vw, vh);
 
       const refrNorm = Math.max(0, Math.min(1, cfg.refractionStrength / 100));
-      const pad = 18;
+      const pad = 16;
       gl.uniform1f(loc.pad, pad);
-      gl.uniform1f(loc.refract, 0.15 + refrNorm * 0.85);
-      gl.uniform1f(loc.chroma, 0.015 + refrNorm * 0.065);
-      gl.uniform1f(loc.edgeHL, cfg.night ? 0.24 : 0.34);
-      gl.uniform1f(loc.spec, cfg.night ? 0.28 : 0.42);
-      gl.uniform1f(loc.fresnel, cfg.night ? 0.72 : 0.88);
+      gl.uniform1f(loc.refract, 0.14 + refrNorm * 0.72);
+      gl.uniform1f(loc.chroma, 0.012 + refrNorm * 0.048);
+      gl.uniform1f(loc.edgeHL, cfg.night ? 0.22 : 0.28);
+      gl.uniform1f(loc.spec, cfg.night ? 0.24 : 0.32);
+      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.75);
       gl.uniform1f(loc.distort, 0.0);
-      gl.uniform1f(loc.alpha, 0.96);
-      gl.uniform1f(loc.sat, cfg.night ? 0.18 : 0.14);
-      gl.uniform1f(loc.tint, cfg.night ? 0.22 : 0.12);
-      gl.uniform1f(loc.brightness, cfg.night ? 0.06 : 0.08);
-      gl.uniform1f(loc.shadowAlpha, cfg.night ? 0.24 : 0.12);
-      gl.uniform1f(loc.shadowSpread, 12.0);
+      gl.uniform1f(loc.alpha, 0.94);
+      gl.uniform1f(loc.sat, cfg.night ? 0.16 : 0.12);
+      gl.uniform1f(loc.tint, cfg.night ? 0.18 : 0.08);
+      gl.uniform1f(loc.brightness, cfg.night ? 0.05 : 0.1);
+      gl.uniform1f(loc.shadowAlpha, cfg.night ? 0.22 : 0.1);
+      gl.uniform1f(loc.shadowSpread, 11.0);
       gl.uniform1f(loc.shadowOffY, 2.0);
       gl.uniform1f(loc.bevelMode, 0.0);
 
       for (let i = 0; i < panels.length; i++) {
         const el = panels[i]!;
         if (scope === 'main' && el.closest('[data-tide-relax-root="true"]')) continue;
-        if (el.closest('dialog')) continue;
+        // Skip top-layer dialogs, floating popovers/menus/toasts, and nested glass inside another glass panel
+        if (
+          el.classList.contains('glass-popover') ||
+          el.closest('dialog, .glass-popover, [role="menu"], [role="dialog"], [role="status"]') ||
+          el.parentElement?.closest('.glass-panel, .glass-panel-strong, .glass-sidebar')
+        ) {
+          continue;
+        }
 
         const rect = el.getBoundingClientRect();
         if (rect.width < 10 || rect.height < 10) continue;

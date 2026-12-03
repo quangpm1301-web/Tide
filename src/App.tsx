@@ -330,7 +330,7 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-panel-strong text-[0.9375rem] font-medium shadow-lg max-w-[min(520px,calc(100vw-24px))] tide-toast-enter"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-popover text-[0.9375rem] font-medium shadow-lg max-w-[min(520px,calc(100vw-24px))] tide-toast-enter"
           style={
             notice.tone === 'error'
               ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
@@ -341,7 +341,7 @@ export function App() {
           <button
             type="button"
             onClick={clearNotice}
-            aria-label="Đóng thông báo"
+            aria-label={pick('Đóng thông báo', 'Dismiss notification')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />

@@ -121,8 +121,10 @@ export function ModalDialog({ open, onClose, titleId, wide = false, children }: 
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       {open ? (
-        <div className="glass-panel-strong rounded-[24px] p-6 sm:p-7 max-h-[calc(100dvh-32px)] overflow-y-auto">
-          {children}
+        <div className="glass-panel-strong rounded-[24px] overflow-hidden max-h-[calc(100dvh-32px)] flex flex-col">
+          <div className="overflow-y-auto tide-scroll p-6 sm:p-7 flex-1 min-h-0">
+            {children}
+          </div>
         </div>
       ) : null}
     </dialog>

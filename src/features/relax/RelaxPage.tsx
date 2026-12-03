@@ -64,6 +64,7 @@ export function RelaxPage({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [dockCompact, setDockCompact] = useState(false);
   const [showClock, setShowClock] = useState(true);
+  const [spotifyExpanded, setSpotifyExpanded] = useState(initialOpenSpotifyNowPlaying);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
 
@@ -182,7 +183,7 @@ export function RelaxPage({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Điều hướng rời chế độ Relax"
+          aria-label={pick('Điều hướng rời chế độ Thư giãn', 'Leave Relax mode navigation')}
           className="fixed inset-0 z-50 flex"
           onClick={() => setNavDrawerOpen(false)}
         >
@@ -193,7 +194,7 @@ export function RelaxPage({
           <aside
             onMouseLeave={() => setNavDrawerOpen(false)}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-[264px] max-w-[82vw] h-full glass-panel-strong tide-drawer-panel p-4 flex flex-col gap-2 shadow-2xl"
+            className="relative z-10 w-[264px] max-w-[82vw] h-full glass-popover tide-drawer-panel p-4 flex flex-col gap-2 shadow-2xl"
           >
             <div className="flex items-center justify-between px-1.5 mb-3">
               <span className="font-title font-extrabold text-[1.5rem] tracking-[-0.04em]">Tide</span>
@@ -201,7 +202,7 @@ export function RelaxPage({
                 type="button"
                 autoFocus
                 onClick={() => setNavDrawerOpen(false)}
-                aria-label="Đóng menu"
+                aria-label={pick('Đóng trình đơn', 'Close menu')}
                 className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -290,9 +291,15 @@ export function RelaxPage({
         </div>
       </div>
 
-      {/* Minimal Calm Clock Overlay (rises gently; offset below collapsed Spotify pill on 390px mobile) */}
+      {/* Minimal Calm Clock Overlay — smoothly yields space when Spotify card expands on narrow/medium viewports */}
       {showClock && (
-        <div className="fixed top-[21vh] sm:top-[14vh] left-1/2 z-30 text-center pointer-events-none px-4 tide-relax-clock">
+        <div
+          className={`fixed top-[21vh] sm:top-[14vh] z-30 text-center pointer-events-none px-4 tide-relax-clock transition-[left,opacity] duration-300 ${
+            spotifyExpanded && controlsVisible
+              ? 'opacity-0 md:opacity-100 md:left-[30%] lg:left-[34%] xl:left-1/2'
+              : 'opacity-100 left-1/2'
+          }`}
+        >
           <div
             className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
             style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
@@ -318,6 +325,8 @@ export function RelaxPage({
         <SpotifyPlayerCard
           leaving={leaving}
           initialOpenNowPlaying={initialOpenSpotifyNowPlaying}
+          bottomDockExpanded={controlsVisible && !dockCompact}
+          onExpandedChange={setSpotifyExpanded}
         />
       </div>
 

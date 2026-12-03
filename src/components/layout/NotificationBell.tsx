@@ -76,7 +76,7 @@ export function NotificationBell({ db }: NotificationBellProps) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={pick(`Thông báo sắp đến hạn (${alerts.length})`, `Upcoming alerts (${alerts.length})`)}
-        className="relative w-10 h-10 rounded-full flex items-center justify-center glass-panel cursor-pointer hover:scale-[1.03] transition-transform"
+        className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center glass-panel cursor-pointer hover:scale-[1.03] transition-transform"
       >
         {alerts.length > 0 ? <BellRing className="w-4 h-4 text-amber-500" /> : <Bell className="w-4 h-4" />}
         {alerts.length > 0 && (
@@ -87,7 +87,7 @@ export function NotificationBell({ db }: NotificationBellProps) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-panel-strong z-30 space-y-2.5 tide-pop-in">
+        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-popover z-50 space-y-2.5 tide-pop-in">
           <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--line)' }}>
             <div className="font-semibold text-[13.5px]">{pick('Báo trước hạn', 'Advance Alerts')}</div>
             {alerts.length > 0 && (

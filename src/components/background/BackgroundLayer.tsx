@@ -70,7 +70,7 @@ export function BackgroundLayer({ db, preferences, deviceSettings }: BackgroundL
   return (
     <div
       data-tide-bg-layer="main"
-      className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
+      className="fixed inset-0 z-0 overflow-hidden pointer-events-none"
       aria-hidden="true"
     >
       {showCustomImage && wallpaperUrl ? (

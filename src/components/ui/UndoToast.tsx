@@ -60,7 +60,7 @@ export function UndoToast({ db }: UndoToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-full glass-panel-strong shadow-lg max-w-[calc(100vw-24px)] tide-toast-enter"
+      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-full glass-popover shadow-lg max-w-[calc(100vw-24px)] tide-toast-enter"
     >
       <span className="text-[0.9375rem] font-medium truncate">{activeUndo.label}</span>
       <button

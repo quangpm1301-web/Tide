@@ -276,7 +276,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       </div>
 
       {addingColumn && (
-        <div className="mb-4 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 max-w-md">
+        <div className="mb-4 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 max-w-md tide-view-enter">
           <input
             type="text"
             value={newColName}
@@ -624,7 +624,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       {/* Centered Sticky Bulk Selection Pill */}
       {bulkMode && (
         <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-panel-strong shadow-lg tide-toast-enter">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-popover shadow-lg tide-toast-enter">
             <span className="text-[0.9375rem] font-semibold tabular-nums">
               Đã chọn {selectedIds.size}
             </span>

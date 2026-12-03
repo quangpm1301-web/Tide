@@ -190,21 +190,21 @@ export function AppShell({
         glassOpacity={preferences.glassOpacity}
         refractionStrength={preferences.liquidRefraction ?? 68}
         motionEnabled={deviceSettings.motionEnabled}
-        zClassName="-z-[5]"
+        zClassName="z-[1]"
       />
 
       <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} hiddenForRelax={isRelax} />
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
         <header
           aria-hidden={isRelax}
-          className={`flex items-center justify-between gap-2 px-3 sm:px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-20 transition-all duration-300 ${
+          className={`flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-20 transition-all duration-300 ${
             isRelax ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'
           }`}
           style={{ transitionTimingFunction: 'var(--ease-tide)' }}
         >
-          <div className="flex items-center gap-2 sm:gap-3 md:hidden shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 md:hidden shrink-0">
             <button
               ref={mobileMenuBtnRef}
               type="button"
@@ -212,9 +212,9 @@ export function AppShell({
               aria-label={pick('Mở menu điều hướng', 'Open navigation menu')}
               aria-expanded={mobileDrawerOpen}
               aria-controls="tide-mobile-drawer"
-              className="glass-panel p-2 rounded-xl cursor-pointer"
+              className="glass-panel w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
             <TideLogo />
           </div>
@@ -238,14 +238,14 @@ export function AppShell({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={openCommand}
               aria-label={pick('Tìm nhanh (Ctrl+K)', 'Quick search (Ctrl+K)')}
-              className="md:hidden w-9 h-9 rounded-full flex items-center justify-center glass-panel cursor-pointer active:scale-95 transition-transform"
+              className="md:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center glass-panel cursor-pointer active:scale-95 transition-transform"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <LanguageToggle size="sm" />
 
@@ -254,7 +254,7 @@ export function AppShell({
               type="button"
               onClick={onOpenSyncModal}
               aria-label={pick('Mở trạng thái đồng bộ và xung đột', 'Open cloud sync and conflict status')}
-              className="inline-flex items-center gap-2 px-2.5 sm:px-3.5 py-2 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
+              className="inline-flex items-center justify-center gap-2 h-8 w-8 sm:w-auto sm:h-9 sm:px-3.5 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
               style={
                 openConflictCount > 0 || epochStashCount > 0
                   ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
@@ -315,7 +315,7 @@ export function AppShell({
                 db={db}
                 googleAvatarUrl={userAvatarUrl}
                 userEmail={userEmail}
-                sizeClass="w-10 h-10"
+                sizeClass="w-8 h-8 sm:w-10 sm:h-10"
               />
             </button>
 
@@ -324,7 +324,7 @@ export function AppShell({
                 role="menu"
                 aria-label={pick('Tài khoản và sao lưu', 'Account and backup')}
                 onKeyDown={handleMenuKeyDown}
-                className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-panel-strong z-30 tide-pop-in"
+                className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-popover z-50 tide-pop-in"
               >
                 <div className="px-3 py-2.5 border-b mb-1 flex items-center gap-3" style={{ borderColor: 'var(--line)' }}>
                   <UserAvatar

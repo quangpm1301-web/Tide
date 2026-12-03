@@ -231,7 +231,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
           </button>
 
           {optionsOpen && (
-            <div className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl glass-panel-strong z-30 space-y-3">
+            <div className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl glass-popover z-50 space-y-3 tide-pop-in">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
                   Kích thước ý tưởng

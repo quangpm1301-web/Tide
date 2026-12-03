@@ -478,7 +478,7 @@ export function PlannerPage({
               </div>
 
               {monthPickerOpen && (
-                <div className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-panel-strong z-30 tide-pop-in">
+                <div className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-popover z-50 tide-pop-in">
                   <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
@@ -581,7 +581,7 @@ export function PlannerPage({
                 </button>
 
                 {displayMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-panel-strong z-30 space-y-1 tide-pop-in">
+                  <div className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-popover z-50 space-y-1 tide-pop-in">
                     <button
                       type="button"
                       onClick={toggleShowCompleted}

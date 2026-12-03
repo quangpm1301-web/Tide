@@ -97,7 +97,7 @@ html {
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   font-family: var(--font-body);
   font-size: var(--text-base);
@@ -105,6 +105,10 @@ body,
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+body {
+  background: transparent;
 }
 
 button,
@@ -171,26 +175,41 @@ textarea {
   border-right: 1px solid var(--line);
 }
 
+/* High-legibility floating popovers, dropdown menus, toasts & drawers — NEVER bleed through underlying UI */
+.glass-popover {
+  background: rgb(252 254 255 / 0.94);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-modal);
+}
+
+:root[data-theme='night'] .glass-popover {
+  background: rgb(11 26 42 / 0.95);
+  border-color: rgb(186 230 253 / 0.24);
+}
+
 /* Global Liquid Glass Material (@ybouane/liquidglass WebGL shader + CSS optical bevels) */
 :root[data-glass='liquid'] {
-  --liquid-veil: rgb(255 255 255 / clamp(0.24, calc(var(--glass-opacity) * 0.65), 0.62));
-  --liquid-veil-strong: rgb(255 255 255 / clamp(0.42, calc(var(--glass-opacity) * 0.85), 0.78));
-  --liquid-rim: rgb(255 255 255 / 0.56);
-  --liquid-inset-top: rgb(255 255 255 / 0.72);
+  --liquid-veil: rgb(255 255 255 / clamp(0.56, calc(var(--glass-opacity) + 0.08), 0.84));
+  --liquid-veil-strong: rgb(255 255 255 / clamp(0.7, calc(var(--glass-opacity) + 0.2), 0.92));
+  --liquid-rim: rgb(255 255 255 / 0.62);
+  --liquid-inset-top: rgb(255 255 255 / 0.82);
   --liquid-inset-bottom: rgb(14 165 233 / 0.14);
 }
 
 :root[data-glass='liquid'][data-theme='night'] {
-  --liquid-veil: rgb(11 26 42 / clamp(0.22, calc(var(--glass-opacity) * 0.58), 0.58));
-  --liquid-veil-strong: rgb(10 24 40 / clamp(0.42, calc(var(--glass-opacity) * 0.8), 0.76));
+  --liquid-veil: rgb(11 26 42 / clamp(0.46, calc(var(--glass-opacity) + 0.02), 0.78));
+  --liquid-veil-strong: rgb(10 24 40 / clamp(0.64, calc(var(--glass-opacity) + 0.16), 0.88));
   --liquid-rim: rgb(186 230 253 / 0.28);
-  --liquid-inset-top: rgb(224 242 254 / 0.26);
-  --liquid-inset-bottom: rgb(56 189 248 / 0.12);
+  --liquid-inset-top: rgb(224 242 254 / 0.28);
+  --liquid-inset-bottom: rgb(56 189 248 / 0.14);
 }
 
 :root[data-glass='liquid'] .glass-panel,
 :root[data-glass='liquid'] .glass-panel-strong,
-:root[data-glass='liquid'] .glass-sidebar {
+:root[data-glass='liquid'] .glass-sidebar,
+:root[data-glass='liquid'] .glass-popover {
   border-color: var(--liquid-rim);
   box-shadow:
     inset 0 1px 0.5px var(--liquid-inset-top),
@@ -198,7 +217,7 @@ textarea {
     0 12px 32px rgb(9 24 38 / 0.14);
 }
 
-/* When WebGL refraction canvas is active behind page panels, disable CSS backdrop double-blur so shader refraction stays razor sharp */
+/* Base-level panels sit directly above the WebGL Liquid Glass canvas; disable double CSS blur so shader refraction stays crisp */
 :root[data-glass='liquid'][data-liquid-webgl='active'] .glass-panel {
   background: var(--liquid-veil);
   backdrop-filter: none;
@@ -218,15 +237,62 @@ textarea {
   border-right-color: var(--liquid-rim);
 }
 
-/* Native top-layer <dialog> modals & non-WebGL fallback get rich specular saturated glass */
+/* Top-layer <dialog> modals, nested glass panels, and non-WebGL fallback always keep crisp saturated CSS glass */
 :root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-panel,
 :root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-panel-strong,
 :root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-sidebar,
+:root[data-glass='liquid'] .glass-panel .glass-panel-strong,
+:root[data-glass='liquid'] .glass-panel .glass-panel,
 :root[data-glass='liquid'] dialog .glass-panel,
 :root[data-glass='liquid'] dialog .glass-panel-strong {
   background: var(--liquid-veil-strong);
-  backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(190%) brightness(1.04);
-  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(185%) brightness(1.03);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(185%) brightness(1.03);
+}
+
+/* Sleek site-wide thin translucent scrollbars (never break rounded card/modal corners on Windows) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(15 29 36 / 0.22) transparent;
+}
+
+:root[data-theme='night'] * {
+  scrollbar-color: rgb(206 232 246 / 0.24) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(15 29 36 / 0.22);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(15 29 36 / 0.36);
+  background-clip: content-box;
+}
+
+:root[data-theme='night'] ::-webkit-scrollbar-thumb {
+  background: rgb(206 232 246 / 0.22);
+  background-clip: content-box;
+}
+
+:root[data-theme='night'] ::-webkit-scrollbar-thumb:hover {
+  background: rgb(206 232 246 / 0.38);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
 }
 
 /* Compositor-only gentle view & tab reveal (pure opacity — never creates a transform containing block for fixed overlays!) */

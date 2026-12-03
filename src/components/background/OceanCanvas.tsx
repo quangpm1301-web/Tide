@@ -273,11 +273,30 @@ export function OceanCanvas({
       // 5. Sea Base Fill
       const seaH = h - horizonY;
       const seaGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-      seaGrad.addColorStop(0, lerpColor([142, 194, 210], [20, 49, 75], n));
-      seaGrad.addColorStop(0.52, lerpColor([84, 151, 174], [14, 36, 57], n));
-      seaGrad.addColorStop(1, lerpColor([50, 114, 136], [9, 24, 40], n));
+      seaGrad.addColorStop(
+        0,
+        variant === 'background'
+          ? lerpColor([184, 218, 228], [24, 53, 79], n)
+          : lerpColor([142, 194, 210], [20, 49, 75], n)
+      );
+      seaGrad.addColorStop(0.52, lerpColor([96, 160, 182], [14, 36, 57], n));
+      seaGrad.addColorStop(1, lerpColor([58, 122, 144], [9, 24, 40], n));
       ctx.fillStyle = seaGrad;
       ctx.fillRect(0, horizonY, w, seaH);
+
+      // Soft atmospheric sea-mist band across horizon in workspace background so glass cards never show a harsh cut line
+      if (variant === 'background') {
+        const mistTop = horizonY - h * 0.09;
+        const mistBot = horizonY + h * 0.13;
+        const horizonMist = ctx.createLinearGradient(0, mistTop, 0, mistBot);
+        const mistRgb = n > 0.5 ? '22, 48, 74' : '226, 241, 246';
+        horizonMist.addColorStop(0, `rgba(${mistRgb}, 0)`);
+        horizonMist.addColorStop(0.45, `rgba(${mistRgb}, ${n > 0.5 ? 0.55 : 0.72})`);
+        horizonMist.addColorStop(0.65, `rgba(${mistRgb}, ${n > 0.5 ? 0.36 : 0.48})`);
+        horizonMist.addColorStop(1, `rgba(${mistRgb}, 0)`);
+        ctx.fillStyle = horizonMist;
+        ctx.fillRect(0, mistTop, w, mistBot - mistTop);
+      }
 
       // 6. Sun/Moon Reflection Pillar on Gently Swaying Water
       const shimmerCount = variant === 'shelf' ? 7 : variant === 'relax' ? 18 : 14;

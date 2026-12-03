@@ -81,11 +81,15 @@ function RhythmBars({ active }: { active: boolean }) {
 interface SpotifyPlayerCardProps {
   leaving: boolean;
   initialOpenNowPlaying?: boolean;
+  bottomDockExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 export function SpotifyPlayerCard({
   leaving,
   initialOpenNowPlaying = false,
+  bottomDockExpanded = true,
+  onExpandedChange,
 }: SpotifyPlayerCardProps) {
   const { pick } = useI18n();
 
@@ -93,6 +97,10 @@ export function SpotifyPlayerCard({
   const [mode, setMode] = useState<SpotifyPlayerMode>(() =>
     initialOpenNowPlaying ? 'now-playing' : loadSpotifyPlayerMode()
   );
+
+  useEffect(() => {
+    onExpandedChange?.(expanded);
+  }, [expanded, onExpandedChange]);
 
   // Mode 1: Saved Playlists & Single Persistent EmbedController
   const [playlists, setPlaylists] = useState<SavedSpotifyPlaylist[]>(() => loadSavedSpotifyPlaylists());
@@ -692,11 +700,15 @@ export function SpotifyPlayerCard({
           </div>
         </div>
 
-        {/* Expanded Body (Scrollable inside safe viewport budget; hosts persistent single EmbedController & Vinyl) */}
+        {/* Expanded Body (Adapts max-height automatically so card + vinyl NEVER collide with the bottom control dock) */}
         <div
           className={`transition-all duration-200 ${
             expanded
-              ? 'max-h-[min(680px,calc(100dvh-210px))] sm:max-h-[min(700px,calc(100dvh-165px))] opacity-100 border-t overflow-y-auto overflow-x-hidden'
+              ? `${
+                  bottomDockExpanded
+                    ? 'max-h-[min(520px,calc(100dvh-350px))] sm:max-h-[min(560px,calc(100dvh-336px))]'
+                    : 'max-h-[min(680px,calc(100dvh-190px))] sm:max-h-[min(700px,calc(100dvh-165px))]'
+                } opacity-100 border-t overflow-y-auto overflow-x-hidden tide-scroll`
               : 'max-h-0 opacity-0 overflow-hidden pointer-events-none'
           }`}
           style={{ borderColor: 'var(--line)' }}

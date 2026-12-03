@@ -21,16 +21,16 @@ import type { DeviceSettings } from '../../types/models';
 
 export function TideLogo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-3 select-none">
+    <div className="flex items-center gap-2 sm:gap-3 select-none">
       {/* Geometric 2x2 Ocean Glyph: wave, sun, sail, droplet */}
       <svg
-        width="28"
-        height="28"
+        width="26"
+        height="26"
         viewBox="0 0 26 26"
         fill="none"
         role="img"
         aria-label="Biểu tượng Tide"
-        className="shrink-0"
+        className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
       >
         <title>Tide</title>
         <rect x="2" y="2" width="10" height="10" rx="3" fill="currentColor" />
@@ -42,7 +42,7 @@ export function TideLogo({ compact = false }: { compact?: boolean }) {
         />
       </svg>
       {!compact && (
-        <span className="font-title font-extrabold text-[1.75rem] tracking-[-0.04em] leading-none">
+        <span className="font-title font-extrabold text-[1.35rem] sm:text-[1.75rem] tracking-[-0.04em] leading-none">
           Tide
         </span>
       )}
@@ -379,7 +379,7 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[288px] max-w-[84vw] h-full glass-panel-strong tide-drawer-panel shadow-2xl">
+          <aside className="relative z-10 w-[288px] max-w-[84vw] h-full glass-popover tide-drawer-panel shadow-2xl">
             {renderContent(true)}
           </aside>
         </div>
