@@ -392,7 +392,7 @@ export function SettingsModal({
               <input
                 ref={avatarInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                accept="image/*,.gif,.jpg,.jpeg,.png,.webp,.avif"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;

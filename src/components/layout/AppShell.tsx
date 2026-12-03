@@ -15,7 +15,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
-import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
+import { useI18n } from '../../lib/i18n';
 import { removeLocalAvatar, saveLocalAvatar } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
@@ -270,7 +270,7 @@ export function AppShell({
             <input
               ref={avatarInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+              accept="image/*,.gif,.jpg,.jpeg,.png,.webp,.avif"
               onChange={(e) => void handleUploadAvatar(e.target.files?.[0])}
               className="hidden"
             />
@@ -414,12 +414,6 @@ export function AppShell({
         >
           <span>{pick('Tide — Không gian làm việc tĩnh lặng', 'Tide — Calm Productivity Workspace')}</span>
           <nav aria-label={pick('Thông tin và hỗ trợ', 'Information and support')} className="flex flex-wrap items-center gap-4">
-            <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="tide-line-link">
-              Facebook
-            </a>
-            <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="tide-line-link">
-              Instagram
-            </a>
             <a href="/help" className="tide-line-link">
               {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
             </a>

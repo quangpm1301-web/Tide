@@ -83,6 +83,13 @@ describe('Phase 6C — Local Custom Wallpaper & JSON Backup Exclusion', () => {
     expect(saved.mimeType).toBe('image/gif');
     expect((await db.localWallpapers.get(PROFILE_AVATAR_KEY))?.fileName).toBe('wave-cat.gif');
 
+    // Also verify JPG with empty OS MIME type or image/jpg resolves cleanly
+    const jpgFile = Object.assign(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: '' }), {
+      name: 'portrait.jpg',
+    });
+    const savedJpg = await saveLocalAvatar(db, jpgFile);
+    expect(savedJpg.mimeType).toBe('image/jpeg');
+
     await removeLocalAvatar(db);
     expect(await db.localWallpapers.get(PROFILE_AVATAR_KEY)).toBeUndefined();
   });

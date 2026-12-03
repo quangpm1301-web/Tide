@@ -403,7 +403,7 @@ export function OceanShelf({
                         setGroupGlide((g) => ({ ...g, visible: false }));
                       }
                     }}
-                    className="relative z-10"
+                    className={`relative ${menuOpen || colorPickerGroupId === group.id ? 'z-30' : 'z-10'}`}
                   >
                     <div
                       className={`group flex items-center gap-2.5 px-3 py-2 rounded-2xl transition-colors ${
@@ -496,7 +496,8 @@ export function OceanShelf({
                         role="menu"
                         aria-label={`Hành động cho nhóm ${group.name}`}
                         onKeyDown={handleMenuKeyDown}
-                        className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-panel-strong z-30 shadow-lg space-y-0.5 tide-pop-in"
+                        className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl border shadow-2xl z-40 space-y-0.5 tide-pop-in bg-[#f7fbfd] dark:bg-[#0e2031]"
+                        style={{ borderColor: 'var(--line-strong)' }}
                       >
                         <button
                           type="button"
