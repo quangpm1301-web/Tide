@@ -6,6 +6,7 @@ import { getSupabaseClient } from './lib/supabase';
 import { SupabaseSyncTransport } from './lib/syncTransport';
 import { runPlannerSyncCycle } from './lib/syncEngine';
 import { inspectGuestPlannerData, type GuestPlannerSummary } from './lib/guestImport';
+import { consumeReturnToRelaxSpotifyFlag } from './lib/spotifyAuth';
 import { useUiStore } from './store/uiStore';
 import { useI18n } from './lib/i18n';
 import {
@@ -40,10 +41,19 @@ export function App() {
   // Strict multi-account IndexedDB isolation: tide_db_guest vs tide_db_user_<uid>
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
-  const { activeSection, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
+  const { activeSection, setActiveSection, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
+  const [initialOpenSpotifyNowPlaying, setInitialOpenSpotifyNowPlaying] = useState(false);
+
+  // Return cleanly to Relax + Spotify Now Playing after Spotify PKCE OAuth redirect
+  useEffect(() => {
+    if (consumeReturnToRelaxSpotifyFlag()) {
+      setInitialOpenSpotifyNowPlaying(true);
+      setActiveSection('relax');
+    }
+  }, [setActiveSection]);
 
   // Global Ctrl/Cmd + K shortcut to open Tide Command Palette
   useEffect(() => {
@@ -346,6 +356,7 @@ export function App() {
           preferences={preferences}
           deviceSettings={device}
           leaving={relaxLeaving}
+          initialOpenSpotifyNowPlaying={initialOpenSpotifyNowPlaying}
         />
       )}
 

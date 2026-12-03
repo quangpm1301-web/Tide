@@ -30,12 +30,14 @@ import { useI18n } from '../../lib/i18n';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings, RainMode } from '../../types/models';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
+import { SpotifyPlayerCard } from './SpotifyPlayerCard';
 
 interface RelaxPageProps {
   db: TideDatabase;
   preferences: AccountPreferences;
   deviceSettings: DeviceSettings;
   leaving?: boolean;
+  initialOpenSpotifyNowPlaying?: boolean;
 }
 
 const RAIN_LEVELS: { id: RainMode; vi: string; en: string; icon: typeof Sun }[] = [
@@ -46,7 +48,13 @@ const RAIN_LEVELS: { id: RainMode; vi: string; en: string; icon: typeof Sun }[] 
   { id: 'random', vi: 'Ngẫu nhiên', en: 'Auto', icon: Shuffle },
 ];
 
-export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: RelaxPageProps) {
+export function RelaxPage({
+  db,
+  preferences,
+  deviceSettings,
+  leaving = false,
+  initialOpenSpotifyNowPlaying = false,
+}: RelaxPageProps) {
   const { setActiveSection, openSettings } = useUiStore();
   const { locale, pick } = useI18n();
 
@@ -266,9 +274,9 @@ export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: 
         </div>
       </div>
 
-      {/* Minimal Calm Clock Overlay (rises gently) */}
+      {/* Minimal Calm Clock Overlay (rises gently; offset below collapsed Spotify pill on 390px mobile) */}
       {showClock && (
-        <div className="fixed top-[14vh] left-1/2 z-30 text-center pointer-events-none px-4 tide-relax-clock">
+        <div className="fixed top-[21vh] sm:top-[14vh] left-1/2 z-30 text-center pointer-events-none px-4 tide-relax-clock">
           <div
             className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
             style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
@@ -283,6 +291,19 @@ export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: 
           </div>
         </div>
       )}
+
+      {/* Collapsible Tide Spotify Player Card (kept mounted when hiding controls so music never interrupts) */}
+      <div
+        className={`transition-opacity duration-200 ${
+          controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden={!controlsVisible}
+      >
+        <SpotifyPlayerCard
+          leaving={leaving}
+          initialOpenNowPlaying={initialOpenSpotifyNowPlaying}
+        />
+      </div>
 
       {/* Bottom Floating Sanctuary Control Dock (Full OR Collapsible Mini Glass Pill) */}
       {controlsVisible && (
