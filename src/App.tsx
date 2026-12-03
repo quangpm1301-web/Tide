@@ -37,6 +37,19 @@ export function App() {
   const [ready, setReady] = useState(false);
   const { activeSection, notice, clearNotice, showNotice } = useUiStore();
 
+  // Dynamic WCAG 2.4.2 page title per active workspace view
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      planner: 'Kế hoạch | Tide',
+      'quick-notes': 'Quick Note | Tide',
+      projects: 'Project | Tide',
+      finance: 'Finance | Tide',
+      relax: 'Relax | Tide',
+      trash: 'Thùng rác | Tide',
+    };
+    document.title = titles[activeSection] ?? 'Tide — Nhẹ nhàng theo nhịp riêng của bạn';
+  }, [activeSection]);
+
   // Listen to Supabase Auth session when configured
   useEffect(() => {
     const sb = getSupabaseClient();

@@ -43,6 +43,7 @@
 
   --accent-cobalt: #2563eb;
   --accent-teal: #1d8a99;
+  --focus-ring: #0c6b7a;
   --accent-coral: #d94b3d;
   --accent-coral-soft: rgb(217 75 61 / 0.12);
   --accent-sand: #eab308;
@@ -74,6 +75,7 @@
 
   --accent-cobalt: #60a5fa;
   --accent-teal: #2dd4bf;
+  --focus-ring: #5eead4;
   --accent-coral: #f87171;
   --accent-coral-soft: rgb(248 113 113 / 0.18);
   --accent-sand: #facc15;
@@ -325,9 +327,44 @@ dialog.tide-dialog[open]:where(:not([data-closing]))::backdrop {
   transition-duration: 75ms;
 }
 
-/* Focus ring accessibility — hug outer rounded borders cleanly */
+/* Skip link — hidden until keyboard focused, pops cleanly without layout shift */
+.tide-skip-link:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.tide-skip-link:focus-visible,
+.tide-skip-link:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 70;
+  padding: 0.65rem 1.15rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  background: var(--active-pill-bg);
+  color: var(--active-pill-ink);
+  box-shadow: var(--shadow-modal);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
+/* Focus ring accessibility — high-contrast (>= 3:1 in Day & Night) + Forced Colors fallback */
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent-teal) 80%, transparent);
+  outline: 2.5px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -335,8 +372,8 @@ input:not(.tide-bare-input):not([type='checkbox']):not([type='radio']):not([type
 textarea:not(.tide-bare-input):focus-visible,
 select:not(.tide-bare-input):focus-visible {
   outline: none;
-  border-color: var(--accent-teal) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-teal) 26%, transparent);
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 30%, transparent);
 }
 
 .tide-bare-input:focus,
@@ -350,6 +387,17 @@ select:not(.tide-bare-input):focus-visible {
 }
 
 .tide-focus-shell:focus-within {
-  border-color: var(--accent-teal) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-teal) 26%, transparent);
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 30%, transparent);
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  input:not(.tide-bare-input):focus-visible,
+  textarea:not(.tide-bare-input):focus-visible,
+  select:not(.tide-bare-input):focus-visible,
+  .tide-focus-shell:focus-within {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
 }

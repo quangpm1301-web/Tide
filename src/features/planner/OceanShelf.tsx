@@ -16,6 +16,7 @@ import { createUuid, type TideDatabase } from '../../db/dexie';
 import { todayLocalDate } from '../../domain/recurrence';
 import { deleteTaskGroupWithUndo } from '../../domain/trash';
 import { maybeEnqueueDeleteTaskGroup, maybeEnqueueTaskGroup } from '../../lib/plannerOutboxHook';
+import { handleMenuKeyDown, handleTabListKeyDown } from '../../lib/a11y';
 import { useUiStore, type ReminderBucket } from '../../store/uiStore';
 import {
   STAGE_SWATCHES,
@@ -60,8 +61,9 @@ export function OceanShelf({
   const [menuGroupId, setMenuGroupId] = useState<string | null>(null);
   const [colorPickerGroupId, setColorPickerGroupId] = useState<string | null>(null);
   const shelfRef = useRef<HTMLElement>(null);
+  const lastMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  // Close group action menu / color picker on Escape or outside click
+  // Close group action menu / color picker on Escape or outside click (and restore focus on Escape)
   useEffect(() => {
     if (!menuGroupId && !colorPickerGroupId) return;
     const onDown = (e: MouseEvent) => {
@@ -74,6 +76,7 @@ export function OceanShelf({
       if (e.key === 'Escape') {
         setMenuGroupId(null);
         setColorPickerGroupId(null);
+        lastMenuTriggerRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', onDown);
@@ -251,6 +254,7 @@ export function OceanShelf({
         <div
           role="tablist"
           aria-label="Phân mục Kế hoạch"
+          onKeyDown={(e) => handleTabListKeyDown(e, ['tasks', 'reminders'] as const, shelfTab, setShelfTab)}
           className="grid grid-cols-2 p-1 rounded-full border mb-5"
           style={{
             background: preferences.oceanNight ? 'rgb(10 23 36 / 0.78)' : 'rgb(255 255 255 / 0.88)',
@@ -261,6 +265,7 @@ export function OceanShelf({
             type="button"
             role="tab"
             aria-selected={shelfTab === 'tasks'}
+            tabIndex={shelfTab === 'tasks' ? 0 : -1}
             onClick={() => setShelfTab('tasks')}
             className="py-2.5 px-3 rounded-full text-[1rem] font-semibold transition-colors cursor-pointer"
             style={
@@ -275,6 +280,7 @@ export function OceanShelf({
             type="button"
             role="tab"
             aria-selected={shelfTab === 'reminders'}
+            tabIndex={shelfTab === 'reminders' ? 0 : -1}
             onClick={() => setShelfTab('reminders')}
             className="py-2.5 px-3 rounded-full text-[1rem] font-semibold transition-colors cursor-pointer"
             style={
@@ -434,7 +440,8 @@ export function OceanShelf({
                       {!isEditing && (
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            lastMenuTriggerRef.current = e.currentTarget;
                             setColorPickerGroupId(null);
                             setMenuGroupId(menuOpen ? null : group.id);
                           }}
@@ -457,11 +464,13 @@ export function OceanShelf({
                       <div
                         role="menu"
                         aria-label={`Hành động cho nhóm ${group.name}`}
+                        onKeyDown={handleMenuKeyDown}
                         className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-panel-strong z-30 shadow-lg space-y-0.5 tide-view-enter"
                       >
                         <button
                           type="button"
                           role="menuitem"
+                          autoFocus
                           onClick={() => {
                             setMenuGroupId(null);
                             setColorPickerGroupId(group.id);

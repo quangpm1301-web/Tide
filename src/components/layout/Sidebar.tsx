@@ -26,9 +26,11 @@ export function TideLogo({ compact = false }: { compact?: boolean }) {
         height="28"
         viewBox="0 0 26 26"
         fill="none"
-        aria-hidden="true"
+        role="img"
+        aria-label="Biểu tượng Tide"
         className="shrink-0"
       >
+        <title>Tide</title>
         <rect x="2" y="2" width="10" height="10" rx="3" fill="currentColor" />
         <circle cx="19" cy="7" r="5" fill="currentColor" opacity="0.82" />
         <path d="M2 24L7 14L12 24H2Z" fill="currentColor" opacity="0.88" />
@@ -123,7 +125,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
           </div>
         )}
 
-        <nav aria-label="Điều hướng chính" className="space-y-1.5">
+        <nav aria-label="Chính" className="space-y-1.5">
           {mainNav.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -282,9 +284,10 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
       {/* Mobile Sliding Off-Canvas Drawer (<= 768px) */}
       {mobileDrawerOpen && (
         <div
+          id="tide-mobile-drawer"
           role="dialog"
           aria-modal="true"
-          aria-label="Menu điều hướng"
+          aria-label="Menu Tide"
           className="fixed inset-0 z-50 md:hidden flex"
         >
           <div

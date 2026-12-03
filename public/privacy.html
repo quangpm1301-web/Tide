@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quyền riêng tư &amp; Dữ liệu | Tide</title>
+    <meta
+      name="description"
+      content="Cách Tide lưu trữ dữ liệu cục bộ trên thiết bị, đồng bộ tùy chọn qua Supabase, đăng nhập Google và cách xuất hoặc xóa toàn bộ dữ liệu của bạn."
+    />
+    <link rel="canonical" href="https://tide-bobby.vercel.app/privacy" />
+    <meta name="theme-color" content="#d8ebf0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1929" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: linear-gradient(155deg, #d7edf2 0%, #c4e1e9 55%, #a1cdd9 100%);
+        --card: rgba(255, 255, 255, 0.88);
+        --line: rgba(10, 24, 32, 0.14);
+        --ink: #0a1820;
+        --muted: #243f4f;
+        --pill-bg: #0f1d24;
+        --pill-ink: #ffffff;
+        --focus: #0c6b7a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
+          --card: rgba(13, 30, 47, 0.86);
+          --line: rgba(206, 232, 246, 0.2);
+          --ink: #f2f8fc;
+          --muted: #c6dce9;
+          --pill-bg: #f2f8fc;
+          --pill-ink: #0b1929;
+          --focus: #5eead4;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+        font-size: 1rem;
+      }
+      .skip:not(:focus):not(:focus-visible) {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+      }
+      .skip:focus-visible {
+        position: fixed; top: 12px; left: 12px; z-index: 50; padding: 10px 18px;
+        border-radius: 9999px; background: var(--pill-bg); color: var(--pill-ink);
+        font-weight: 700; text-decoration: none; outline: 3px solid var(--focus);
+      }
+      .shell { max-width: 780px; margin: 0 auto; padding: 1.5rem 1.25rem 3.5rem; }
+      header {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        margin-bottom: 1.75rem;
+      }
+      .brand {
+        display: inline-flex; align-items: center; gap: 0.65rem;
+        color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.04em;
+      }
+      nav { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+      nav a {
+        color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.9375rem;
+        padding: 0.45rem 0.9rem; border-radius: 9999px; border: 1px solid var(--line);
+        background: var(--card);
+      }
+      nav a.cta { background: var(--pill-bg); color: var(--pill-ink); border-color: transparent; }
+      a:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      main {
+        background: var(--card);
+        backdrop-filter: blur(14px);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: clamp(1.5rem, 3vw, 2.5rem);
+      }
+      h1 { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 1.4rem + 1vw, 2.2rem); letter-spacing: -0.03em; line-height: 1.2; }
+      .meta { margin: 0 0 1.75rem; color: var(--muted); font-size: 0.9375rem; }
+      h2 { margin: 1.75rem 0 0.5rem; font-size: 1.25rem; letter-spacing: -0.02em; }
+      p, li { color: var(--muted); }
+      strong { color: var(--ink); }
+      ul { padding-left: 1.25rem; margin: 0.5rem 0; }
+      li + li { margin-top: 0.45rem; }
+      footer {
+        margin-top: 1.75rem; display: flex; flex-wrap: wrap; justify-content: space-between;
+        gap: 0.75rem; font-size: 0.875rem; color: var(--muted);
+      }
+      footer a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <a href="#main-content" class="skip">Bỏ qua đến nội dung chính</a>
+    <div class="shell">
+      <header>
+        <a href="/" class="brand">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" role="img" aria-label="Biểu tượng Tide">
+            <title>Tide</title>
+            <rect width="32" height="32" rx="8" fill="currentColor" />
+            <rect x="6" y="6" width="9" height="9" rx="2.5" fill="#d8ebf0" />
+            <circle cx="21.5" cy="10.5" r="4.5" fill="#38bdf8" />
+            <path d="M6 26L10.5 17L15 26H6Z" fill="#bae6fd" />
+            <path d="M17 22C18.5 20.2 20.2 20.2 21.5 22C22.8 23.8 24.5 23.8 26 22V26H17V22Z" fill="#0ea5e9" />
+          </svg>
+          <span>Tide</span>
+        </a>
+        <nav aria-label="Trang công khai">
+          <a href="/help">Hướng dẫn &amp; FAQ</a>
+          <a href="/" class="cta">Mở Tide</a>
+        </nav>
+      </header>
+
+      <main id="main-content" tabindex="-1">
+        <h1>Quyền riêng tư &amp; Dữ liệu</h1>
+        <p class="meta">Cập nhật lần cuối: 03/12/2026 · Nguyên tắc cốt lõi: Local-First, minh bạch, không theo dõi.</p>
+
+        <h2>1. Dữ liệu mặc định lưu trên thiết bị của bạn</h2>
+        <p>
+          Khi mở Tide mà chưa đăng nhập, toàn bộ công việc, lời nhắc, ghi chú nhanh, sơ đồ dự án và
+          giao dịch tài chính được lưu trực tiếp trong cơ sở dữ liệu cục bộ <strong>IndexedDB</strong> trên trình duyệt của bạn.
+          Không có dữ liệu nghiệp vụ nào bị tự động gửi ra máy chủ bên ngoài.
+        </p>
+
+        <h2>2. Đồng bộ đám mây tùy chọn &amp; Đăng nhập Google</h2>
+        <ul>
+          <li><strong>Khi bạn chủ động đăng nhập Google (OAuth PKCE):</strong> Tide chỉ nhận mã định danh người dùng và địa chỉ email từ phiên xác thực Supabase Auth để cô lập không gian làm việc của riêng bạn.</li>
+          <li><strong>Phạm vi đồng bộ:</strong> Dữ liệu Kế hoạch (nhóm công việc, công việc, lời nhắc và ngoại lệ lặp) được đồng bộ vào bảng riêng thuộc tài khoản của bạn, bảo vệ bằng chính sách <strong>Row Level Security (RLS)</strong> trên Supabase.</li>
+          <li><strong>Cô lập tài khoản:</strong> Không gian khách (<code>tide_db_guest</code>) và không gian đã đăng nhập được tách biệt hoàn toàn trên trình duyệt.</li>
+        </ul>
+
+        <h2>3. Ảnh nền riêng &amp; Cài đặt thiết bị</h2>
+        <p>
+          Ảnh nền tùy chỉnh bạn tải lên chỉ được lưu cục bộ trên đúng thiết bị đó (bảng <code>localWallpapers</code>),
+          <strong>không</strong> tải lên máy chủ đồng bộ và <strong>không</strong> nhúng vào file sao lưu JSON.
+          Tương tự, cài đặt bật/tắt chuyển động và âm lượng chỉ lưu riêng cho từng thiết bị.
+        </p>
+
+        <h2>4. Không quảng cáo, không theo dõi bên thứ ba</h2>
+        <p>
+          Tide không gắn quảng cáo, không bán dữ liệu người dùng và không cài script phân tích hành vi bên thứ ba.
+          Tài nguyên ngoài duy nhất là phông chữ Google Fonts và máy chủ Supabase (chỉ kết nối khi bạn dùng tính năng đăng nhập/đồng bộ).
+        </p>
+
+        <h2>5. Quyền xuất và xóa toàn bộ dữ liệu</h2>
+        <ul>
+          <li><strong>Xuất dữ liệu:</strong> Mở <strong>Cài đặt → Sao lưu JSON &amp; CSV</strong> để tải bản sao toàn bộ dữ liệu bất kỳ lúc nào.</li>
+          <li><strong>Xóa dữ liệu cục bộ:</strong> Bạn có thể xóa từng mục (kèm Thùng rác &amp; xóa vĩnh viễn) hoặc xóa dữ liệu trang web trong cài đặt trình duyệt.</li>
+          <li><strong>Hỗ trợ &amp; yêu cầu liên quan đến dữ liệu:</strong> Gửi yêu cầu trực tiếp qua <a href="https://github.com/quangpm1301-web/Tide/issues" rel="noopener noreferrer">GitHub Issues của Tide</a>.</li>
+        </ul>
+      </main>
+
+      <footer>
+        <span>Tide — Nhẹ nhàng theo nhịp riêng của bạn</span>
+        <span><a href="/">Quay lại ứng dụng</a> · <a href="/help">Hướng dẫn &amp; FAQ</a></span>
+      </footer>
+    </div>
+  </body>
+</html>

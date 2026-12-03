@@ -3,18 +3,118 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#d8ebf0" />
-    <meta name="description" content="Tide — Nhẹ nhàng theo nhịp riêng của bạn. Lên kế hoạch, lời nhắc, ghi chú và quản lý công việc trên không gian biển tĩnh lặng." />
-    <title>Tide — Nhẹ nhàng theo nhịp riêng của bạn</title>
+    <title>Tide — Không gian làm việc tĩnh lặng theo nhịp biển</title>
+    <meta
+      name="description"
+      content="Nhẹ nhàng theo nhịp riêng của bạn. Lên kế hoạch, lời nhắc, ghi chú nhanh, sơ đồ ý tưởng và quản lý tài chính cá nhân trên không gian biển tĩnh lặng — hoạt động mượt cả khi ngoại tuyến."
+    />
+    <link rel="canonical" href="https://tide-bobby.vercel.app/" />
+
+    <!-- Brand & Adaptive Theme Colors -->
+    <meta name="theme-color" content="#d8ebf0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1929" media="(prefers-color-scheme: dark)" />
+    <meta name="application-name" content="Tide" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tide" />
+
+    <!-- Adaptive Light/Dark Favicons & Apple Touch Icon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tide" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content="https://tide-bobby.vercel.app/" />
+    <meta property="og:title" content="Tide — Nhẹ nhàng theo nhịp riêng của bạn" />
+    <meta
+      property="og:description"
+      content="Không gian làm việc tĩnh lặng trên nền biển động: Kế hoạch, Quick Note, Project Mind-Map, Finance VND và Relax — Local-First, sẵn sàng ngoại tuyến."
+    />
+    <meta property="og:image" content="https://tide-bobby.vercel.app/og-tide.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Tide — Không gian làm việc tĩnh lặng trên nền biển động" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tide — Nhẹ nhàng theo nhịp riêng của bạn" />
+    <meta
+      name="twitter:description"
+      content="Kế hoạch, ghi chú nhanh, sơ đồ ý tưởng, tài chính cá nhân và không gian thư giãn biển động — lưu cục bộ trên máy, hỗ trợ đồng bộ đa thiết bị."
+    />
+    <meta name="twitter:image" content="https://tide-bobby.vercel.app/og-tide.png" />
+
+    <!-- Fonts Preconnect & DNS Prefetch -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400..800&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Structured Data (SoftwareApplication) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Tide",
+        "url": "https://tide-bobby.vercel.app/",
+        "image": "https://tide-bobby.vercel.app/og-tide.png",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Web, Windows, macOS, iOS, Android",
+        "inLanguage": "vi",
+        "description": "Không gian làm việc tĩnh lặng theo nhịp biển cho kế hoạch, lời nhắc lặp lại, ghi chú Kanban, sơ đồ tư duy dự án và tài chính cá nhân VND, ưu tiên lưu cục bộ và hoạt động ngoại tuyến.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "VND"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Semantic pre-mount shell (immediately hydrated/replaced by Tide React app) -->
+      <a href="#main-content" class="tide-skip-link">Bỏ qua đến nội dung chính</a>
+      <header style="display:flex;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto;padding:24px 20px;">
+        <a href="/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#0a1820;font-weight:800;font-size:24px;">
+          <img src="/favicon.svg" alt="Logo Tide" width="28" height="28" />
+          <span>Tide</span>
+        </a>
+        <nav aria-label="Trang công khai" style="display:flex;gap:16px;font-size:15px;">
+          <a href="/help" style="color:#0a1820;">Hướng dẫn &amp; FAQ</a>
+          <a href="/privacy" style="color:#0a1820;">Quyền riêng tư</a>
+        </nav>
+      </header>
+      <main id="main-content" style="max-width:960px;margin:0 auto;padding:24px 20px 48px;color:#0a1820;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+        <h1 style="font-size:32px;margin:0 0 12px;">Tide — Không gian làm việc tĩnh lặng theo nhịp biển</h1>
+        <p style="font-size:16px;line-height:1.6;color:#243f4f;margin:0 0 24px;">
+          Lên kế hoạch hằng ngày, đặt lời nhắc lặp lại, ghi nhanh ý tưởng theo cột, vẽ sơ đồ nhánh dự án và theo dõi quỹ tài chính VND trong một không gian biển dịu mắt — ưu tiên lưu trực tiếp trên thiết bị và sẵn sàng hoạt động ngoại tuyến.
+        </p>
+        <section>
+          <h2 style="font-size:20px;margin:0 0 8px;">Các không gian chính trong Tide</h2>
+          <ul style="line-height:1.7;color:#243f4f;">
+            <li><strong>Kế hoạch:</strong> Quản lý công việc theo nhóm màu, lời nhắc lặp định kỳ, dòng thời gian, lịch tháng và tổng kết Nhìn lại.</li>
+            <li><strong>Quick Note:</strong> Bảng ghi chú nhiều cột kèm ô ghi nhanh ở thanh bên và thao tác chọn hàng loạt.</li>
+            <li><strong>Project:</strong> Góc nhìn Vũ trụ Quỹ đạo và sơ đồ nhánh Mind-Map cho từng dự án.</li>
+            <li><strong>Finance:</strong> Quản lý quỹ, thu chi, chuyển quỹ, hoàn tiền và ngân sách tháng chính xác theo VND.</li>
+            <li><strong>Relax:</strong> Không gian biển động toàn màn hình với 5 mức mưa, gió biển và âm thanh sóng mưa tự nhiên.</li>
+          </ul>
+        </section>
+      </main>
+      <footer style="max-width:960px;margin:0 auto;padding:16px 20px 32px;font-size:14px;color:#243f4f;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <span>Tide · Local-First Calm Productivity Workspace</span>
+        <span>
+          <a href="/help" style="color:#0a1820;">Hướng dẫn &amp; FAQ</a> ·
+          <a href="/privacy" style="color:#0a1820;">Quyền riêng tư</a>
+        </span>
+      </footer>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

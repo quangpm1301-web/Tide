@@ -22,6 +22,7 @@ import {
 } from '../../domain/recurrence';
 import { useUiStore } from '../../store/uiStore';
 import { maybeEnqueueException, maybeEnqueueWorkItem } from '../../lib/plannerOutboxHook';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import type {
   AccountPreferences,
   CompletedDisplayMode,
@@ -518,6 +519,9 @@ export function PlannerPage({
               <div
                 role="tablist"
                 aria-label="Chế độ xem lịch"
+                onKeyDown={(e) =>
+                  handleTabListKeyDown(e, ['timeline', 'month'] as const, calendarMode, setCalendarMode)
+                }
                 className="inline-flex p-1 rounded-full border"
                 style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
               >
@@ -525,6 +529,7 @@ export function PlannerPage({
                   type="button"
                   role="tab"
                   aria-selected={calendarMode === 'timeline'}
+                  tabIndex={calendarMode === 'timeline' ? 0 : -1}
                   onClick={() => setCalendarMode('timeline')}
                   className="px-4 py-1.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
                   style={
@@ -539,6 +544,7 @@ export function PlannerPage({
                   type="button"
                   role="tab"
                   aria-selected={calendarMode === 'month'}
+                  tabIndex={calendarMode === 'month' ? 0 : -1}
                   onClick={() => setCalendarMode('month')}
                   className="px-4 py-1.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
                   style={

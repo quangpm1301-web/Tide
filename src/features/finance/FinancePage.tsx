@@ -28,6 +28,7 @@ import {
   softDeleteFinanceTransactionWithUndo,
 } from '../../domain/finance';
 import { useUiStore } from '../../store/uiStore';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import {
   STAGE_SWATCHES,
   type FinanceFund,
@@ -640,6 +641,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         role="tablist"
         aria-label="Phân mục Finance"
+        onKeyDown={(e) =>
+          handleTabListKeyDown(e, ['overview', 'monthly', 'funds'] as const, tab, setTab)
+        }
       >
         {(
           [
@@ -652,6 +656,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
             type="button"
             onClick={() => setTab(t.id)}
             className="px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"

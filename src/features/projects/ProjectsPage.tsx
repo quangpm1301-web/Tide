@@ -3,6 +3,7 @@ import { FolderKanban, LayoutGrid, Orbit, Plus, Trash2 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { createProject } from '../../domain/projects';
 import { softDeleteProjectWithUndo } from '../../domain/trash';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import { MindMapCanvas } from './MindMapCanvas';
@@ -85,6 +86,7 @@ export function ProjectsPage({
         <div
           role="tablist"
           aria-label="Chế độ xem dự án"
+          onKeyDown={(e) => handleTabListKeyDown(e, ['orbit', 'grid'] as const, viewMode, setViewMode)}
           className="inline-flex p-1 rounded-full border gap-1"
           style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         >
@@ -92,6 +94,7 @@ export function ProjectsPage({
             type="button"
             role="tab"
             aria-selected={viewMode === 'orbit'}
+            tabIndex={viewMode === 'orbit' ? 0 : -1}
             onClick={() => setViewMode('orbit')}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
@@ -107,6 +110,7 @@ export function ProjectsPage({
             type="button"
             role="tab"
             aria-selected={viewMode === 'grid'}
+            tabIndex={viewMode === 'grid' ? 0 : -1}
             onClick={() => setViewMode('grid')}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={

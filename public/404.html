@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 · Lạc nhịp ngoài khơi | Tide</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#d8ebf0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1929" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: linear-gradient(160deg, #d7edf2 0%, #c6e2ea 52%, #9dcad7 100%);
+        --card: rgba(255, 255, 255, 0.84);
+        --line: rgba(10, 24, 32, 0.14);
+        --ink: #0a1820;
+        --muted: #243f4f;
+        --pill-bg: #0f1d24;
+        --pill-ink: #ffffff;
+        --focus: #0c6b7a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: linear-gradient(160deg, #0b1929 0%, #132c45 55%, #193e59 100%);
+          --card: rgba(13, 30, 47, 0.82);
+          --line: rgba(206, 232, 246, 0.22);
+          --ink: #f2f8fc;
+          --muted: #c6dce9;
+          --pill-bg: #f2f8fc;
+          --pill-ink: #0b1929;
+          --focus: #5eead4;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
+      }
+      .waves {
+        position: fixed;
+        inset: auto 0 0 0;
+        width: 100%;
+        height: 26vh;
+        pointer-events: none;
+        opacity: 0.45;
+      }
+      main {
+        position: relative;
+        z-index: 1;
+        width: min(520px, 100%);
+        background: var(--card);
+        backdrop-filter: blur(14px);
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        padding: 2.25rem;
+        text-align: center;
+        box-shadow: 0 20px 56px rgba(9, 24, 36, 0.16);
+      }
+      .code {
+        display: inline-block;
+        padding: 0.35rem 0.9rem;
+        border-radius: 9999px;
+        border: 1px solid var(--line);
+        font-size: 0.875rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 1rem 0 0.65rem;
+        font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.18;
+      }
+      p {
+        margin: 0 auto 1.75rem;
+        max-width: 38ch;
+        font-size: 1rem;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.75rem;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.7rem 1.35rem;
+        border-radius: 9999px;
+        font-size: 1rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 150ms ease;
+      }
+      a:hover { transform: translateY(-1px); }
+      a:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      .primary { background: var(--pill-bg); color: var(--pill-ink); }
+      .secondary { border: 1px solid var(--line); color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <svg class="waves" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 95 C260 55, 520 135, 820 88 C990 62, 1110 100, 1200 84 L1200 220 L0 220 Z" fill="#1d8a99" fill-opacity="0.35" />
+      <path d="M0 140 C300 170, 620 102, 920 144 C1060 164, 1140 138, 1200 146 L1200 220 L0 220 Z" fill="#0f4c5c" fill-opacity="0.45" />
+    </svg>
+    <main>
+      <div class="code">404 · KHÔNG TÌM THẤY</div>
+      <h1>Lạc nhịp ngoài khơi</h1>
+      <p>Đường dẫn bạn vừa mở không tồn tại hoặc đã thay đổi. Quay về không gian làm việc Tide để tiếp tục nhé.</p>
+      <div class="actions">
+        <a href="/" class="primary">Về không gian Tide</a>
+        <a href="/help" class="secondary">Hướng dẫn &amp; FAQ</a>
+      </div>
+    </main>
+  </body>
+</html>

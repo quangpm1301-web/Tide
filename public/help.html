@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hướng dẫn &amp; Câu hỏi thường gặp | Tide</title>
+    <meta
+      name="description"
+      content="Giải đáp ngắn gọn về cách dùng Tide cục bộ không cần tài khoản, đồng bộ đa thiết bị, chạy offline PWA, sao lưu JSON/CSV và phím tắt bàn phím."
+    />
+    <link rel="canonical" href="https://tide-bobby.vercel.app/help" />
+    <meta name="theme-color" content="#d8ebf0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1929" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: linear-gradient(155deg, #d7edf2 0%, #c4e1e9 55%, #a1cdd9 100%);
+        --card: rgba(255, 255, 255, 0.88);
+        --soft: rgba(255, 255, 255, 0.65);
+        --line: rgba(10, 24, 32, 0.14);
+        --ink: #0a1820;
+        --muted: #243f4f;
+        --pill-bg: #0f1d24;
+        --pill-ink: #ffffff;
+        --focus: #0c6b7a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
+          --card: rgba(13, 30, 47, 0.86);
+          --soft: rgba(16, 37, 56, 0.72);
+          --line: rgba(206, 232, 246, 0.2);
+          --ink: #f2f8fc;
+          --muted: #c6dce9;
+          --pill-bg: #f2f8fc;
+          --pill-ink: #0b1929;
+          --focus: #5eead4;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+        font-size: 1rem;
+      }
+      .skip:not(:focus):not(:focus-visible) {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+      }
+      .skip:focus-visible {
+        position: fixed; top: 12px; left: 12px; z-index: 50; padding: 10px 18px;
+        border-radius: 9999px; background: var(--pill-bg); color: var(--pill-ink);
+        font-weight: 700; text-decoration: none; outline: 3px solid var(--focus);
+      }
+      .shell { max-width: 780px; margin: 0 auto; padding: 1.5rem 1.25rem 3.5rem; }
+      header {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        margin-bottom: 1.75rem;
+      }
+      .brand {
+        display: inline-flex; align-items: center; gap: 0.65rem;
+        color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.04em;
+      }
+      nav { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+      nav a {
+        color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.9375rem;
+        padding: 0.45rem 0.9rem; border-radius: 9999px; border: 1px solid var(--line);
+        background: var(--card);
+      }
+      nav a.cta { background: var(--pill-bg); color: var(--pill-ink); border-color: transparent; }
+      a:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      main {
+        background: var(--card);
+        backdrop-filter: blur(14px);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: clamp(1.5rem, 3vw, 2.5rem);
+      }
+      h1 { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 1.4rem + 1vw, 2.2rem); letter-spacing: -0.03em; line-height: 1.2; }
+      .lead { margin: 0 0 1.75rem; color: var(--muted); }
+      .faq { display: grid; gap: 0.9rem; }
+      article {
+        padding: 1.15rem 1.25rem;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: var(--soft);
+      }
+      h2 { margin: 0 0 0.4rem; font-size: 1.125rem; letter-spacing: -0.015em; }
+      p { margin: 0; color: var(--muted); }
+      kbd {
+        display: inline-block; padding: 0.1rem 0.45rem; border-radius: 6px;
+        border: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; color: var(--ink);
+      }
+      .contact {
+        margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line);
+      }
+      .contact a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+      footer {
+        margin-top: 1.75rem; display: flex; flex-wrap: wrap; justify-content: space-between;
+        gap: 0.75rem; font-size: 0.875rem; color: var(--muted);
+      }
+      footer a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <a href="#main-content" class="skip">Bỏ qua đến nội dung chính</a>
+    <div class="shell">
+      <header>
+        <a href="/" class="brand">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" role="img" aria-label="Biểu tượng Tide">
+            <title>Tide</title>
+            <rect width="32" height="32" rx="8" fill="currentColor" />
+            <rect x="6" y="6" width="9" height="9" rx="2.5" fill="#d8ebf0" />
+            <circle cx="21.5" cy="10.5" r="4.5" fill="#38bdf8" />
+            <path d="M6 26L10.5 17L15 26H6Z" fill="#bae6fd" />
+            <path d="M17 22C18.5 20.2 20.2 20.2 21.5 22C22.8 23.8 24.5 23.8 26 22V26H17V22Z" fill="#0ea5e9" />
+          </svg>
+          <span>Tide</span>
+        </a>
+        <nav aria-label="Trang công khai">
+          <a href="/privacy">Quyền riêng tư</a>
+          <a href="/" class="cta">Mở Tide</a>
+        </nav>
+      </header>
+
+      <main id="main-content" tabindex="-1">
+        <h1>Hướng dẫn &amp; Câu hỏi thường gặp</h1>
+        <p class="lead">Những thông tin ngắn gọn nhất để bạn sử dụng Tide mượt mà trên cả máy tính và điện thoại.</p>
+
+        <section class="faq" aria-label="Câu hỏi thường gặp">
+          <article>
+            <h2>Dùng Tide có cần đăng nhập không?</h2>
+            <p>Không bắt buộc. Tide hoạt động ngay ở chế độ cục bộ (Local-First) — dữ liệu lưu thẳng trên thiết bị của bạn và vẫn giữ nguyên khi tải lại trang hoặc mất mạng.</p>
+          </article>
+
+          <article>
+            <h2>Đồng bộ đa thiết bị hoạt động ra sao?</h2>
+            <p>Bấm nút trạng thái góc trên phải để đăng nhập bằng Google. Khi đã đăng nhập, mọi thay đổi trong Kế hoạch sẽ tự động đồng bộ sau khoảng 0,7 giây và vẫn giữ hàng đợi ngoại tuyến nếu tạm mất kết nối.</p>
+          </article>
+
+          <article>
+            <h2>Xóa nhầm công việc, ghi chú hoặc dự án thì khôi phục ở đâu?</h2>
+            <p>Ngay sau khi xóa, thanh <strong>Hoàn tác</strong> hiện trong 8 giây ở đáy màn hình. Sau đó, mọi mục vẫn được giữ an toàn trong <strong>Thùng rác</strong> cho đến khi bạn chủ động chọn xóa vĩnh viễn.</p>
+          </article>
+
+          <article>
+            <h2>Làm sao sao lưu dữ liệu hoặc mang sang thiết bị khác?</h2>
+            <p>Vào <strong>Cài đặt → Sao lưu JSON &amp; CSV</strong> để xuất bản sao JSON đầy đủ hoặc xuất bảng tính CSV mở bằng Excel / Google Sheets. Khi nhập lại bản sao JSON, Tide cho xem trước số lượng bản ghi trước khi Gộp hoặc Thay thế.</p>
+          </article>
+
+          <article>
+            <h2>Điều hướng nhanh bằng bàn phím</h2>
+            <p>Nhấn <kbd>Tab</kbd> ngay đầu trang để hiện nút <em>Bỏ qua đến nội dung chính</em>; dùng <kbd>←</kbd> / <kbd>→</kbd> để chuyển nhanh giữa các tab; nhấn <kbd>Esc</kbd> để đóng menu, bảng chọn hoặc hộp thoại và tự trả con trỏ về nút vừa mở.</p>
+          </article>
+        </section>
+
+        <section class="contact">
+          <h2>Liên hệ &amp; báo lỗi</h2>
+          <p>
+            Gặp lỗi hiển thị hoặc có góp ý cải thiện Tide? Mở một ticket trực tiếp tại
+            <a href="https://github.com/quangpm1301-web/Tide/issues" rel="noopener noreferrer">github.com/quangpm1301-web/Tide/issues</a>.
+          </p>
+        </section>
+      </main>
+
+      <footer>
+        <span>Tide — Nhẹ nhàng theo nhịp riêng của bạn</span>
+        <span><a href="/">Quay lại ứng dụng</a> · <a href="/privacy">Quyền riêng tư</a></span>
+      </footer>
+    </div>
+  </body>
+</html>

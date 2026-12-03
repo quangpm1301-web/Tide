@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Cloud, CloudOff, Download, HardDrive, Menu, RefreshCw, Settings } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
+import { handleMenuKeyDown } from '../../lib/a11y';
 import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
 import { BackgroundLayer } from '../background/BackgroundLayer';
@@ -35,9 +36,20 @@ export function AppShell({
   onOpenSyncModal,
   children,
 }: AppShellProps) {
-  const { setMobileDrawerOpen, openSettings, showNotice } = useUiStore();
+  const { mobileDrawerOpen, setMobileDrawerOpen, openSettings, showNotice } = useUiStore();
   const [accountOpen, setAccountOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const wasDrawerOpenRef = useRef(false);
+
+  // Restore keyboard focus to the mobile menu button when drawer closes
+  useEffect(() => {
+    if (wasDrawerOpenRef.current && !mobileDrawerOpen) {
+      mobileMenuBtnRef.current?.focus();
+    }
+    wasDrawerOpenRef.current = mobileDrawerOpen;
+  }, [mobileDrawerOpen]);
 
   // Sync live CSS variables, motion preference & <meta name="color-scheme">
   useEffect(() => {
@@ -64,7 +76,10 @@ export function AppShell({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAccountOpen(false);
+      if (e.key === 'Escape') {
+        setAccountOpen(false);
+        accountTriggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -93,6 +108,10 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh flex relative">
+      <a href="#main-content" className="tide-skip-link">
+        Bỏ qua đến nội dung chính
+      </a>
+
       <BackgroundLayer db={db} preferences={preferences} deviceSettings={deviceSettings} />
 
       <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} />
@@ -102,9 +121,12 @@ export function AppShell({
         <header className="flex items-center justify-between px-4 md:px-8 pt-4 md:pt-5 pb-2">
           <div className="flex items-center gap-3 md:hidden">
             <button
+              ref={mobileMenuBtnRef}
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Mở menu điều hướng"
+              aria-expanded={mobileDrawerOpen}
+              aria-controls="tide-mobile-drawer"
               className="glass-panel p-2.5 rounded-xl cursor-pointer"
             >
               <Menu className="w-5 h-5" />
@@ -160,6 +182,7 @@ export function AppShell({
             <NotificationBell db={db} />
             <div className="relative" ref={popoverRef}>
             <button
+              ref={accountTriggerRef}
               type="button"
               onClick={() => setAccountOpen((v) => !v)}
               aria-expanded={accountOpen}
@@ -177,6 +200,8 @@ export function AppShell({
             {accountOpen && (
               <div
                 role="menu"
+                aria-label="Tài khoản và sao lưu"
+                onKeyDown={handleMenuKeyDown}
                 className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-panel-strong z-30 tide-view-enter"
               >
                 <div className="px-3.5 py-2.5 border-b mb-1" style={{ borderColor: 'var(--line)' }}>
@@ -196,6 +221,7 @@ export function AppShell({
                 <button
                   type="button"
                   role="menuitem"
+                  autoFocus
                   onClick={() => {
                     setAccountOpen(false);
                     onOpenSyncModal();
@@ -247,9 +273,24 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-16 pt-1">
+        <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-12 pt-1">
           {children}
         </main>
+
+        <footer
+          className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem]"
+          style={{ color: 'var(--muted)' }}
+        >
+          <span>Tide · Không gian làm việc tĩnh lặng</span>
+          <nav aria-label="Thông tin và hỗ trợ" className="flex items-center gap-4">
+            <a href="/help" className="hover:underline underline-offset-4">
+              Hướng dẫn & FAQ
+            </a>
+            <a href="/privacy" className="hover:underline underline-offset-4">
+              Quyền riêng tư
+            </a>
+          </nav>
+        </footer>
       </div>
     </div>
   );
