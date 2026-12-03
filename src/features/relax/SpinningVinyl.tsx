@@ -319,7 +319,7 @@ export function SpinningVinyl({
 
   return (
     <div className="flex items-center justify-center select-none">
-      <div className="relative w-[188px] h-[188px] sm:w-[200px] sm:h-[200px] flex items-center justify-center">
+      <div className="relative w-[136px] h-[136px] sm:w-[138px] sm:h-[138px] flex items-center justify-center">
         {/* Interactive Rotating Soft-Charcoal Vinyl Disc */}
         <div
           ref={discRef}

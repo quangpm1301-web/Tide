@@ -263,11 +263,15 @@ export function LiquidGlassOverlay({
     let staticImgSrc = '';
 
     const resizeBuffers = () => {
-      vw = Math.max(1, window.innerWidth);
-      vh = Math.max(1, window.innerHeight);
+      const cRect = canvas.getBoundingClientRect();
+      vw = Math.max(1, Math.round(cRect.width || document.documentElement.clientWidth || window.innerWidth));
+      vh = Math.max(1, Math.round(cRect.height || document.documentElement.clientHeight || window.innerHeight));
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(vw * dpr);
-      canvas.height = Math.round(vh * dpr);
+      const targetW = Math.round(vw * dpr);
+      const targetH = Math.round(vh * dpr);
+      if (canvas.width === targetW && canvas.height === targetH) return;
+      canvas.width = targetW;
+      canvas.height = targetH;
 
       blurW = Math.max(64, Math.floor(vw * 0.5));
       blurH = Math.max(64, Math.floor(vh * 0.5));
@@ -369,6 +373,12 @@ export function LiquidGlassOverlay({
 
     const renderFrame = () => {
       if (disposed || document.hidden) return;
+      const canvasRect = canvas.getBoundingClientRect();
+      const liveW = Math.max(1, Math.round(canvasRect.width));
+      const liveH = Math.max(1, Math.round(canvasRect.height));
+      if (liveW !== vw || liveH !== vh) {
+        resizeBuffers();
+      }
       if (!uploadBackdropTexture()) return;
 
       const cfg = configRef.current;
@@ -453,7 +463,9 @@ export function LiquidGlassOverlay({
         const radius = Math.min(parsedRadius, maxR);
         const zRadius = Math.max(8, Math.min(28, Math.min(rect.width, rect.height) * 0.32));
 
-        gl.uniform2f(loc.center, rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+        const localLeft = rect.left - canvasRect.left;
+        const localTop = rect.top - canvasRect.top;
+        gl.uniform2f(loc.center, localLeft + rect.width * 0.5, localTop + rect.height * 0.5);
         gl.uniform2f(loc.size, rect.width, rect.height);
         gl.uniform1f(loc.radius, radius);
         gl.uniform1f(loc.zRadius, zRadius);
@@ -554,6 +566,15 @@ export function LiquidGlassOverlay({
       attributeFilter: ['class', 'data-theme', 'data-motion'],
     });
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            resizeBuffers();
+            scheduleSingleRender();
+          })
+        : null;
+    resizeObserver?.observe(document.documentElement);
+
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
@@ -567,6 +588,7 @@ export function LiquidGlassOverlay({
         rafId = null;
       }
       mutationObserver.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);

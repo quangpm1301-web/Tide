@@ -580,28 +580,28 @@ export function SpotifyPlayerCard({
   return (
     <aside
       aria-label={pick('Trình phát Spotify cho Thư giãn', 'Spotify Player for Relax')}
-      className="fixed top-16 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-[356px] max-w-[calc(100vw-24px)] pointer-events-auto tide-relax-top"
+      className="fixed top-[58px] left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-[356px] max-w-[calc(100vw-24px)] pointer-events-auto tide-relax-top"
     >
       <div className="rounded-[24px] glass-panel-strong shadow-lg overflow-hidden transition-all duration-200">
         {/* Compact Header Bar (Always Visible — Collapsed & Expanded) */}
-        <div className="px-3.5 py-2.5 flex items-center gap-2.5">
+        <div className="px-3 py-1.5 flex items-center gap-2.5">
           {/* Leading Artwork / Disc Icon */}
           {mode === 'now-playing' && nowPlayingTrack?.coverUrl ? (
             <img
               src={nowPlayingTrack.coverUrl}
               alt={nowPlayingTrack.albumName || nowPlayingTrack.title}
-              className="w-10 h-10 rounded-xl object-cover shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+              className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/15"
             />
           ) : (
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
               style={{
                 background: 'linear-gradient(135deg, rgba(29, 185, 84, 0.2), rgba(14, 165, 233, 0.18))',
                 border: '1px solid var(--line)',
                 color: '#1db954',
               }}
             >
-              {mode === 'playlist' ? <Disc3 className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
+              {mode === 'playlist' ? <Disc3 className="w-4 h-4" /> : <Headphones className="w-4 h-4" />}
             </div>
           )}
 
@@ -700,26 +700,26 @@ export function SpotifyPlayerCard({
           </div>
         </div>
 
-        {/* Expanded Body (Adapts max-height automatically so card + vinyl NEVER collide with the bottom control dock) */}
+        {/* Expanded Body (Compact so all controls + Embed + Vinyl fit cleanly without showing a scrollbar) */}
         <div
           className={`transition-all duration-200 ${
             expanded
               ? `${
                   bottomDockExpanded
-                    ? 'max-h-[min(520px,calc(100dvh-350px))] sm:max-h-[min(560px,calc(100dvh-336px))]'
-                    : 'max-h-[min(680px,calc(100dvh-190px))] sm:max-h-[min(700px,calc(100dvh-165px))]'
-                } opacity-100 border-t overflow-y-auto overflow-x-hidden tide-scroll`
+                    ? 'max-h-[min(560px,calc(100dvh-265px))] sm:max-h-[min(585px,calc(100dvh-255px))]'
+                    : 'max-h-[min(640px,calc(100dvh-165px))] sm:max-h-[min(660px,calc(100dvh-150px))]'
+                } opacity-100 border-t overflow-y-auto overflow-x-hidden tide-no-scrollbar`
               : 'max-h-0 opacity-0 overflow-hidden pointer-events-none'
           }`}
           style={{ borderColor: 'var(--line)' }}
         >
-          <div className="p-3.5 space-y-3">
+          <div className="px-3 pt-2.5 pb-2 space-y-2">
             {/* Two-Mode Segmented Tablist */}
             <div
               role="tablist"
               aria-label={pick('Chế độ Spotify trong Thư giãn', 'Relax Spotify mode')}
               onKeyDown={(e) => handleTabListKeyDown(e, MODES, mode, handleSelectMode)}
-              className="grid grid-cols-2 p-1 rounded-full border gap-1"
+              className="grid grid-cols-2 p-0.5 rounded-full border gap-1"
               style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
             >
               <button
@@ -728,7 +728,7 @@ export function SpotifyPlayerCard({
                 aria-selected={mode === 'playlist'}
                 tabIndex={mode === 'playlist' ? 0 : -1}
                 onClick={() => handleSelectMode('playlist')}
-                className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-[0.8125rem] font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-full text-[0.78rem] font-semibold cursor-pointer transition-colors"
                 style={
                   mode === 'playlist'
                     ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -744,7 +744,7 @@ export function SpotifyPlayerCard({
                 aria-selected={mode === 'now-playing'}
                 tabIndex={mode === 'now-playing' ? 0 : -1}
                 onClick={() => handleSelectMode('now-playing')}
-                className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-[0.8125rem] font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-full text-[0.78rem] font-semibold cursor-pointer transition-colors"
                 style={
                   mode === 'now-playing'
                     ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -757,16 +757,16 @@ export function SpotifyPlayerCard({
             </div>
 
             {/* MODE 1: PLAYLIST IN TIDE */}
-            <div className={mode === 'playlist' ? 'space-y-3' : 'hidden'}>
+            <div className={mode === 'playlist' ? 'space-y-2' : 'hidden'}>
               {selectedPlaylist ? (
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {/* Action row: Play/Pause + Open in Spotify */}
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={handleToggleEmbedPlay}
                       disabled={embedStatus === 'loading'}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[0.8125rem] font-semibold cursor-pointer transition-transform active:scale-95 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[0.78rem] font-semibold cursor-pointer transition-transform active:scale-95 disabled:opacity-50"
                       style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                     >
                       {embedPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -777,11 +777,11 @@ export function SpotifyPlayerCard({
                       href={selectedPlaylist.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[0.8125rem] font-semibold border hover:bg-black/5 dark:hover:bg-white/10"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.78rem] font-semibold border hover:bg-black/5 dark:hover:bg-white/10"
                       style={{ borderColor: 'var(--line-strong)' }}
                     >
                       <span>{pick('Mở trong Spotify', 'Open in Spotify')}</span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                      <ExternalLink className="w-3 h-3 opacity-75" />
                     </a>
                   </div>
 
@@ -888,13 +888,13 @@ export function SpotifyPlayerCard({
                 )}
 
                 {playlists.length > 0 && (
-                  <ul className="space-y-1 max-h-32 overflow-y-auto pr-0.5">
+                  <ul className="space-y-0.5 max-h-[96px] overflow-y-auto tide-no-scrollbar">
                     {playlists.map((pl) => {
                       const active = selectedPlaylist?.id === pl.id;
                       return (
                         <li
                           key={pl.id}
-                          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-colors ${
+                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl transition-colors ${
                             active
                               ? 'bg-black/8 dark:bg-white/12'
                               : 'hover:bg-black/5 dark:hover:bg-white/6'
@@ -903,7 +903,7 @@ export function SpotifyPlayerCard({
                           <button
                             type="button"
                             onClick={() => handleSelectPlaylist(pl)}
-                            className="flex-1 min-w-0 text-left text-[0.875rem] font-semibold truncate cursor-pointer"
+                            className="flex-1 min-w-0 text-left text-[0.8125rem] font-semibold truncate cursor-pointer"
                           >
                             {pl.name}
                           </button>
@@ -1179,7 +1179,7 @@ export function SpotifyPlayerCard({
           <div
             className={
               expanded && mode === 'playlist' && selectedPlaylist && embedStatus !== 'error'
-                ? 'px-3.5 pt-0.5'
+                ? 'px-3 pt-0.5'
                 : 'h-0 overflow-hidden opacity-0 pointer-events-none'
             }
             aria-hidden={!(expanded && mode === 'playlist')}
@@ -1190,9 +1190,9 @@ export function SpotifyPlayerCard({
             />
           </div>
 
-          {/* Interactive Decorative Vinyl inside the same card, 24px below the Spotify player */}
+          {/* Interactive Decorative Vinyl inside the same card, cleanly below the Spotify player */}
           {showVinylInCard && (
-            <div className="mt-6 pb-5 px-3.5 flex justify-center">
+            <div className="mt-2.5 pb-2.5 px-3 flex justify-center">
               <SpinningVinyl
                 artworkUrl={vinylArtworkUrl}
                 fallbackArtworkUrl={vinylFallbackArtworkUrl}

@@ -217,17 +217,23 @@ textarea {
     0 12px 32px rgb(9 24 38 / 0.14);
 }
 
-/* Base-level panels sit directly above the WebGL Liquid Glass canvas; disable double CSS blur so shader refraction stays crisp */
+/* Base-level panels sit directly above the WebGL Liquid Glass canvas; disable double CSS blur & outer shadow so shader refraction stays crisp */
 :root[data-glass='liquid'][data-liquid-webgl='active'] .glass-panel {
   background: var(--liquid-veil);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0.5px var(--liquid-inset-top),
+    inset 0 -1px 0.5px var(--liquid-inset-bottom);
 }
 
 :root[data-glass='liquid'][data-liquid-webgl='active'] .glass-panel-strong {
   background: var(--liquid-veil-strong);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0.5px var(--liquid-inset-top),
+    inset 0 -1px 0.5px var(--liquid-inset-bottom);
 }
 
 :root[data-glass='liquid'][data-liquid-webgl='active'] .glass-sidebar {
@@ -235,6 +241,17 @@ textarea {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-right-color: var(--liquid-rim);
+  box-shadow: none;
+}
+
+/* Hide visible scrollbar while preserving wheel/touch scrolling inside compact cards */
+.tide-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.tide-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Top-layer <dialog> modals, nested glass panels, and non-WebGL fallback always keep crisp saturated CSS glass */
