@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { AlertTriangle, Download, FileSpreadsheet, ImagePlus, Trash2, Upload, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import {
   analyzeBackupImport,
@@ -8,6 +9,7 @@ import {
   exportBackupJson,
   type BackupImportPreview,
 } from '../../domain/backup';
+import { removeLocalWallpaper, saveLocalWallpaper } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
 import type {
   AccountPreferences,
@@ -78,14 +80,58 @@ export function SettingsModal({
   const [csvMonth, setCsvMonth] = useState(new Date().getMonth() + 1);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const wallpaperInputRef = useRef<HTMLInputElement>(null);
+  const [wallpaperError, setWallpaperError] = useState<string | null>(null);
+  const [wallpaperPreviewUrl, setWallpaperPreviewUrl] = useState<string | null>(null);
+
+  const wallpaperRecord = useLiveQuery(
+    async () => {
+      if (!deviceSettings.localWallpaperKey) return null;
+      return (await db.localWallpapers.get(deviceSettings.localWallpaperKey)) ?? null;
+    },
+    [db, deviceSettings.localWallpaperKey]
+  );
+
+  useEffect(() => {
+    if (!wallpaperRecord?.blob) {
+      setWallpaperPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(wallpaperRecord.blob);
+    setWallpaperPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [wallpaperRecord]);
 
   useEffect(() => {
     if (settingsOpen) {
       setActiveTab(settingsInitialTab);
       setImportPreview(null);
       setImportError(null);
+      setWallpaperError(null);
     }
   }, [settingsOpen, settingsInitialTab]);
+
+  const handleUploadWallpaper = async (file: File | undefined) => {
+    if (!file) return;
+    setWallpaperError(null);
+    try {
+      await saveLocalWallpaper(db, file);
+      await updatePreferences({ bgMode: 'image' });
+      showNotice('success', 'Đã cập nhật ảnh nền riêng cho thiết bị này.');
+    } catch (err) {
+      setWallpaperError(err instanceof Error ? err.message : 'Không thể tải ảnh nền.');
+    } finally {
+      if (wallpaperInputRef.current) wallpaperInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveWallpaper = async () => {
+    await removeLocalWallpaper(db);
+    if (preferences.bgMode === 'image') {
+      await updatePreferences({ bgMode: 'ocean' });
+    }
+    showNotice('info', 'Đã xóa ảnh nền riêng và quay về Biển động.');
+  };
 
   const updatePreferences = async (patch: Partial<AccountPreferences>) => {
     const meta = await db.accountMeta.get('account');
@@ -299,7 +345,7 @@ export function SettingsModal({
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2">
               Không gian nền (Theo tài khoản)
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => void updatePreferences({ bgMode: 'ocean' })}
@@ -311,7 +357,7 @@ export function SettingsModal({
                 }
               >
                 <div className="font-semibold text-[13px]">Biển động 2D</div>
-                <div className="text-[11px] opacity-75">Sóng nhẹ nhiều tầng & ánh sáng</div>
+                <div className="text-[11px] opacity-75">Sóng nhẹ nhiều tầng</div>
               </button>
               <button
                 type="button"
@@ -324,9 +370,93 @@ export function SettingsModal({
                 }
               >
                 <div className="font-semibold text-[13px]">Gradient ven biển</div>
-                <div className="text-[11px] opacity-75">Màu tĩnh êm mắt, siêu tiết kiệm pin</div>
+                <div className="text-[11px] opacity-75">Màu tĩnh êm mắt</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => void updatePreferences({ bgMode: 'image' })}
+                className="px-3.5 py-2.5 rounded-2xl border text-left cursor-pointer"
+                style={
+                  preferences.bgMode === 'image'
+                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                    : { borderColor: 'var(--line-strong)' }
+                }
+              >
+                <div className="font-semibold text-[13px]">Ảnh nền riêng</div>
+                <div className="text-[11px] opacity-75">Lưu riêng trên máy này</div>
               </button>
             </div>
+
+            {preferences.bgMode === 'image' && (
+              <div
+                className="mt-3 p-3.5 rounded-2xl border space-y-3"
+                style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+              >
+                {wallpaperPreviewUrl ? (
+                  <div className="relative h-28 rounded-xl overflow-hidden border" style={{ borderColor: 'var(--line-strong)' }}>
+                    <img
+                      src={wallpaperPreviewUrl}
+                      alt="Xem trước ảnh nền"
+                      className="w-full h-full object-cover"
+                    />
+                    <div
+                      className="absolute inset-0 flex items-end p-2.5"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, transparent 35%, rgba(8, 21, 32, 0.65) 100%)',
+                      }}
+                    >
+                      <span className="text-[11.5px] font-medium text-white truncate">
+                        {wallpaperRecord?.fileName}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-[12.5px]" style={{ color: 'var(--muted)' }}>
+                    Chưa có ảnh nền nào trên thiết bị này. Tải ảnh PNG, JPG hoặc WebP (tối đa 8 MB).
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => wallpaperInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
+                    style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    {wallpaperPreviewUrl ? 'Đổi ảnh nền' : 'Tải ảnh nền'}
+                  </button>
+                  {wallpaperPreviewUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveWallpaper()}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Xóa ảnh nền
+                    </button>
+                  )}
+                  <input
+                    ref={wallpaperInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/avif"
+                    onChange={(e) => void handleUploadWallpaper(e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </div>
+
+                {wallpaperError && (
+                  <div role="alert" className="text-[12px] font-medium text-red-600 dark:text-red-400">
+                    {wallpaperError}
+                  </div>
+                )}
+
+                <p className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
+                  Ảnh chỉ lưu trên thiết bị này (không đồng bộ và không kèm trong file sao lưu JSON). Lớp phủ tương phản tự động giúp chữ luôn dễ đọc.
+                </p>
+              </div>
+            )}
 
             {preferences.bgMode === 'gradient' && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">

@@ -1,0 +1,423 @@
+import { useEffect, useState } from 'react';
+import {
+  CalendarDays,
+  CloudDrizzle,
+  CloudRain,
+  CloudRainWind,
+  Eye,
+  EyeOff,
+  FolderKanban,
+  Menu,
+  Moon,
+  NotebookPen,
+  Pause,
+  Play,
+  Settings,
+  Shuffle,
+  Sun,
+  Trash2,
+  Volume2,
+  VolumeX,
+  Wallet,
+  Wind,
+  X,
+} from 'lucide-react';
+import type { TideDatabase } from '../../db/dexie';
+import { sharedOceanAudio } from '../../lib/oceanAudio';
+import { useUiStore, type NavSection } from '../../store/uiStore';
+import type { AccountPreferences, DeviceSettings, RainMode } from '../../types/models';
+import { OceanCanvas } from '../../components/background/OceanCanvas';
+
+interface RelaxPageProps {
+  db: TideDatabase;
+  preferences: AccountPreferences;
+  deviceSettings: DeviceSettings;
+}
+
+const RAIN_LEVELS: { id: RainMode; label: string; icon: typeof Sun }[] = [
+  { id: 'off', label: 'Tạnh', icon: Sun },
+  { id: 'drizzle', label: 'Mưa bụi', icon: CloudDrizzle },
+  { id: 'moderate', label: 'Mưa vừa', icon: CloudRain },
+  { id: 'heavy', label: 'Mưa rào', icon: CloudRainWind },
+  { id: 'random', label: 'Ngẫu nhiên', icon: Shuffle },
+];
+
+export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
+  const { setActiveSection, openSettings } = useUiStore();
+
+  const [rainMode, setRainMode] = useState<RainMode>('drizzle');
+  const [wind, setWind] = useState(30);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [showClock, setShowClock] = useState(true);
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const [nowTime, setNowTime] = useState(() => new Date());
+
+  // Live clock tick every 15s (minimal work)
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTime(new Date()), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Normalize legacy 0..1 float audioVolume values seamlessly into 0..100 integer percent
+  const normalizedVolume =
+    deviceSettings.audioVolume > 0 && deviceSettings.audioVolume <= 1
+      ? Math.round(deviceSettings.audioVolume * 100)
+      : Math.max(0, Math.min(100, Math.round(deviceSettings.audioVolume)));
+
+  // Sync procedural Web Audio independently from motionEnabled!
+  useEffect(() => {
+    void sharedOceanAudio.sync({
+      enabled: deviceSettings.audioEnabled,
+      volume: normalizedVolume,
+      rainMode,
+      wind,
+    });
+  }, [deviceSettings.audioEnabled, normalizedVolume, rainMode, wind]);
+
+  // Silence audio gracefully when leaving Relax screen
+  useEffect(() => {
+    return () => {
+      void sharedOceanAudio.sync({ enabled: false });
+    };
+  }, []);
+
+  // Escape closes nav drawer
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && navDrawerOpen) {
+        setNavDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navDrawerOpen]);
+
+  const updateDevice = async (patch: Partial<DeviceSettings>) => {
+    await db.deviceSettings.put({
+      ...deviceSettings,
+      ...patch,
+    });
+  };
+
+  const toggleNight = async () => {
+    const meta = await db.accountMeta.get('account');
+    if (!meta) return;
+    await db.accountMeta.put({
+      ...meta,
+      preferences: { ...meta.preferences, oceanNight: !meta.preferences.oceanNight },
+      localRev: meta.localRev + 1,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const quickNavItems: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
+    { id: 'planner', label: 'Kế hoạch', icon: CalendarDays },
+    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen },
+    { id: 'projects', label: 'Project', icon: FolderKanban },
+    { id: 'finance', label: 'Finance', icon: Wallet },
+    { id: 'trash', label: 'Thùng rác', icon: Trash2 },
+  ];
+
+  const timeStr = nowTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const dateStr = nowTime.toLocaleDateString('vi-VN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+
+  return (
+    <div className="fixed inset-0 z-30 overflow-hidden select-none">
+      {/* Full-bleed Ocean Sanctuary Canvas */}
+      <OceanCanvas
+        night={preferences.oceanNight}
+        motionEnabled={deviceSettings.motionEnabled}
+        dprCap={deviceSettings.canvasDprCap}
+        variant="relax"
+        rainMode={rainMode}
+        wind={wind}
+      />
+
+      {/* Edge-hover trigger zone on Desktop left edge */}
+      <div
+        aria-hidden="true"
+        onMouseEnter={() => setNavDrawerOpen(true)}
+        className="hidden md:block fixed left-0 top-0 bottom-0 w-4 z-40"
+      />
+
+      {/* Slide-out Glass Navigation Drawer (Edge-Hover OR Keyboard Button) */}
+      {navDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex"
+          onClick={() => setNavDrawerOpen(false)}
+        >
+          <aside
+            onMouseLeave={() => setNavDrawerOpen(false)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Điều hướng rời chế độ Relax"
+            className="w-[244px] max-w-[80vw] h-full glass-panel-strong p-4 flex flex-col gap-2 shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-1 mb-2">
+              <span className="font-title font-extrabold text-[22px] tracking-[-0.04em]">Tide</span>
+              <button
+                type="button"
+                onClick={() => setNavDrawerOpen(false)}
+                aria-label="Đóng menu"
+                className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <nav className="space-y-1">
+              {quickNavItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setNavDrawerOpen(false);
+                      setActiveSection(item.id);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="mt-auto pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setNavDrawerOpen(false);
+                  openSettings('appearance');
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                <span>Cài đặt & Sao lưu</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Always-reachable Top Bar (Keyboard + Touch accessible!) */}
+      <div className="fixed top-4 left-4 right-4 z-40 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setNavDrawerOpen(true)}
+            aria-label="Mở menu điều hướng"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel-strong cursor-pointer hover:scale-[1.02] transition-transform"
+          >
+            <Menu className="w-4 h-4" />
+            <span>Menu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSection('planner')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform"
+          >
+            Thoát Relax
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setShowClock((v) => !v)}
+            className="px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
+          >
+            {showClock ? 'Ẩn đồng hồ' : 'Hiện đồng hồ'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setControlsVisible((v) => !v)}
+            aria-label={controlsVisible ? 'Ẩn bảng điều khiển' : 'Hiện bảng điều khiển'}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
+          >
+            {controlsVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">
+              {controlsVisible ? 'Ẩn điều khiển' : 'Điều khiển'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Minimal Calm Clock Overlay */}
+      {showClock && (
+        <div className="fixed top-[14vh] left-1/2 -translate-x-1/2 z-30 text-center pointer-events-none px-4">
+          <div
+            className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
+            style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
+          >
+            {timeStr}
+          </div>
+          <div
+            className="text-[14px] sm:text-[15px] font-medium mt-2 capitalize opacity-85"
+            style={{ color: preferences.oceanNight ? '#d5e9f7' : '#1b3a4b' }}
+          >
+            {dateStr}
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Floating Sanctuary Control Dock */}
+      {controlsVisible && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(740px,calc(100vw-24px))]">
+          <div className="rounded-3xl p-4 glass-panel-strong space-y-3.5">
+            {/* Row 1: 5 Rain Levels */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mức mưa">
+                {RAIN_LEVELS.map((lvl) => {
+                  const Icon = lvl.icon;
+                  const active = rainMode === lvl.id;
+                  return (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      onClick={() => setRainMode(lvl.id)}
+                      aria-pressed={active}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer transition-colors"
+                      style={
+                        active
+                          ? {
+                              background: 'var(--active-pill-bg)',
+                              color: 'var(--active-pill-ink)',
+                              borderColor: 'transparent',
+                            }
+                          : { borderColor: 'var(--line-strong)', background: 'var(--soft)' }
+                      }
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{lvl.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void toggleNight()}
+                  aria-pressed={preferences.oceanNight}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                >
+                  {preferences.oceanNight ? (
+                    <>
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Biển ngày</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>Biển đêm</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void updateDevice({ motionEnabled: !deviceSettings.motionEnabled })}
+                  aria-pressed={deviceSettings.motionEnabled}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                >
+                  {deviceSettings.motionEnabled ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" />
+                      <span>Dừng sóng</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Chạy sóng</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Wind + Independent Web Audio Controls */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t" style={{ borderColor: 'var(--line)' }}>
+              {/* Wind Slider */}
+              <div className="flex items-center gap-2.5">
+                <Wind className="w-4 h-4 shrink-0 opacity-75" />
+                <label htmlFor="relax-wind-slider" className="text-[12.5px] font-medium whitespace-nowrap">
+                  Gió biển
+                </label>
+                <input
+                  id="relax-wind-slider"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={wind}
+                  onChange={(e) => setWind(Number(e.target.value))}
+                  className="flex-1 accent-sky-600 cursor-pointer"
+                />
+                <span className="text-[12px] font-semibold tabular-nums w-9 text-right">
+                  {wind}%
+                </span>
+              </div>
+
+              {/* Independent Sound Toggle + Volume */}
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void updateDevice({ audioEnabled: !deviceSettings.audioEnabled })}
+                  aria-pressed={deviceSettings.audioEnabled}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12.5px] font-semibold cursor-pointer shrink-0"
+                  style={
+                    deviceSettings.audioEnabled
+                      ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                      : { background: 'var(--soft)', border: '1px solid var(--line-strong)' }
+                  }
+                >
+                  {deviceSettings.audioEnabled ? (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Đang phát</span>
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="w-3.5 h-3.5" />
+                      <span>Âm thanh</span>
+                    </>
+                  )}
+                </button>
+
+                <input
+                  aria-label="Âm lượng sóng và mưa"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={normalizedVolume}
+                  onChange={(e) => void updateDevice({ audioVolume: Number(e.target.value) })}
+                  className="flex-1 accent-sky-600 cursor-pointer"
+                />
+                <span className="text-[12px] font-semibold tabular-nums w-9 text-right">
+                  {normalizedVolume}%
+                </span>
+              </div>
+            </div>
+
+            {!deviceSettings.motionEnabled && (
+              <div className="text-[11.5px] text-center" style={{ color: 'var(--muted)' }}>
+                Chuyển động nền đang tạm dừng — âm thanh sóng & mưa vẫn hoạt động độc lập.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

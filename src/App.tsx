@@ -19,16 +19,9 @@ import { PlannerPage } from './features/planner/PlannerPage';
 import { QuickNotesPage } from './features/notes/QuickNotesPage';
 import { ProjectsPage } from './features/projects/ProjectsPage';
 import { FinancePage } from './features/finance/FinancePage';
+import { RelaxPage } from './features/relax/RelaxPage';
 import { TrashPage } from './features/trash/TrashPage';
 import { SettingsModal } from './features/settings/SettingsModal';
-
-const PHASE_PLACEHOLDERS: Record<string, { title: string; phase: string; desc: string }> = {
-  relax: {
-    title: 'Relax',
-    phase: 'Giai đoạn 6',
-    desc: 'Biển động toàn màn hình với 5 mức mưa, gió, âm thanh sóng/mưa Web Audio độc lập với nút dừng chuyển động.',
-  },
-};
 
 export function App() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -42,7 +35,7 @@ export function App() {
   // Strict multi-account IndexedDB isolation: tide_db_guest vs tide_db_user_<uid>
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
-  const { activeSection, setActiveSection, notice, clearNotice, showNotice } = useUiStore();
+  const { activeSection, notice, clearNotice, showNotice } = useUiStore();
 
   // Listen to Supabase Auth session when configured
   useEffect(() => {
@@ -218,8 +211,6 @@ export function App() {
     );
   }
 
-  const placeholder = PHASE_PLACEHOLDERS[activeSection];
-
   return (
     <AppShell
       db={db}
@@ -271,7 +262,12 @@ export function App() {
       )}
 
       {activeSection === 'projects' && (
-        <ProjectsPage db={db} projects={projects} projectNodes={projectNodes} />
+        <ProjectsPage
+          db={db}
+          projects={projects}
+          projectNodes={projectNodes}
+          motionEnabled={device.motionEnabled}
+        />
       )}
 
       {activeSection === 'finance' && (
@@ -281,6 +277,10 @@ export function App() {
           transactions={financeTransactions}
           budgets={financeMonthlyBudgets}
         />
+      )}
+
+      {activeSection === 'relax' && (
+        <RelaxPage db={db} preferences={preferences} deviceSettings={device} />
       )}
 
       {activeSection === 'trash' && (
@@ -294,30 +294,6 @@ export function App() {
           projectNodes={projectNodes}
           financeTransactions={financeTransactions}
         />
-      )}
-
-      {placeholder && (
-        <div className="max-w-xl mx-auto mt-12 p-8 rounded-3xl glass-panel-strong text-center space-y-3">
-          <span className="inline-block text-[11px] font-semibold uppercase tracking-[0.12em] px-3 py-1 rounded-full border border-current/20">
-            {placeholder.phase}
-          </span>
-          <h1 className="font-title font-extrabold text-[28px] tracking-[-0.04em]">
-            {placeholder.title}
-          </h1>
-          <p className="text-[14px] leading-relaxed" style={{ color: 'var(--muted)' }}>
-            {placeholder.desc}
-          </p>
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setActiveSection('planner')}
-              className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
-              style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-            >
-              Quay lại Kế hoạch
-            </button>
-          </div>
-        </div>
       )}
 
       <SettingsModal

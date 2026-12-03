@@ -1,21 +1,29 @@
 import { useMemo, useState } from 'react';
-import { FolderKanban, Plus, Trash2 } from 'lucide-react';
+import { FolderKanban, LayoutGrid, Orbit, Plus, Trash2 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { createProject } from '../../domain/projects';
 import { softDeleteProjectWithUndo } from '../../domain/trash';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import { MindMapCanvas } from './MindMapCanvas';
+import { OrbitUniverseView } from './OrbitUniverseView';
 
 interface ProjectsPageProps {
   db: TideDatabase;
   projects: Project[];
   projectNodes: ProjectNode[];
+  motionEnabled: boolean;
 }
 
-export function ProjectsPage({ db, projects, projectNodes }: ProjectsPageProps) {
+export function ProjectsPage({
+  db,
+  projects,
+  projectNodes,
+  motionEnabled,
+}: ProjectsPageProps) {
   const { setActiveUndo, showNotice } = useUiStore();
   const [openProjectId, setOpenProjectId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'orbit' | 'grid'>('orbit');
   const [newProjectTitle, setNewProjectTitle] = useState('');
 
   const activeProjects = useMemo(
@@ -65,14 +73,64 @@ export function ProjectsPage({ db, projects, projectNodes }: ProjectsPageProps) 
 
   return (
     <div className="pb-24">
-      <h1 className="font-title font-extrabold text-[32px] md:text-[36px] tracking-[-0.045em] mb-2">
-        Project
-      </h1>
-      <p className="text-[13.5px] mb-6" style={{ color: 'var(--muted)' }}>
-        Tổ chức ý tưởng theo sơ đồ nhánh. Chọn một dự án để mở bảng vẽ.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+        <div>
+          <h1 className="font-title font-extrabold text-[32px] md:text-[36px] tracking-[-0.045em] leading-none">
+            Project
+          </h1>
+          <p className="text-[13.5px] mt-1.5" style={{ color: 'var(--muted)' }}>
+            Tổ chức ý tưởng theo sơ đồ nhánh. Chọn một dự án để mở bảng vẽ.
+          </p>
+        </div>
 
-      {activeProjects.length === 0 ? (
+        {/* View Toggle: Vũ trụ Quỹ đạo | Danh sách */}
+        <div
+          role="tablist"
+          aria-label="Chế độ xem dự án"
+          className="inline-flex p-1 rounded-full border gap-1"
+          style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'orbit'}
+            onClick={() => setViewMode('orbit')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
+            style={
+              viewMode === 'orbit'
+                ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                : { color: 'var(--muted)' }
+            }
+          >
+            <Orbit className="w-3.5 h-3.5" />
+            <span>Quỹ đạo</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'grid'}
+            onClick={() => setViewMode('grid')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
+            style={
+              viewMode === 'grid'
+                ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                : { color: 'var(--muted)' }
+            }
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Danh sách</span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'orbit' ? (
+        <OrbitUniverseView
+          projects={activeProjects}
+          projectNodes={projectNodes}
+          motionEnabled={motionEnabled}
+          onOpenProject={(id) => setOpenProjectId(id)}
+        />
+      ) : activeProjects.length === 0 ? (
         <div className="rounded-3xl p-10 text-center glass-panel max-w-xl mx-auto">
           <FolderKanban className="w-9 h-9 mx-auto mb-2 opacity-40" />
           <div className="font-semibold text-[16px]">Chưa có dự án nào</div>

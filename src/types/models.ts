@@ -54,6 +54,14 @@ export interface DeviceSettings {
   localWallpaperKey: string | null;
 }
 
+export interface LocalWallpaperRecord {
+  key: string;
+  mimeType: string;
+  fileName: string;
+  blob: Blob;
+  updatedAt: string;
+}
+
 export interface SyncMetaFields {
   serverVersion: number;
   commitSeq: number;
@@ -276,7 +284,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   motionEnabled: true,
   canvasDprCap: 1.5,
   audioEnabled: false,
-  audioVolume: 0.35,
+  audioVolume: 60,
   sidebarCollapsed: false,
   localWallpaperKey: null,
 };

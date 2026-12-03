@@ -83,7 +83,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
     { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen, ready: true },
     { id: 'projects', label: 'Project', icon: FolderKanban, ready: true },
     { id: 'finance', label: 'Finance', icon: Wallet, ready: true },
-    { id: 'relax', label: 'Relax', icon: Waves, ready: false, badge: 'GĐ 6' },
+    { id: 'relax', label: 'Relax', icon: Waves, ready: true },
   ];
 
   const renderContent = (isMobile: boolean) => {

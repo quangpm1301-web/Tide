@@ -8,6 +8,7 @@ import {
   type FinanceFund,
   type FinanceMonthlyBudget,
   type FinanceTransaction,
+  type LocalWallpaperRecord,
   type NoteGroup,
   type NotificationDispatch,
   type Project,
@@ -39,6 +40,7 @@ export class TideDatabase extends Dexie {
   epochRecoveryStash!: Table<EpochRecoveryItem, string>;
   syncCursorMeta!: Table<SyncCursorMeta, 'meta'>;
   notificationDispatches!: Table<NotificationDispatch, string>;
+  localWallpapers!: Table<LocalWallpaperRecord, string>;
 
   public readonly namespace: string;
 
@@ -65,6 +67,10 @@ export class TideDatabase extends Dexie {
       epochRecoveryStash: 'id, oldEpoch, newEpoch, createdAt',
       syncCursorMeta: 'key',
       notificationDispatches: 'dispatchKey, workItemId, occurrenceDate',
+    });
+
+    this.version(2).stores({
+      localWallpapers: 'key',
     });
   }
 }

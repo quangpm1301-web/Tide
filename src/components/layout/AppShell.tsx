@@ -92,7 +92,7 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh flex relative">
-      <BackgroundLayer preferences={preferences} deviceSettings={deviceSettings} />
+      <BackgroundLayer db={db} preferences={preferences} deviceSettings={deviceSettings} />
 
       <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} />
 
