@@ -80,6 +80,11 @@ export function AppShell({
     root.style.setProperty('--glass-blur', `${preferences.glassBlur}px`);
     root.setAttribute('data-theme', preferences.oceanNight ? 'night' : 'light');
     root.setAttribute('data-motion', deviceSettings.motionEnabled ? 'full' : 'reduced');
+    try {
+      window.localStorage.setItem('tide_theme', preferences.oceanNight ? 'night' : 'light');
+    } catch {
+      // ignore storage issues
+    }
 
     let meta = document.querySelector('meta[name="color-scheme"]');
     if (!meta) {

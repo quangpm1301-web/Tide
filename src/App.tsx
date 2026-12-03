@@ -30,6 +30,7 @@ export function App() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(() => !getSupabaseClient());
   const [authExpired, setAuthExpired] = useState(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -112,12 +113,17 @@ export function App() {
       return typeof raw === 'string' && raw.startsWith('http') ? raw : null;
     };
 
-    void sb.auth.getSession().then(({ data }) => {
-      const user = data.session?.user ?? null;
-      setUserId(user?.id ?? null);
-      setUserEmail(user?.email ?? null);
-      setUserAvatarUrl(extractAvatar(user));
-    });
+    void sb.auth
+      .getSession()
+      .then(({ data }) => {
+        const user = data.session?.user ?? null;
+        setUserId(user?.id ?? null);
+        setUserEmail(user?.email ?? null);
+        setUserAvatarUrl(extractAvatar(user));
+      })
+      .finally(() => {
+        setAuthChecked(true);
+      });
 
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
       const user = session?.user ?? null;
@@ -132,8 +138,9 @@ export function App() {
     };
   }, []);
 
-  // Initialize active DB defaults & check for Guest data when signing in
+  // Initialize active DB defaults only after auth session check completes (prevents guest -> user double-flash)
   useEffect(() => {
+    if (!authChecked) return;
     let active = true;
     setReady(false);
     void ensureWorkspaceDefaults(db)
@@ -159,7 +166,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [db, userId]);
+  }, [db, userId, authChecked]);
 
   // Trigger Cloud Sync cycle (only when authenticated & Supabase configured)
   const triggerSync = useCallback(
@@ -228,8 +235,11 @@ export function App() {
     return () => window.clearTimeout(t);
   }, [notice, clearNotice]);
 
-  const accountMeta = useLiveQuery(() => db.accountMeta.get('account'), [db]);
-  const deviceSettings = useLiveQuery(() => db.deviceSettings.get('device'), [db]);
+  const accountMetaQuery = useLiveQuery(() => db.accountMeta.get('account'), [db], 'loading' as const);
+  const deviceSettingsQuery = useLiveQuery(() => db.deviceSettings.get('device'), [db], 'loading' as const);
+  const metaLoaded = accountMetaQuery !== 'loading' && deviceSettingsQuery !== 'loading';
+  const accountMeta = accountMetaQuery === 'loading' ? undefined : accountMetaQuery;
+  const deviceSettings = deviceSettingsQuery === 'loading' ? undefined : deviceSettingsQuery;
   const taskGroups = useLiveQuery(() => db.taskGroups.toArray(), [db]) ?? [];
   const workItems = useLiveQuery(() => db.workItems.toArray(), [db]) ?? [];
   const workItemExceptions = useLiveQuery(() => db.workItemExceptions.toArray(), [db]) ?? [];
@@ -272,10 +282,18 @@ export function App() {
     financeTransactions.filter((t) => t.deletedAt !== null).length;
   const openConflictCount = syncConflicts.filter((c) => c.status === 'open').length;
 
-  if (!ready) {
+  if (!ready || !authChecked || !metaLoaded) {
+    const isNightBoot =
+      typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'night';
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#d8ebf0] text-[#0f1d24]">
-        <div className="text-center space-y-2">
+      <div
+        className="min-h-dvh flex items-center justify-center transition-colors"
+        style={{
+          background: isNightBoot ? '#0b1929' : '#d8ebf0',
+          color: isNightBoot ? '#f2f7fa' : '#0f1d24',
+        }}
+      >
+        <div className="text-center space-y-2 opacity-80">
           <Waves className="w-8 h-8 mx-auto animate-pulse" />
           <div className="font-title font-bold text-lg">{pick('Đang mở Tide...', 'Opening Tide...')}</div>
         </div>

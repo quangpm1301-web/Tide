@@ -3,6 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="/boot-theme.js"></script>
+    <style>
+      html, body { margin: 0; background: #d8ebf0; color: #0f1d24; }
+      html[data-theme="night"], html[data-theme="night"] body { background: #0b1929; color: #f2f7fa; }
+      html.tide-js #tide-premount {
+        position: fixed; inset: 0; opacity: 0; pointer-events: none; overflow: hidden;
+      }
+    </style>
     <title>Tide — Không gian làm việc tĩnh lặng theo nhịp biển</title>
     <meta
       name="description"
@@ -79,7 +87,8 @@
   </head>
   <body>
     <div id="root">
-      <!-- Semantic pre-mount shell (immediately hydrated/replaced by Tide React app) -->
+      <!-- Semantic pre-mount shell (read by non-JS crawlers; hidden before first paint when JS is active) -->
+      <div id="tide-premount">
       <a href="#main-content" class="tide-skip-link">Bỏ qua đến nội dung chính</a>
       <header style="display:flex;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto;padding:24px 20px;">
         <a href="/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#0a1820;font-weight:800;font-size:24px;">
@@ -114,6 +123,7 @@
           <a href="/privacy" style="color:#0a1820;">Quyền riêng tư</a>
         </span>
       </footer>
+      </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

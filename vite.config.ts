@@ -29,6 +29,7 @@ export default defineConfig({
         'og-tide.png',
         'qr-mbbank.png',
         'qr-momo.png',
+        'boot-theme.js',
       ],
       manifest: {
         name: 'Tide — Không gian làm việc tĩnh lặng',
