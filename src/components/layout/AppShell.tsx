@@ -20,6 +20,7 @@ import { removeLocalAvatar, saveLocalAvatar } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
 import { BackgroundLayer } from '../background/BackgroundLayer';
+import { LiquidGlassOverlay } from '../background/LiquidGlassOverlay';
 import { LanguageToggle } from '../ui/LanguageToggle';
 import { UserAvatar, useLocalAvatar } from '../ui/UserAvatar';
 import { NotificationBell } from './NotificationBell';
@@ -73,15 +74,18 @@ export function AppShell({
     wasDrawerOpenRef.current = mobileDrawerOpen;
   }, [mobileDrawerOpen]);
 
-  // Sync live CSS variables, motion preference & <meta name="color-scheme">
+  // Sync live CSS variables, glass material, motion preference & <meta name="color-scheme">
   useEffect(() => {
     const root = document.documentElement;
+    const glassStyle = preferences.glassStyle === 'liquid' ? 'liquid' : 'frosted';
     root.style.setProperty('--glass-opacity', String(preferences.glassOpacity / 100));
     root.style.setProperty('--glass-blur', `${preferences.glassBlur}px`);
     root.setAttribute('data-theme', preferences.oceanNight ? 'night' : 'light');
+    root.setAttribute('data-glass', glassStyle);
     root.setAttribute('data-motion', deviceSettings.motionEnabled ? 'full' : 'reduced');
     try {
       window.localStorage.setItem('tide_theme', preferences.oceanNight ? 'night' : 'light');
+      window.localStorage.setItem('tide_glass_style', glassStyle);
     } catch {
       // ignore storage issues
     }
@@ -93,7 +97,13 @@ export function AppShell({
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', preferences.oceanNight ? 'dark' : 'light');
-  }, [preferences.glassOpacity, preferences.glassBlur, preferences.oceanNight, deviceSettings.motionEnabled]);
+  }, [
+    preferences.glassOpacity,
+    preferences.glassBlur,
+    preferences.glassStyle,
+    preferences.oceanNight,
+    deviceSettings.motionEnabled,
+  ]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -170,18 +180,31 @@ export function AppShell({
 
       <BackgroundLayer db={db} preferences={preferences} deviceSettings={deviceSettings} />
 
+      <LiquidGlassOverlay
+        enabled={preferences.glassStyle === 'liquid' && !isRelax}
+        scope="main"
+        bgMode={preferences.bgMode}
+        gradientId={preferences.gradientId}
+        night={preferences.oceanNight}
+        glassBlur={preferences.glassBlur}
+        glassOpacity={preferences.glassOpacity}
+        refractionStrength={preferences.liquidRefraction ?? 68}
+        motionEnabled={deviceSettings.motionEnabled}
+        zClassName="-z-[5]"
+      />
+
       <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} hiddenForRelax={isRelax} />
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
         <header
           aria-hidden={isRelax}
-          className={`flex items-center justify-between px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-20 transition-all duration-300 ${
+          className={`flex items-center justify-between gap-2 px-3 sm:px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-20 transition-all duration-300 ${
             isRelax ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'
           }`}
           style={{ transitionTimingFunction: 'var(--ease-tide)' }}
         >
-          <div className="flex items-center gap-3 md:hidden">
+          <div className="flex items-center gap-2 sm:gap-3 md:hidden shrink-0">
             <button
               ref={mobileMenuBtnRef}
               type="button"
@@ -189,7 +212,7 @@ export function AppShell({
               aria-label={pick('Mở menu điều hướng', 'Open navigation menu')}
               aria-expanded={mobileDrawerOpen}
               aria-controls="tide-mobile-drawer"
-              className="glass-panel p-2.5 rounded-xl cursor-pointer"
+              className="glass-panel p-2 rounded-xl cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -215,7 +238,7 @@ export function AppShell({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={openCommand}
@@ -231,7 +254,7 @@ export function AppShell({
               type="button"
               onClick={onOpenSyncModal}
               aria-label={pick('Mở trạng thái đồng bộ và xung đột', 'Open cloud sync and conflict status')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
+              className="inline-flex items-center gap-2 px-2.5 sm:px-3.5 py-2 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
               style={
                 openConflictCount > 0 || epochStashCount > 0
                   ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }

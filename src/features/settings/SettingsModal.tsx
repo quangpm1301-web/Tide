@@ -612,8 +612,77 @@ export function SettingsModal({
             )}
           </div>
 
+          {/* Global Glass Material Selector (Classic Frosted vs Liquid Glass WebGL) */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2">
+              {pick('Chất liệu kính toàn trang', 'Global Glass Material')}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={(preferences.glassStyle ?? 'frosted') === 'frosted'}
+                onClick={() => void updatePreferences({ glassStyle: 'frosted' })}
+                className="px-3.5 py-2.5 rounded-2xl border text-left cursor-pointer transition-colors"
+                style={
+                  (preferences.glassStyle ?? 'frosted') === 'frosted'
+                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                    : { borderColor: 'var(--line-strong)', background: 'var(--soft)' }
+                }
+              >
+                <div className="font-semibold text-[13px]">{pick('Kính mờ chuẩn', 'Classic Frosted')}</div>
+                <div className="text-[11px] opacity-75">
+                  {pick('Nhẹ, ổn định, tối ưu pin mặc định', 'Light, calm default frosted glass')}
+                </div>
+              </button>
+              <button
+                type="button"
+                aria-pressed={preferences.glassStyle === 'liquid'}
+                onClick={() => void updatePreferences({ glassStyle: 'liquid' })}
+                className="px-3.5 py-2.5 rounded-2xl border text-left cursor-pointer transition-colors"
+                style={
+                  preferences.glassStyle === 'liquid'
+                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                    : { borderColor: 'var(--line-strong)', background: 'var(--soft)' }
+                }
+              >
+                <div className="font-semibold text-[13px] flex items-center gap-1.5">
+                  <span>Liquid Glass</span>
+                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-600 dark:text-sky-300">
+                    WebGL
+                  </span>
+                </div>
+                <div className="text-[11px] opacity-75">
+                  {pick('Khúc xạ ánh sáng & tán sắc toàn web (ybouane/liquidglass)', 'Optical refraction & dispersion site-wide (ybouane/liquidglass)')}
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Live Glass Sliders */}
           <div className="space-y-3.5 p-4 rounded-2xl border" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
+            {preferences.glassStyle === 'liquid' && (
+              <div>
+                <div className="flex justify-between text-[13px] font-medium mb-1">
+                  <label htmlFor="liquid-refraction">
+                    {pick('Độ khúc xạ Liquid Glass', 'Liquid Glass Refraction')}
+                  </label>
+                  <span className="tabular-nums font-semibold">
+                    {preferences.liquidRefraction ?? 68}%
+                  </span>
+                </div>
+                <input
+                  id="liquid-refraction"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={preferences.liquidRefraction ?? 68}
+                  onChange={(e) => void updatePreferences({ liquidRefraction: Number(e.target.value) })}
+                  className="w-full accent-sky-600 cursor-pointer"
+                />
+              </div>
+            )}
+
             <div>
               <div className="flex justify-between text-[13px] font-medium mb-1">
                 <label htmlFor="glass-opacity">{pick('Độ đục lớp kính', 'Glass Opacity')}</label>

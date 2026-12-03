@@ -30,6 +30,7 @@ import { useI18n } from '../../lib/i18n';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings, RainMode } from '../../types/models';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
+import { LiquidGlassOverlay } from '../../components/background/LiquidGlassOverlay';
 import { SpotifyPlayerCard } from './SpotifyPlayerCard';
 
 interface RelaxPageProps {
@@ -141,6 +142,7 @@ export function RelaxPage({
 
   return (
     <div
+      data-tide-relax-root="true"
       data-leaving={leaving ? 'true' : undefined}
       className="fixed inset-0 z-40 overflow-hidden select-none tide-relax-overlay"
     >
@@ -152,6 +154,20 @@ export function RelaxPage({
         variant="relax"
         rainMode={rainMode}
         wind={wind}
+      />
+
+      {/* Global Liquid Glass WebGL refraction over live Relax rain & waves when enabled */}
+      <LiquidGlassOverlay
+        enabled={preferences.glassStyle === 'liquid'}
+        scope="relax"
+        bgMode="ocean"
+        gradientId={preferences.gradientId}
+        night={preferences.oceanNight}
+        glassBlur={preferences.glassBlur}
+        glassOpacity={preferences.glassOpacity}
+        refractionStrength={preferences.liquidRefraction ?? 68}
+        motionEnabled={deviceSettings.motionEnabled}
+        zClassName="z-[5]"
       />
 
       {/* Edge-hover trigger zone on Desktop left edge */}

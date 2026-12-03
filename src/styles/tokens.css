@@ -171,6 +171,64 @@ textarea {
   border-right: 1px solid var(--line);
 }
 
+/* Global Liquid Glass Material (@ybouane/liquidglass WebGL shader + CSS optical bevels) */
+:root[data-glass='liquid'] {
+  --liquid-veil: rgb(255 255 255 / clamp(0.24, calc(var(--glass-opacity) * 0.65), 0.62));
+  --liquid-veil-strong: rgb(255 255 255 / clamp(0.42, calc(var(--glass-opacity) * 0.85), 0.78));
+  --liquid-rim: rgb(255 255 255 / 0.56);
+  --liquid-inset-top: rgb(255 255 255 / 0.72);
+  --liquid-inset-bottom: rgb(14 165 233 / 0.14);
+}
+
+:root[data-glass='liquid'][data-theme='night'] {
+  --liquid-veil: rgb(11 26 42 / clamp(0.22, calc(var(--glass-opacity) * 0.58), 0.58));
+  --liquid-veil-strong: rgb(10 24 40 / clamp(0.42, calc(var(--glass-opacity) * 0.8), 0.76));
+  --liquid-rim: rgb(186 230 253 / 0.28);
+  --liquid-inset-top: rgb(224 242 254 / 0.26);
+  --liquid-inset-bottom: rgb(56 189 248 / 0.12);
+}
+
+:root[data-glass='liquid'] .glass-panel,
+:root[data-glass='liquid'] .glass-panel-strong,
+:root[data-glass='liquid'] .glass-sidebar {
+  border-color: var(--liquid-rim);
+  box-shadow:
+    inset 0 1px 0.5px var(--liquid-inset-top),
+    inset 0 -1px 0.5px var(--liquid-inset-bottom),
+    0 12px 32px rgb(9 24 38 / 0.14);
+}
+
+/* When WebGL refraction canvas is active behind page panels, disable CSS backdrop double-blur so shader refraction stays razor sharp */
+:root[data-glass='liquid'][data-liquid-webgl='active'] .glass-panel {
+  background: var(--liquid-veil);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-glass='liquid'][data-liquid-webgl='active'] .glass-panel-strong {
+  background: var(--liquid-veil-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-glass='liquid'][data-liquid-webgl='active'] .glass-sidebar {
+  background: var(--liquid-veil);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right-color: var(--liquid-rim);
+}
+
+/* Native top-layer <dialog> modals & non-WebGL fallback get rich specular saturated glass */
+:root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-panel,
+:root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-panel-strong,
+:root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-sidebar,
+:root[data-glass='liquid'] dialog .glass-panel,
+:root[data-glass='liquid'] dialog .glass-panel-strong {
+  background: var(--liquid-veil-strong);
+  backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(190%) brightness(1.04);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(190%) brightness(1.04);
+}
+
 /* Compositor-only gentle view & tab reveal (pure opacity — never creates a transform containing block for fixed overlays!) */
 @keyframes tide-fade-in {
   from {

@@ -1,6 +1,7 @@
 export type WorkItemKind = 'task' | 'reminder';
 export type CompletedDisplayMode = 'hide' | 'strike' | 'flexible';
 export type BackgroundMode = 'ocean' | 'gradient' | 'image';
+export type GlassStyle = 'frosted' | 'liquid';
 export type RainMode = 'off' | 'drizzle' | 'moderate' | 'heavy' | 'random';
 export type RecurrenceFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type FinanceTxKind = 'income' | 'expense' | 'transfer' | 'refund';
@@ -40,6 +41,8 @@ export interface AccountPreferences {
   oceanNight: boolean;
   glassOpacity: number; // 20..90
   glassBlur: number; // 0..24
+  glassStyle?: GlassStyle; // 'frosted' | 'liquid' (defaults to 'frosted')
+  liquidRefraction?: number; // 0..100 (defaults to 68)
   completedDisplay: CompletedDisplayMode;
   excludedReportIds: string[];
 }
@@ -275,6 +278,8 @@ export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
   oceanNight: false,
   glassOpacity: 52,
   glassBlur: 10,
+  glassStyle: 'frosted',
+  liquidRefraction: 68,
   completedDisplay: 'strike',
   excludedReportIds: [],
 };

@@ -11,6 +11,10 @@
     } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       root.setAttribute('data-theme', 'night');
     }
+    var glassStyle = localStorage.getItem('tide_glass_style');
+    if (glassStyle === 'liquid' || glassStyle === 'frosted') {
+      root.setAttribute('data-glass', glassStyle);
+    }
     var lang = localStorage.getItem('tide_lang');
     if (lang === 'en' || lang === 'vi') {
       root.lang = lang;

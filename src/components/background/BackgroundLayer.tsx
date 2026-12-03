@@ -68,7 +68,11 @@ export function BackgroundLayer({ db, preferences, deviceSettings }: BackgroundL
   const showCustomImage = preferences.bgMode === 'image' && Boolean(wallpaperUrl);
 
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none" aria-hidden="true">
+    <div
+      data-tide-bg-layer="main"
+      className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
+      aria-hidden="true"
+    >
       {showCustomImage && wallpaperUrl ? (
         <img
           src={wallpaperUrl}

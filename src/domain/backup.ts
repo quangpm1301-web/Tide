@@ -53,6 +53,8 @@ const backupPreferencesSchema = z.object({
   oceanNight: z.boolean(),
   glassOpacity: z.number().int().min(20).max(90),
   glassBlur: z.number().int().min(0).max(24),
+  glassStyle: z.enum(['frosted', 'liquid']).optional(),
+  liquidRefraction: z.number().int().min(0).max(100).optional(),
   completedDisplay: z.enum(['hide', 'strike', 'flexible']),
   excludedReportIds: z.array(z.string()),
 });
