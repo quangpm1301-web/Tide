@@ -1,13 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Cloud, CloudOff, Download, HardDrive, Menu, RefreshCw, Settings } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  Cloud,
+  CloudOff,
+  Download,
+  HardDrive,
+  Menu,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+} from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
+import { removeLocalAvatar, saveLocalAvatar } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
 import { BackgroundLayer } from '../background/BackgroundLayer';
 import { LanguageToggle } from '../ui/LanguageToggle';
+import { UserAvatar, useLocalAvatar } from '../ui/UserAvatar';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar, TideLogo } from './Sidebar';
 
@@ -17,6 +30,7 @@ interface AppShellProps {
   deviceSettings: DeviceSettings;
   trashCount: number;
   userEmail: string | null;
+  userAvatarUrl: string | null;
   pendingOutboxCount: number;
   openConflictCount: number;
   epochStashCount: number;
@@ -31,6 +45,7 @@ export function AppShell({
   deviceSettings,
   trashCount,
   userEmail,
+  userAvatarUrl,
   pendingOutboxCount,
   openConflictCount,
   epochStashCount,
@@ -38,13 +53,16 @@ export function AppShell({
   onOpenSyncModal,
   children,
 }: AppShellProps) {
-  const { mobileDrawerOpen, setMobileDrawerOpen, openSettings, showNotice } = useUiStore();
+  const { activeSection, mobileDrawerOpen, setMobileDrawerOpen, openSettings, showNotice } = useUiStore();
   const { pick } = useI18n();
+  const { localAvatarUrl } = useLocalAvatar(db);
   const [accountOpen, setAccountOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpenRef = useRef(false);
+  const isRelax = activeSection === 'relax';
 
   // Restore keyboard focus to the mobile menu button when drawer closes
   useEffect(() => {
@@ -92,6 +110,35 @@ export function AppShell({
     };
   }, [accountOpen]);
 
+  const handleUploadAvatar = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      await saveLocalAvatar(db, file);
+      setAccountOpen(false);
+      showNotice(
+        'success',
+        file.type === 'image/gif'
+          ? pick('Đã cập nhật ảnh đại diện GIF động.', 'Updated animated GIF avatar.')
+          : pick('Đã cập nhật ảnh đại diện mới.', 'Updated profile picture.')
+      );
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể tải ảnh đại diện.', 'Could not upload avatar.'));
+    } finally {
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
+
+  const handleResetAvatar = async () => {
+    await removeLocalAvatar(db);
+    setAccountOpen(false);
+    showNotice(
+      'info',
+      userAvatarUrl
+        ? pick('Đã quay về ảnh đại diện Google.', 'Reverted to your Google profile picture.')
+        : pick('Đã xóa ảnh đại diện tùy chỉnh.', 'Removed custom avatar.')
+    );
+  };
+
   const handleQuickJsonBackup = async () => {
     try {
       const json = await exportBackupJson(db);
@@ -117,11 +164,17 @@ export function AppShell({
 
       <BackgroundLayer db={db} preferences={preferences} deviceSettings={deviceSettings} />
 
-      <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} />
+      <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} hiddenForRelax={isRelax} />
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
-        <header className="flex items-center justify-between px-4 md:px-8 pt-4 md:pt-5 pb-2">
+        <header
+          aria-hidden={isRelax}
+          className={`flex items-center justify-between px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-20 transition-all duration-300 ${
+            isRelax ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'
+          }`}
+          style={{ transitionTimingFunction: 'var(--ease-tide)' }}
+        >
           <div className="flex items-center gap-3 md:hidden">
             <button
               ref={mobileMenuBtnRef}
@@ -188,6 +241,13 @@ export function AppShell({
 
             <NotificationBell db={db} />
             <div className="relative" ref={popoverRef}>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+              onChange={(e) => void handleUploadAvatar(e.target.files?.[0])}
+              className="hidden"
+            />
             <button
               ref={accountTriggerRef}
               type="button"
@@ -195,13 +255,14 @@ export function AppShell({
               aria-expanded={accountOpen}
               aria-haspopup="menu"
               aria-label={pick('Tài khoản và sao lưu Tide', 'Tide account and backup')}
-              className="w-10 h-10 rounded-full flex items-center justify-center font-title font-bold text-[1rem] shadow-sm cursor-pointer transition-transform hover:scale-[1.03]"
-              style={{
-                background: 'var(--active-pill-bg)',
-                color: 'var(--active-pill-ink)',
-              }}
+              className="rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-[1.05] active:scale-[0.96]"
             >
-              {userEmail ? userEmail.charAt(0).toUpperCase() : 'T'}
+              <UserAvatar
+                db={db}
+                googleAvatarUrl={userAvatarUrl}
+                userEmail={userEmail}
+                sizeClass="w-10 h-10"
+              />
             </button>
 
             {accountOpen && (
@@ -209,19 +270,30 @@ export function AppShell({
                 role="menu"
                 aria-label={pick('Tài khoản và sao lưu', 'Account and backup')}
                 onKeyDown={handleMenuKeyDown}
-                className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-panel-strong z-30 tide-view-enter"
+                className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-panel-strong z-30 tide-pop-in"
               >
-                <div className="px-3.5 py-2.5 border-b mb-1" style={{ borderColor: 'var(--line)' }}>
-                  <div className="text-[0.9375rem] font-semibold flex items-center gap-2">
-                    {userEmail ? (
-                      <Cloud className="w-4 h-4 text-sky-500" />
-                    ) : (
-                      <HardDrive className="w-4 h-4 text-emerald-500" />
-                    )}
-                    {userEmail ? pick('Đã kết nối Cloud', 'Cloud Connected') : pick('Chế độ cục bộ', 'Local Mode')}
-                  </div>
-                  <div className="text-[0.8125rem] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
-                    {userEmail ?? pick('Lưu trực tiếp trên thiết bị này', 'Saved locally on this device')}
+                <div className="px-3 py-2.5 border-b mb-1 flex items-center gap-3" style={{ borderColor: 'var(--line)' }}>
+                  <UserAvatar
+                    db={db}
+                    googleAvatarUrl={userAvatarUrl}
+                    userEmail={userEmail}
+                    sizeClass="w-11 h-11"
+                    textClass="text-[1.0625rem]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[0.9375rem] font-semibold flex items-center gap-1.5">
+                      {userEmail ? (
+                        <Cloud className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                      ) : (
+                        <HardDrive className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {userEmail ? pick('Đã kết nối Cloud', 'Cloud Connected') : pick('Chế độ cục bộ', 'Local Mode')}
+                      </span>
+                    </div>
+                    <div className="text-[0.8125rem] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
+                      {userEmail ?? pick('Lưu trực tiếp trên thiết bị này', 'Saved locally on this device')}
+                    </div>
                   </div>
                 </div>
 
@@ -229,6 +301,32 @@ export function AppShell({
                   type="button"
                   role="menuitem"
                   autoFocus
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                >
+                  <Camera className="w-4 h-4 opacity-75 shrink-0" />
+                  {pick('Đổi ảnh đại diện (Ảnh / GIF)', 'Change avatar (Image / GIF)')}
+                </button>
+
+                {localAvatarUrl && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleResetAvatar()}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                  >
+                    <RotateCcw className="w-4 h-4 opacity-75 shrink-0" />
+                    {userAvatarUrl
+                      ? pick('Dùng lại ảnh Google', 'Revert to Google avatar')
+                      : pick('Xóa ảnh đại diện riêng', 'Remove custom avatar')}
+                  </button>
+                )}
+
+                <div className="my-1 border-t" style={{ borderColor: 'var(--line)' }} />
+
+                <button
+                  type="button"
+                  role="menuitem"
                   onClick={() => {
                     setAccountOpen(false);
                     onOpenSyncModal();

@@ -419,9 +419,9 @@ export function TrashPage({
     { id: 'task', label: pick('Công việc', 'Tasks'), count: deletedTasks.length },
     { id: 'reminder', label: pick('Lời nhắc', 'Reminders'), count: deletedReminders.length },
     { id: 'group', label: pick('Nhóm / Cột', 'Groups / Columns'), count: deletedTaskGroups.length + deletedNoteGroups.length },
-    { id: 'note', label: 'Quick Note', count: deletedQuickNotes.length },
-    { id: 'project', label: pick('Project & Nhánh', 'Projects & Branches'), count: deletedProjects.length + deletedProjectNodes.length },
-    { id: 'finance', label: 'Finance', count: deletedFinanceTx.length },
+    { id: 'note', label: pick('Ghi chú nhanh', 'Quick Note'), count: deletedQuickNotes.length },
+    { id: 'project', label: pick('Dự án & Nhánh', 'Projects & Branches'), count: deletedProjects.length + deletedProjectNodes.length },
+    { id: 'finance', label: pick('Tài chính', 'Finance'), count: deletedFinanceTx.length },
   ];
 
   return (
@@ -475,8 +475,8 @@ export function TrashPage({
           <div className="font-semibold text-[1.0625rem]">{pick('Thùng rác đang trống', 'Trash is empty')}</div>
           <div className="text-[0.9375rem] mt-1" style={{ color: 'var(--muted)' }}>
             {pick(
-              'Các mục bạn xóa từ Kế hoạch, Quick Note, Project và Finance sẽ xuất hiện tại đây.',
-              'Items deleted from Planner, Quick Note, Project, and Finance will appear here.'
+              'Các mục bạn xóa từ Kế hoạch, Ghi chú nhanh, Dự án và Tài chính sẽ xuất hiện tại đây.',
+              'Items deleted from Planner, Quick Note, Projects, and Finance will appear here.'
             )}
           </div>
         </div>

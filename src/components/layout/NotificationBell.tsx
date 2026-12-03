@@ -87,7 +87,7 @@ export function NotificationBell({ db }: NotificationBellProps) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-panel-strong z-30 space-y-2.5">
+        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-panel-strong z-30 space-y-2.5 tide-pop-in">
           <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--line)' }}>
             <div className="font-semibold text-[13.5px]">{pick('Báo trước hạn', 'Advance Alerts')}</div>
             {alerts.length > 0 && (

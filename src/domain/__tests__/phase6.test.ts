@@ -5,7 +5,10 @@ import { exportBackupJson } from '../backup';
 import {
   ACTIVE_WALLPAPER_KEY,
   MAX_WALLPAPER_BYTES,
+  PROFILE_AVATAR_KEY,
+  removeLocalAvatar,
   removeLocalWallpaper,
+  saveLocalAvatar,
   saveLocalWallpaper,
 } from '../../lib/wallpaperStore';
 import { OceanAudioEngine, rainModeToGain } from '../../lib/oceanAudio';
@@ -61,6 +64,27 @@ describe('Phase 6C — Local Custom Wallpaper & JSON Backup Exclusion', () => {
     await removeLocalWallpaper(db);
     expect(await db.localWallpapers.get(ACTIVE_WALLPAPER_KEY)).toBeUndefined();
     expect((await db.deviceSettings.get('device'))?.localWallpaperKey).toBeNull();
+  });
+
+  it('accepts animated GIF and standard images for custom profile avatar and removes cleanly', async () => {
+    const db = await makeFreshDb('avatar');
+
+    const badMime = Object.assign(new Blob(['svg'], { type: 'image/svg+xml' }), {
+      name: 'bad.svg',
+    });
+    await expect(saveLocalAvatar(db, badMime)).rejects.toThrow(/GIF/);
+
+    const gifBytes = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]); // GIF89a header
+    const gifFile = Object.assign(new Blob([gifBytes], { type: 'image/gif' }), {
+      name: 'wave-cat.gif',
+    });
+    const saved = await saveLocalAvatar(db, gifFile);
+    expect(saved.key).toBe(PROFILE_AVATAR_KEY);
+    expect(saved.mimeType).toBe('image/gif');
+    expect((await db.localWallpapers.get(PROFILE_AVATAR_KEY))?.fileName).toBe('wave-cat.gif');
+
+    await removeLocalAvatar(db);
+    expect(await db.localWallpapers.get(PROFILE_AVATAR_KEY)).toBeUndefined();
   });
 });
 

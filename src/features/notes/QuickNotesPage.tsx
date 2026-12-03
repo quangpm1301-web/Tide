@@ -214,7 +214,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
   return (
     <div className="pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <h1 className="tide-page-title">Quick Note</h1>
+        <h1 className="tide-page-title">{pick('Ghi chú nhanh', 'Quick Note')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">

@@ -442,3 +442,158 @@ select:not(.tide-bare-input):focus-visible {
 :root[data-motion='reduced'] .group:hover .tide-heart-hover {
   animation: none;
 }
+
+/* Smooth Sidebar slide-left choreography for Relax enter/exit */
+.tide-sidebar-shell {
+  transition:
+    width 360ms var(--ease-tide),
+    transform 360ms var(--ease-tide),
+    opacity 280ms var(--ease-tide);
+  will-change: transform, opacity;
+}
+
+/* Crisp popover / dropdown entry */
+@keyframes tide-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tide-pop-in {
+  transform-origin: top right;
+  animation: tide-pop-in 175ms var(--ease-tide) both;
+}
+
+/* Relax Sanctuary enter / exit choreography */
+@keyframes tide-relax-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tide-relax-top-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tide-relax-clock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes tide-relax-dock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.tide-relax-overlay {
+  animation: tide-relax-fade-in 340ms var(--ease-tide) both;
+  transition: opacity 280ms var(--ease-tide);
+}
+
+.tide-relax-overlay[data-leaving='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tide-relax-top {
+  animation: tide-relax-top-in 360ms var(--ease-tide) 60ms both;
+  transition: transform 260ms var(--ease-tide), opacity 240ms var(--ease-tide);
+}
+
+.tide-relax-overlay[data-leaving='true'] .tide-relax-top {
+  opacity: 0;
+  transform: translateY(-16px);
+}
+
+.tide-relax-clock {
+  animation: tide-relax-clock-in 420ms var(--ease-tide) 90ms both;
+  transition: transform 260ms var(--ease-tide), opacity 240ms var(--ease-tide);
+}
+
+.tide-relax-overlay[data-leaving='true'] .tide-relax-clock {
+  opacity: 0;
+  transform: translate(-50%, 14px) scale(0.97);
+}
+
+.tide-relax-dock {
+  animation: tide-relax-dock-in 400ms var(--ease-tide) 110ms both;
+  transition: transform 260ms var(--ease-tide), opacity 240ms var(--ease-tide);
+}
+
+.tide-relax-overlay[data-leaving='true'] .tide-relax-dock {
+  opacity: 0;
+  transform: translate(-50%, 24px);
+}
+
+/* Finance Bar Chart smooth grow-up */
+@keyframes tide-bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.tide-bar-grow {
+  transform-origin: bottom;
+  animation: tide-bar-grow 420ms var(--ease-tide) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tide-sidebar-shell,
+  .tide-relax-overlay,
+  .tide-relax-top,
+  .tide-relax-clock,
+  .tide-relax-dock {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+  .tide-pop-in,
+  .tide-bar-grow {
+    animation-duration: 0.01ms !important;
+  }
+}
+
+:root[data-motion='reduced'] .tide-sidebar-shell,
+:root[data-motion='reduced'] .tide-relax-overlay,
+:root[data-motion='reduced'] .tide-relax-top,
+:root[data-motion='reduced'] .tide-relax-clock,
+:root[data-motion='reduced'] .tide-relax-dock {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+}
+
+:root[data-motion='reduced'] .tide-pop-in,
+:root[data-motion='reduced'] .tide-bar-grow {
+  animation-duration: 0.01ms !important;
+}

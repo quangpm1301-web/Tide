@@ -38,6 +38,7 @@ import {
   type FinanceTxKind,
 } from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
+import { FinanceChartsPanel } from './FinanceChartsPanel';
 
 type FinanceTab = 'overview' | 'monthly' | 'funds';
 
@@ -584,7 +585,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
       {/* Header & Month Switcher */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="tide-page-title">Finance</h1>
+          <h1 className="tide-page-title">{pick('Tài chính', 'Finance')}</h1>
           <p className="text-[0.9375rem] mt-1.5" style={{ color: 'var(--muted)' }}>
             {pick('Theo dõi quỹ, thu chi và tiết kiệm theo tháng.', 'Track funds, cashflow, and monthly savings.')}
           </p>
@@ -746,76 +747,19 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
           </div>
 
-          {/* Sparkline Card */}
-          <div className="rounded-3xl p-5 glass-panel-strong">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500" />
-                </span>
-                <h2 className="font-title font-bold text-[16px]">
-                  {pick('Nhịp dòng tiền tích lũy', 'Cumulative Cashflow')} ({formatYearMonthLabel(yearMonth, lang)})
-                </h2>
-              </div>
-              <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-                {pick('Thấp nhất:', 'Min:')} <strong>{formatVnd(sparkline.minVal)}</strong>, {pick('cao nhất:', 'max:')}{' '}
-                <strong>{formatVnd(sparkline.maxVal)}</strong>
-              </div>
-            </div>
-
-            <svg
-              viewBox={`0 0 ${sparkline.width} ${sparkline.height}`}
-              className="w-full h-28 overflow-visible"
-              role="img"
-              aria-label={`Biểu đồ dòng tiền tích lũy ${formatMonthLabel(yearMonth)}`}
-            >
-              <defs>
-                <linearGradient id="tide-cashflow-grad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#1d8a99" stopOpacity="0.35" />
-                  <stop offset="100%" stopColor="#1d8a99" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-              <line
-                x1={0}
-                x2={sparkline.width}
-                y1={sparkline.zeroY}
-                y2={sparkline.zeroY}
-                stroke="currentColor"
-                strokeOpacity="0.16"
-                strokeDasharray="4 4"
-              />
-              {sparkline.areaPath && (
-                <path d={sparkline.areaPath} fill="url(#tide-cashflow-grad)" />
-              )}
-              {sparkline.linePath && (
-                <path
-                  d={sparkline.linePath}
-                  fill="none"
-                  stroke="#1d8a99"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-              {sparkline.lastPoint && (
-                <circle
-                  cx={sparkline.lastPoint.x}
-                  cy={sparkline.lastPoint.y}
-                  r={4.2}
-                  fill="#1d8a99"
-                  stroke="#ffffff"
-                  strokeWidth={2}
-                />
-              )}
-            </svg>
-          </div>
+          {/* Interactive Charts Card (Line / Pie / Bar Switcher) */}
+          <FinanceChartsPanel
+            yearMonth={yearMonth}
+            transactions={transactions}
+            sparkline={sparkline}
+            onSelectYearMonth={setYearMonth}
+          />
 
           {/* Recent Transactions in Month */}
           <div className="rounded-3xl p-5 glass-panel-strong">
             <div className="flex items-center justify-between gap-2 mb-3.5">
               <h2 className="font-title font-bold text-[16px]">
-                Giao dịch trong {formatMonthLabel(yearMonth)} ({monthTransactions.length})
+                {pick('Giao dịch trong', 'Transactions in')} {formatYearMonthLabel(yearMonth, lang)} ({monthTransactions.length})
               </h2>
               <button
                 type="button"
@@ -823,15 +767,20 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 className="text-[12.5px] font-semibold underline-offset-2 hover:underline cursor-pointer"
                 style={{ color: 'var(--accent-teal)' }}
               >
-                Xem toàn bộ sổ →
+                {pick('Xem toàn bộ sổ →', 'View full ledger →')}
               </button>
             </div>
 
             {monthTransactions.length === 0 ? (
               <div className="py-8 text-center">
-                <div className="text-[14px] font-medium">Chưa có giao dịch nào trong tháng này</div>
+                <div className="text-[14px] font-medium">
+                  {pick('Chưa có giao dịch nào trong tháng này', 'No transactions this month yet')}
+                </div>
                 <div className="text-[12.5px] mt-1 mb-4" style={{ color: 'var(--muted)' }}>
-                  Ghi khoản thu, chi, chuyển quỹ hoặc hoàn tiền để theo dõi dòng tiền tức thì.
+                  {pick(
+                    'Ghi khoản thu, chi, chuyển quỹ hoặc hoàn tiền để theo dõi dòng tiền tức thì.',
+                    'Record income, expenses, transfers, or refunds to track your cashflow live.'
+                  )}
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button
@@ -840,7 +789,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                     className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                     style={{ borderColor: 'var(--line-strong)' }}
                   >
-                    + Ghi thu nhập
+                    + {pick('Ghi thu nhập', 'Add Income')}
                   </button>
                   <button
                     type="button"
@@ -848,7 +797,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                     className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
-                    + Ghi chi tiêu
+                    + {pick('Ghi chi tiêu', 'Add Expense')}
                   </button>
                 </div>
               </div>

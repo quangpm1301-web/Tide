@@ -39,11 +39,11 @@ interface Ripple {
 }
 
 /**
- * Procedural 2D Ocean Canvas:
- * - `background` / `shelf`: calm low-detail working views
- * - `relax`: full-bleed Ocean Sanctuary with drifting mist clouds, wind-reactive waves,
- *   5 Rain Modes (off, drizzle, moderate, heavy, random), and sea-surface splash ripples
- * - Respects motionEnabled, prefers-reduced-motion, dprCap <= 1.5, and document.hidden
+ * Procedural 2D Lofi Ocean Canvas:
+ * - Soft drifting clouds, sunlit/moonlit shimmer glints, gentle bobbing swells,
+ *   and breathing shoreline surf waves (ebb & flow with translucent sea foam).
+ * - `relax` adds full weather (5 rain levels, wind tilt, sea-surface splash ripples).
+ * - Respects motionEnabled, prefers-reduced-motion, dprCap <= 1.5, and document.hidden.
  */
 export function OceanCanvas({
   night,
@@ -89,7 +89,7 @@ export function OceanCanvas({
     let lastTs = performance.now();
 
     const stars = Array.from(
-      { length: variant === 'shelf' ? 24 : variant === 'relax' ? 76 : 48 },
+      { length: variant === 'shelf' ? 24 : variant === 'relax' ? 84 : 52 },
       (_, i) => ({
         x: ((i * 61.8034 + 13.7) % 100) / 100,
         y: ((i * 38.1966 + 7.3) % 44) / 100,
@@ -98,14 +98,27 @@ export function OceanCanvas({
       })
     );
 
-    const clouds = Array.from({ length: variant === 'relax' ? 5 : 0 }, (_, i) => ({
-      x: (i * 0.24 + 0.08) % 1.2,
-      y: 0.12 + (i % 3) * 0.09,
-      w: 0.18 + (i % 3) * 0.07,
-      speed: 0.004 + (i % 4) * 0.002,
-    }));
+    const clouds = Array.from(
+      { length: variant === 'shelf' ? 0 : variant === 'relax' ? 6 : 4 },
+      (_, i) => ({
+        x: (i * 0.27 + 0.06) % 1.25,
+        y: 0.1 + (i % 3) * 0.085,
+        w: 0.18 + (i % 3) * 0.075,
+        speed: 0.0032 + (i % 4) * 0.0016,
+      })
+    );
 
-    // Deterministic pool of 300 raindrops (we draw active slice based on rainMode)
+    // Floating lofi water sparkles scattered softly across the sea
+    const sparkles = Array.from(
+      { length: variant === 'shelf' ? 10 : variant === 'relax' ? 26 : 18 },
+      (_, i) => ({
+        x: ((i * 73.17 + 11) % 94 + 3) / 100,
+        yFrac: 0.12 + ((i * 29.3) % 74) / 100,
+        phase: i * 1.37,
+        size: 1.4 + (i % 3) * 0.7,
+      })
+    );
+
     const drops: RainDrop[] = Array.from({ length: variant === 'relax' ? 300 : 0 }, (_, i) => ({
       x: ((i * 97.13) % 100) / 100,
       y: ((i * 53.71) % 100) / 100,
@@ -151,7 +164,7 @@ export function OceanCanvas({
 
       const allowMotion = motionRef.current && !reducedMotionQuery.matches;
       const windFrac = Math.max(0, Math.min(1, windRef.current / 100));
-      const speedMul = variant === 'relax' ? 0.75 + windFrac * 1.15 : 1;
+      const speedMul = variant === 'relax' ? 0.78 + windFrac * 1.15 : 1.0;
 
       if (allowMotion) {
         time += dt;
@@ -171,28 +184,31 @@ export function OceanCanvas({
       resize();
       const w = canvas.width;
       const h = canvas.height;
-      const horizonY = variant === 'shelf' ? h * 0.56 : variant === 'relax' ? h * 0.48 : h * 0.52;
+      // Subtle lofi vertical breathing of horizon so the whole seascape feels gently afloat
+      const horizonBob = allowMotion && variant !== 'shelf' ? Math.sin(time * 0.42) * (h * 0.004) : 0;
+      const horizonY =
+        (variant === 'shelf' ? h * 0.55 : variant === 'relax' ? h * 0.47 : h * 0.48) + horizonBob;
 
-      // 1. Sky Gradient (subtle atmospheric darkening during heavy rain)
+      // 1. Sky Gradient
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
       const daySkyTop: [number, number, number] = [
-        Math.round(lerp(198, 134, stormDarken * 2)),
-        Math.round(lerp(226, 162, stormDarken * 2)),
+        Math.round(lerp(194, 134, stormDarken * 2)),
+        Math.round(lerp(224, 162, stormDarken * 2)),
         Math.round(lerp(236, 178, stormDarken * 2)),
       ];
       skyGrad.addColorStop(0, lerpColor(daySkyTop, [9, 22, 39], n));
-      skyGrad.addColorStop(0.6, lerpColor([228, 241, 244], [18, 41, 66], n));
-      skyGrad.addColorStop(1, lerpColor([244, 242, 231], [31, 61, 88], n));
+      skyGrad.addColorStop(0.58, lerpColor([225, 240, 244], [18, 41, 66], n));
+      skyGrad.addColorStop(1, lerpColor([245, 240, 228], [30, 60, 88], n));
       ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, w, horizonY + 4);
+      ctx.fillRect(0, 0, w, horizonY + 8);
 
-      // 2. Stars (visible as n -> 1, dimmed under heavy rain)
+      // 2. Stars (twinkling softly at night)
       if (n > 0.12) {
         const starVis = (n - 0.1) * (1 - stormDarken * 1.8);
         if (starVis > 0.04) {
           for (const s of stars) {
-            const twinkle = 0.55 + 0.45 * Math.sin(time * 1.1 + s.phase);
-            ctx.fillStyle = `rgba(236, 247, 255, ${starVis * 0.72 * twinkle})`;
+            const twinkle = 0.55 + 0.45 * Math.sin(time * 1.15 + s.phase);
+            ctx.fillStyle = `rgba(236, 247, 255, ${starVis * 0.75 * twinkle})`;
             ctx.beginPath();
             ctx.arc(s.x * w, s.y * h, s.r * (w / 900 + 0.5), 0, Math.PI * 2);
             ctx.fill();
@@ -200,111 +216,186 @@ export function OceanCanvas({
         }
       }
 
-      // 3. Soft Drifting Mist Clouds (Relax mode — painterly radial gradients)
-      if (variant === 'relax') {
-        for (const c of clouds) {
-          if (allowMotion) {
-            c.x += c.speed * dt * (0.6 + windFrac * 2.2);
-            if (c.x > 1.25) c.x = -0.25;
-          }
-          const cx = c.x * w;
-          const cy = c.y * h;
-          const rx = c.w * w * 0.65;
-          const ry = rx * 0.24;
-          const cloudAlpha = n > 0.5 ? 0.08 + stormDarken * 0.14 : 0.28 + stormDarken * 0.22;
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(1, ry / Math.max(1, rx));
-          const mist = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-          mist.addColorStop(
-            0,
-            n > 0.5 ? `rgba(148, 188, 218, ${cloudAlpha})` : `rgba(255, 255, 255, ${cloudAlpha})`
-          );
-          mist.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.fillStyle = mist;
-          ctx.beginPath();
-          ctx.arc(0, 0, rx, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+      // 3. Soft Drifting Lofi Clouds (Background + Relax)
+      for (const c of clouds) {
+        if (allowMotion) {
+          c.x += c.speed * dt * (variant === 'relax' ? 0.65 + windFrac * 2.1 : 0.85);
+          if (c.x > 1.25) c.x = -0.25;
         }
+        const cx = c.x * w;
+        const cy = c.y * h + Math.sin(time * 0.35 + c.y * 12) * 3;
+        const rx = c.w * w * 0.62;
+        const ry = rx * 0.22;
+        const baseAlpha = variant === 'relax' ? (n > 0.5 ? 0.09 : 0.28) : n > 0.5 ? 0.055 : 0.22;
+        const cloudAlpha = baseAlpha + stormDarken * 0.16;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, ry / Math.max(1, rx));
+        const mist = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+        mist.addColorStop(
+          0,
+          n > 0.5 ? `rgba(148, 188, 218, ${cloudAlpha})` : `rgba(255, 255, 255, ${cloudAlpha})`
+        );
+        mist.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = mist;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       // 4. Sun / Moon Orb
-      const orbX = variant === 'shelf' ? w * 0.78 : variant === 'relax' ? w * 0.68 : w * 0.72;
-      const orbY = lerp(horizonY * 0.58, horizonY * 0.42, n);
-      const orbRadius = Math.min(w, h) * (variant === 'shelf' ? 0.085 : variant === 'relax' ? 0.065 : 0.055);
+      const orbX = variant === 'shelf' ? w * 0.78 : variant === 'relax' ? w * 0.68 : w * 0.73;
+      const orbY = lerp(horizonY * 0.56, horizonY * 0.4, n);
+      const orbRadius = Math.min(w, h) * (variant === 'shelf' ? 0.085 : variant === 'relax' ? 0.065 : 0.054);
       const orbOpacity = 1 - stormDarken * 1.3;
-      const glow = ctx.createRadialGradient(orbX, orbY, orbRadius * 0.2, orbX, orbY, orbRadius * 3.4);
-      glow.addColorStop(0, n > 0.5 ? `rgba(230, 244, 255, ${0.85 * orbOpacity})` : `rgba(255, 249, 226, ${0.85 * orbOpacity})`);
-      glow.addColorStop(0.35, n > 0.5 ? `rgba(176, 215, 244, ${0.25 * orbOpacity})` : `rgba(255, 236, 189, ${0.28 * orbOpacity})`);
+      const glow = ctx.createRadialGradient(orbX, orbY, orbRadius * 0.2, orbX, orbY, orbRadius * 3.5);
+      glow.addColorStop(
+        0,
+        n > 0.5 ? `rgba(230, 244, 255, ${0.85 * orbOpacity})` : `rgba(255, 249, 224, ${0.86 * orbOpacity})`
+      );
+      glow.addColorStop(
+        0.35,
+        n > 0.5 ? `rgba(176, 215, 244, ${0.26 * orbOpacity})` : `rgba(255, 234, 184, ${0.28 * orbOpacity})`
+      );
       glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(orbX, orbY, orbRadius * 3.4, 0, Math.PI * 2);
+      ctx.arc(orbX, orbY, orbRadius * 3.5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = n > 0.5 ? `rgba(239, 247, 255, ${0.92 * orbOpacity})` : `rgba(255, 250, 234, ${0.92 * orbOpacity})`;
+      ctx.fillStyle =
+        n > 0.5 ? `rgba(239, 247, 255, ${0.92 * orbOpacity})` : `rgba(255, 250, 232, ${0.92 * orbOpacity})`;
       ctx.beginPath();
       ctx.arc(orbX, orbY, orbRadius * 0.72, 0, Math.PI * 2);
       ctx.fill();
 
       // 5. Sea Base Fill
+      const seaH = h - horizonY;
       const seaGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-      seaGrad.addColorStop(0, lerpColor([144, 195, 209], [20, 49, 74], n));
-      seaGrad.addColorStop(0.55, lerpColor([86, 152, 173], [14, 36, 56], n));
-      seaGrad.addColorStop(1, lerpColor([48, 108, 130], [9, 24, 39], n));
+      seaGrad.addColorStop(0, lerpColor([142, 194, 210], [20, 49, 75], n));
+      seaGrad.addColorStop(0.52, lerpColor([84, 151, 174], [14, 36, 57], n));
+      seaGrad.addColorStop(1, lerpColor([50, 114, 136], [9, 24, 40], n));
       ctx.fillStyle = seaGrad;
-      ctx.fillRect(0, horizonY, w, h - horizonY);
+      ctx.fillRect(0, horizonY, w, seaH);
 
-      // 6. Shimmer Reflection Pillar on Water
-      const shimmerCount = variant === 'shelf' ? 7 : variant === 'relax' ? 16 : 12;
+      // 6. Sun/Moon Reflection Pillar on Gently Swaying Water
+      const shimmerCount = variant === 'shelf' ? 7 : variant === 'relax' ? 18 : 14;
       for (let i = 0; i < shimmerCount; i++) {
         const frac = (i + 0.5) / shimmerCount;
-        const y = horizonY + frac * (h - horizonY) * 0.84;
-        const sway = Math.sin(time * 0.85 * speedMul + i * 1.4) * (4 + frac * 12);
-        const halfW = (14 + frac * 42) * (w / 1000 + 0.4);
+        const y = horizonY + frac * seaH * 0.82;
+        const sway = Math.sin(time * 0.95 * speedMul + i * 1.35) * (6 + frac * 18);
+        const halfW = (14 + frac * 46) * (w / 1000 + 0.42);
+        const pulse = 0.78 + 0.22 * Math.sin(time * 1.4 + i * 0.9);
         ctx.fillStyle =
           n > 0.5
-            ? `rgba(210, 235, 255, ${(1 - frac * 0.75) * 0.24 * orbOpacity})`
-            : `rgba(255, 249, 224, ${(1 - frac * 0.7) * 0.3 * orbOpacity})`;
+            ? `rgba(210, 235, 255, ${(1 - frac * 0.72) * 0.24 * orbOpacity * pulse})`
+            : `rgba(255, 249, 224, ${(1 - frac * 0.68) * 0.32 * orbOpacity * pulse})`;
         ctx.beginPath();
-        ctx.roundRect(orbX - halfW + sway, y, halfW * 2, Math.max(1.5, 2 + frac * 2.5), 4);
+        ctx.roundRect(orbX - halfW + sway, y, halfW * 2, Math.max(1.8, 2.2 + frac * 2.6), 4);
         ctx.fill();
       }
 
-      // 7. Five Parallax Gentle Wave Layers
+      // 7. Five Lofi Parallax Rolling Swells + Breathing Shore-Wash Foam
       const waveLayers: {
         yFrac: number;
-        amp: number;
+        ampFrac: number;
         freq: number;
         speed: number;
+        bobSpeed: number;
+        bobFrac: number;
         day: [number, number, number];
         night: [number, number, number];
         alpha: number;
+        foam: boolean;
       }[] = [
-        { yFrac: 0.08, amp: 3.5, freq: 0.004, speed: 0.25, day: [132, 186, 201], night: [22, 53, 79], alpha: 0.7 },
-        { yFrac: 0.24, amp: 5.0, freq: 0.0052, speed: -0.32, day: [108, 168, 187], night: [18, 45, 69], alpha: 0.76 },
-        { yFrac: 0.44, amp: 6.5, freq: 0.0044, speed: 0.38, day: [84, 147, 168], night: [15, 38, 60], alpha: 0.82 },
-        { yFrac: 0.66, amp: 8.0, freq: 0.0036, speed: -0.44, day: [62, 124, 147], night: [12, 31, 50], alpha: 0.88 },
-        { yFrac: 0.84, amp: 9.0, freq: 0.003, speed: 0.48, day: [45, 102, 124], night: [9, 24, 40], alpha: 0.94 },
+        {
+          yFrac: 0.08,
+          ampFrac: 0.015,
+          freq: 0.0038,
+          speed: 0.42,
+          bobSpeed: 0.55,
+          bobFrac: 0.008,
+          day: [130, 186, 203],
+          night: [23, 55, 82],
+          alpha: 0.72,
+          foam: false,
+        },
+        {
+          yFrac: 0.24,
+          ampFrac: 0.021,
+          freq: 0.0046,
+          speed: -0.52,
+          bobSpeed: 0.62,
+          bobFrac: 0.012,
+          day: [104, 167, 188],
+          night: [19, 47, 72],
+          alpha: 0.78,
+          foam: false,
+        },
+        {
+          yFrac: 0.44,
+          ampFrac: 0.026,
+          freq: 0.0039,
+          speed: 0.64,
+          bobSpeed: 0.52,
+          bobFrac: 0.016,
+          day: [80, 146, 169],
+          night: [15, 39, 62],
+          alpha: 0.84,
+          foam: false,
+        },
+        {
+          yFrac: 0.65,
+          ampFrac: 0.032,
+          freq: 0.0032,
+          speed: -0.74,
+          bobSpeed: 0.48,
+          bobFrac: 0.024,
+          day: [60, 125, 149],
+          night: [12, 32, 52],
+          alpha: 0.9,
+          foam: true,
+        },
+        {
+          yFrac: 0.83,
+          ampFrac: 0.036,
+          freq: 0.0026,
+          speed: 0.82,
+          bobSpeed: 0.42,
+          bobFrac: 0.032,
+          day: [46, 108, 132],
+          night: [9, 25, 42],
+          alpha: 0.95,
+          foam: true,
+        },
       ];
 
-      const seaH = h - horizonY;
+      const ampScale =
+        variant === 'shelf' ? 0.68 : variant === 'relax' ? 1.0 + windFrac * 0.9 : 1.08;
+      const stepX = Math.max(8, Math.floor(w / 76));
+
       for (let li = 0; li < waveLayers.length; li++) {
         const layer = waveLayers[li]!;
-        const baseY = horizonY + seaH * layer.yFrac;
-        const ampScale =
-          variant === 'shelf' ? 0.55 : variant === 'relax' ? 0.85 + windFrac * 0.95 : 0.75;
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        const stepX = Math.max(8, Math.floor(w / 72));
+        // Shore-wash ebb & flow: lower waves slowly glide inward & recede like lapping surf
+        const ebbFlow = Math.sin(time * layer.bobSpeed * speedMul + li * 1.45);
+        const baseY = horizonY + seaH * (layer.yFrac + ebbFlow * layer.bobFrac);
+        const amp = Math.max(4, seaH * layer.ampFrac * ampScale);
+
+        const pts: { x: number; y: number }[] = [];
         for (let x = 0; x <= w + stepX; x += stepX) {
           const y =
             baseY +
-            Math.sin(x * layer.freq + time * layer.speed * speedMul + li * 1.7) * layer.amp * ampScale +
-            Math.cos(x * layer.freq * 1.6 - time * layer.speed * speedMul * 0.65) * layer.amp * 0.35 * ampScale;
-          ctx.lineTo(x, y);
+            Math.sin(x * layer.freq + time * layer.speed * speedMul + li * 1.7) * amp +
+            Math.cos(x * layer.freq * 1.65 - time * layer.speed * speedMul * 0.62 + li) * amp * 0.36 +
+            Math.sin(x * layer.freq * 0.52 + time * 0.38 * speedMul) * amp * 0.24;
+          pts.push({ x, y });
         }
+
+        // Fill wave body
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (const p of pts) ctx.lineTo(p.x, p.y);
         ctx.lineTo(w, h);
         ctx.closePath();
 
@@ -312,15 +403,70 @@ export function OceanCanvas({
         ctx.globalAlpha = layer.alpha;
         ctx.fill();
 
-        ctx.strokeStyle = n > 0.5 ? 'rgba(195, 228, 250, 0.16)' : 'rgba(255, 255, 255, 0.28)';
-        ctx.lineWidth = Math.max(1, w / 900);
+        // Crisp water crest highlight
+        ctx.beginPath();
+        for (let pi = 0; pi < pts.length; pi++) {
+          const p = pts[pi]!;
+          if (pi === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        const foamBoost = layer.foam ? 0.5 + 0.5 * Math.max(0, -ebbFlow) : 0;
+        const crestAlpha =
+          n > 0.5
+            ? 0.16 + foamBoost * 0.18
+            : 0.34 + foamBoost * 0.28;
+        ctx.strokeStyle =
+          n > 0.5
+            ? `rgba(196, 232, 252, ${crestAlpha})`
+            : `rgba(255, 255, 255, ${crestAlpha})`;
+        ctx.lineWidth = Math.max(1.2, (layer.foam ? 2.4 : 1.3) * (w / 1000 + 0.45));
         ctx.stroke();
+
+        // Translucent shoreline foam lace on the 2 nearest waves as they wash in
+        if (layer.foam && variant !== 'shelf') {
+          const ribbonDepth = Math.max(6, seaH * (0.022 + foamBoost * 0.026));
+          ctx.beginPath();
+          for (let pi = 0; pi < pts.length; pi++) {
+            const p = pts[pi]!;
+            if (pi === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          for (let pi = pts.length - 1; pi >= 0; pi--) {
+            const p = pts[pi]!;
+            const lace = Math.sin(p.x * 0.018 - time * 1.1 + li) * 3.5;
+            ctx.lineTo(p.x, p.y + ribbonDepth + lace);
+          }
+          ctx.closePath();
+          const foamGrad = ctx.createLinearGradient(0, baseY - amp, 0, baseY + ribbonDepth + amp);
+          foamGrad.addColorStop(
+            0,
+            n > 0.5
+              ? `rgba(186, 228, 250, ${0.14 + foamBoost * 0.12})`
+              : `rgba(255, 255, 255, ${0.32 + foamBoost * 0.22})`
+          );
+          foamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = foamGrad;
+          ctx.fill();
+        }
         ctx.globalAlpha = 1;
       }
 
-      // 8. Rain & Sea-Surface Ripples (Relax Mode)
+      // 8. Gentle Lofi Water Sparkles drifting on swells
+      for (const sp of sparkles) {
+        const twinkle = Math.max(0, Math.sin(time * 1.35 * speedMul + sp.phase));
+        if (twinkle < 0.2) continue;
+        const sx = sp.x * w + Math.sin(time * 0.5 + sp.phase) * 8;
+        const sy = horizonY + sp.yFrac * seaH + Math.cos(time * 0.8 + sp.phase) * 3;
+        const alpha = (twinkle - 0.2) * (n > 0.5 ? 0.36 : 0.45) * orbOpacity;
+        ctx.fillStyle = n > 0.5 ? `rgba(218, 240, 255, ${alpha})` : `rgba(255, 252, 236, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, sp.size * (w / 950 + 0.6), sp.size * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 9. Rain & Sea-Surface Ripples (Relax Mode)
       if (activeDrops > 0) {
-        const slantX = (windFrac - 0.12) * 0.38; // wind tilts raindrops cleanly
+        const slantX = (windFrac - 0.12) * 0.38;
         ctx.strokeStyle = n > 0.5 ? 'rgba(210, 236, 255, 0.55)' : 'rgba(255, 255, 255, 0.62)';
         ctx.lineWidth = Math.max(1, w / 1100);
         ctx.beginPath();
@@ -334,7 +480,7 @@ export function OceanCanvas({
               if (ripples.length < 28 && Math.random() < 0.22) {
                 ripples.push({
                   x: d.x * w,
-                  y: horizonY + Math.random() * (h - horizonY),
+                  y: horizonY + Math.random() * seaH,
                   r: 2,
                   maxR: 12 + Math.random() * 14,
                   alpha: 0.42,
@@ -354,7 +500,6 @@ export function OceanCanvas({
         }
         ctx.stroke();
 
-        // Surface splash ripples on the sea
         for (let i = ripples.length - 1; i >= 0; i--) {
           const rp = ripples[i]!;
           if (allowMotion) {

@@ -33,6 +33,7 @@ interface RelaxPageProps {
   db: TideDatabase;
   preferences: AccountPreferences;
   deviceSettings: DeviceSettings;
+  leaving?: boolean;
 }
 
 const RAIN_LEVELS: { id: RainMode; vi: string; en: string; icon: typeof Sun }[] = [
@@ -43,7 +44,7 @@ const RAIN_LEVELS: { id: RainMode; vi: string; en: string; icon: typeof Sun }[] 
   { id: 'random', vi: 'Ngẫu nhiên', en: 'Auto', icon: Shuffle },
 ];
 
-export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
+export function RelaxPage({ db, preferences, deviceSettings, leaving = false }: RelaxPageProps) {
   const { setActiveSection, openSettings } = useUiStore();
   const { locale, pick } = useI18n();
 
@@ -114,9 +115,9 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
 
   const quickNavItems: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
     { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
-    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen },
-    { id: 'projects', label: 'Project', icon: FolderKanban },
-    { id: 'finance', label: 'Finance', icon: Wallet },
+    { id: 'quick-notes', label: pick('Ghi chú nhanh', 'Quick Note'), icon: NotebookPen },
+    { id: 'projects', label: pick('Dự án', 'Projects'), icon: FolderKanban },
+    { id: 'finance', label: pick('Tài chính', 'Finance'), icon: Wallet },
     { id: 'trash', label: pick('Thùng rác', 'Trash'), icon: Trash2 },
   ];
 
@@ -128,7 +129,10 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
   });
 
   return (
-    <div className="fixed inset-0 z-40 overflow-hidden select-none tide-view-enter">
+    <div
+      data-leaving={leaving ? 'true' : undefined}
+      className="fixed inset-0 z-40 overflow-hidden select-none tide-relax-overlay"
+    >
       {/* Full-bleed Ocean Sanctuary Canvas */}
       <OceanCanvas
         night={preferences.oceanNight}
@@ -214,25 +218,25 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
         </div>
       )}
 
-      {/* Always-reachable Top Bar (Keyboard + Touch accessible!) */}
-      <div className="fixed top-4 left-4 right-4 z-40 flex items-center justify-between gap-2 pointer-events-none">
+      {/* Always-reachable Top Bar (glides gently from top) */}
+      <div className="fixed top-4 left-4 right-4 z-40 flex items-center justify-between gap-2 pointer-events-none tide-relax-top">
         <div className="flex items-center gap-2 pointer-events-auto">
           <button
             type="button"
             onClick={() => setNavDrawerOpen(true)}
             aria-label={pick('Mở menu điều hướng', 'Open navigation menu')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel-strong cursor-pointer hover:scale-[1.02] transition-transform"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel-strong cursor-pointer hover:scale-[1.02] active:scale-[0.97] transition-transform"
           >
             <Menu className="w-4 h-4" />
-            <span>Menu</span>
+            <span>{pick('Trình đơn', 'Menu')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSection('planner')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] active:scale-[0.97] transition-transform"
           >
-            {pick('Thoát Relax', 'Exit Relax')}
+            {pick('Thoát Thư giãn', 'Exit Relax')}
           </button>
         </div>
 
@@ -240,7 +244,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
           <button
             type="button"
             onClick={() => setShowClock((v) => !v)}
-            className="px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
+            className="px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer active:scale-[0.97] transition-transform"
           >
             {showClock ? pick('Ẩn đồng hồ', 'Hide clock') : pick('Hiện đồng hồ', 'Show clock')}
           </button>
@@ -249,7 +253,7 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
             type="button"
             onClick={() => setControlsVisible((v) => !v)}
             aria-label={controlsVisible ? pick('Ẩn bảng điều khiển', 'Hide controls') : pick('Hiện bảng điều khiển', 'Show controls')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer active:scale-[0.97] transition-transform"
           >
             {controlsVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline">
@@ -259,9 +263,9 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
         </div>
       </div>
 
-      {/* Minimal Calm Clock Overlay */}
+      {/* Minimal Calm Clock Overlay (rises gently) */}
       {showClock && (
-        <div className="fixed top-[14vh] left-1/2 -translate-x-1/2 z-30 text-center pointer-events-none px-4">
+        <div className="fixed top-[14vh] left-1/2 z-30 text-center pointer-events-none px-4 tide-relax-clock">
           <div
             className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
             style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
@@ -277,9 +281,9 @@ export function RelaxPage({ db, preferences, deviceSettings }: RelaxPageProps) {
         </div>
       )}
 
-      {/* Bottom Floating Sanctuary Control Dock */}
+      {/* Bottom Floating Sanctuary Control Dock (glides up smoothly) */}
       {controlsVisible && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(740px,calc(100vw-24px))]">
+        <div className="fixed bottom-5 left-1/2 z-40 w-[min(740px,calc(100vw-24px))] tide-relax-dock">
           <div className="rounded-3xl p-4 glass-panel-strong space-y-3.5">
             {/* Row 1: 5 Rain Levels */}
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -54,9 +54,10 @@ interface SidebarProps {
   db: TideDatabase;
   deviceSettings: DeviceSettings;
   trashCount: number;
+  hiddenForRelax?: boolean;
 }
 
-export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
+export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false }: SidebarProps) {
   const {
     activeSection,
     setActiveSection,
@@ -93,7 +94,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
     try {
       await createQuickNote(db, trimmed);
       setQuickCapture('');
-      showNotice('success', pick('Đã lưu nhanh vào Quick Note.', 'Saved to Quick Note.'));
+      showNotice('success', pick('Đã lưu nhanh vào Ghi chú nhanh.', 'Saved to Quick Note.'));
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : pick('Không thể lưu ghi chú.', 'Could not save note.'));
     }
@@ -101,10 +102,10 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
 
   const mainNav: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
     { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
-    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen },
-    { id: 'projects', label: 'Project', icon: FolderKanban },
-    { id: 'finance', label: 'Finance', icon: Wallet },
-    { id: 'relax', label: 'Relax', icon: Waves },
+    { id: 'quick-notes', label: pick('Ghi chú nhanh', 'Quick Note'), icon: NotebookPen },
+    { id: 'projects', label: pick('Dự án', 'Projects'), icon: FolderKanban },
+    { id: 'finance', label: pick('Tài chính', 'Finance'), icon: Wallet },
+    { id: 'relax', label: pick('Thư giãn', 'Relax'), icon: Waves },
   ];
 
   const renderContent = (isMobile: boolean) => {
@@ -131,7 +132,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
             className="px-3 mb-2.5 text-[0.75rem] font-semibold tracking-[0.12em] uppercase"
             style={{ color: 'var(--muted)' }}
           >
-            Workspace
+            {pick('Không gian', 'Workspace')}
           </div>
         )}
 
@@ -237,7 +238,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                   className="text-[0.8125rem] font-semibold"
                   style={{ color: 'var(--muted)' }}
                 >
-                  Quick note
+                  {pick('Ghi chú nhanh', 'Quick note')}
                 </label>
                 {quickCapture.trim() && (
                   <button
@@ -294,13 +295,20 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
+      {/* Desktop Sticky Sidebar — smoothly slides out to the left above Relax canvas! */}
       <aside
-        className={`hidden md:block shrink-0 h-dvh sticky top-0 glass-sidebar transition-[width] duration-200 ${
-          collapsed ? 'w-[76px]' : 'w-[264px]'
+        aria-hidden={hiddenForRelax}
+        className={`hidden md:block shrink-0 h-dvh sticky top-0 z-[45] glass-sidebar overflow-hidden tide-sidebar-shell ${
+          hiddenForRelax
+            ? 'w-0 -translate-x-full opacity-0 pointer-events-none border-r-0'
+            : collapsed
+            ? 'w-[76px] translate-x-0 opacity-100'
+            : 'w-[264px] translate-x-0 opacity-100'
         }`}
       >
-        {renderContent(false)}
+        <div className={collapsed ? 'w-[76px] h-full' : 'w-[264px] h-full'}>
+          {renderContent(false)}
+        </div>
       </aside>
 
       {/* Mobile Sliding Off-Canvas Drawer (<= 768px) */}

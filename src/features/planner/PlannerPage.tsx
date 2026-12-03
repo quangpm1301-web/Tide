@@ -478,7 +478,7 @@ export function PlannerPage({
               </div>
 
               {monthPickerOpen && (
-                <div className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-panel-strong z-30 tide-view-enter">
+                <div className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-panel-strong z-30 tide-pop-in">
                   <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
@@ -581,7 +581,7 @@ export function PlannerPage({
                 </button>
 
                 {displayMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-panel-strong z-30 space-y-1 tide-view-enter">
+                  <div className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-panel-strong z-30 space-y-1 tide-pop-in">
                     <button
                       type="button"
                       onClick={toggleShowCompleted}
@@ -662,15 +662,17 @@ export function PlannerPage({
                         >
                           {formatMonthSubLabel(yearNum, monthNum, lang)}
                         </div>
-                        <div
-                          className="text-[0.875rem] font-medium mt-0.5 tabular-nums"
-                          style={{ color: 'var(--muted)' }}
-                        >
-                          {dayItems.length}{' '}
-                          {shelfTab === 'reminders'
-                            ? pick('lời nhắc', dayItems.length === 1 ? 'reminder' : 'reminders')
-                            : pick('công việc', dayItems.length === 1 ? 'task' : 'tasks')}
-                        </div>
+                        {dayItems.length > 0 && (
+                          <div
+                            className="text-[0.875rem] font-medium mt-0.5 tabular-nums"
+                            style={{ color: 'var(--muted)' }}
+                          >
+                            {dayItems.length}{' '}
+                            {shelfTab === 'reminders'
+                              ? pick('lời nhắc', dayItems.length === 1 ? 'reminder' : 'reminders')
+                              : pick('công việc', dayItems.length === 1 ? 'task' : 'tasks')}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -880,9 +882,14 @@ export function PlannerPage({
                         {Number(selectedMobileDate.slice(8, 10))}/{Number(selectedMobileDate.slice(5, 7))}
                       </span>
                     </div>
-                    <div className="text-[0.875rem] font-medium" style={{ color: 'var(--muted)' }}>
-                      {selectedMobileItems.length} {pick('mục', selectedMobileItems.length === 1 ? 'item' : 'items')}
-                    </div>
+                    {selectedMobileItems.length > 0 && (
+                      <div className="text-[0.875rem] font-medium" style={{ color: 'var(--muted)' }}>
+                        {selectedMobileItems.length}{' '}
+                        {shelfTab === 'reminders'
+                          ? pick('lời nhắc', selectedMobileItems.length === 1 ? 'reminder' : 'reminders')
+                          : pick('công việc', selectedMobileItems.length === 1 ? 'task' : 'tasks')}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"

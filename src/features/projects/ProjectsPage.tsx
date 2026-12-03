@@ -78,7 +78,7 @@ export function ProjectsPage({
     <div className="pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
-          <h1 className="tide-page-title">Project</h1>
+          <h1 className="tide-page-title">{pick('Dự án', 'Projects')}</h1>
           <p className="text-[0.9375rem] mt-1.5" style={{ color: 'var(--muted)' }}>
             {pick(
               'Tổ chức ý tưởng theo sơ đồ nhánh. Chọn một dự án để mở bảng vẽ.',
@@ -187,7 +187,7 @@ export function ProjectsPage({
                     onClick={() => setOpenProjectId(proj.id)}
                     className="text-[12.5px] font-semibold hover:underline cursor-pointer"
                   >
-                    {pick('Mở Mind-Map →', 'Open Mind-Map →')}
+                    {pick('Mở sơ đồ nhánh →', 'Open Mind-Map →')}
                   </button>
                   <button
                     type="button"
@@ -217,7 +217,7 @@ export function ProjectsPage({
                 void handleCreateProject();
               }
             }}
-            placeholder={pick('Một project đang nghĩ tới...', 'A project on your mind...')}
+            placeholder={pick('Một dự án đang nghĩ tới...', 'A project on your mind...')}
             className="flex-1 bg-transparent text-[1rem] outline-none tide-bare-input"
           />
           <button

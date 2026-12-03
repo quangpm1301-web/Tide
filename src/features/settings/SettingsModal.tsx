@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, Download, FileSpreadsheet, ImagePlus, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Camera, Download, FileSpreadsheet, ImagePlus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import {
   analyzeBackupImport,
@@ -9,7 +9,7 @@ import {
   exportBackupJson,
   type BackupImportPreview,
 } from '../../domain/backup';
-import { removeLocalWallpaper, saveLocalWallpaper } from '../../lib/wallpaperStore';
+import { removeLocalAvatar, removeLocalWallpaper, saveLocalAvatar, saveLocalWallpaper } from '../../lib/wallpaperStore';
 import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
@@ -27,11 +27,14 @@ import type {
 import { GRADIENT_PRESETS } from '../../components/background/BackgroundLayer';
 import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { ModalDialog } from '../../components/ui/ModalDialog';
+import { UserAvatar, useLocalAvatar } from '../../components/ui/UserAvatar';
 
 interface SettingsModalProps {
   db: TideDatabase;
   preferences: AccountPreferences;
   deviceSettings: DeviceSettings;
+  userEmail: string | null;
+  userAvatarUrl: string | null;
   taskGroups: TaskGroup[];
   workItems: WorkItem[];
   noteGroups: NoteGroup[];
@@ -56,6 +59,8 @@ export function SettingsModal({
   db,
   preferences,
   deviceSettings,
+  userEmail,
+  userAvatarUrl,
   taskGroups,
   workItems,
   noteGroups,
@@ -67,6 +72,9 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { settingsOpen, settingsInitialTab, closeSettings, showNotice } = useUiStore();
   const { pick } = useI18n();
+  const { localAvatarUrl, isGif: avatarIsGif } = useLocalAvatar(db);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'appearance' | 'backup'>(settingsInitialTab);
   const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -343,6 +351,106 @@ export function SettingsModal({
 
       {activeTab === 'appearance' ? (
         <div key="settings-appearance" className="space-y-5 tide-view-enter">
+          {/* Profile Picture (Google Avatar or Local Image / Animated GIF) */}
+          <div
+            className="p-4 rounded-2xl border flex items-center justify-between gap-4 flex-wrap"
+            style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <UserAvatar
+                db={db}
+                googleAvatarUrl={userAvatarUrl}
+                userEmail={userEmail}
+                sizeClass="w-14 h-14"
+                textClass="text-[1.25rem]"
+              />
+              <div className="min-w-0">
+                <div className="text-[0.9375rem] font-semibold flex items-center gap-2">
+                  <span>{pick('Ảnh đại diện', 'Profile Picture')}</span>
+                  {avatarIsGif && (
+                    <span className="px-2 py-0.5 rounded-full text-[0.7rem] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">
+                      GIF
+                    </span>
+                  )}
+                </div>
+                <div className="text-[0.8125rem] mt-0.5" style={{ color: 'var(--muted)' }}>
+                  {localAvatarUrl
+                    ? pick('Đang dùng ảnh tải từ thiết bị này.', 'Using custom avatar from this device.')
+                    : userAvatarUrl
+                    ? pick('Đang dùng ảnh tài khoản Google của bạn.', 'Using your Google account photo.')
+                    : pick('Hỗ trợ ảnh tĩnh (PNG, JPG, WebP) và ảnh động GIF.', 'Supports PNG, JPG, WebP, and animated GIF.')}
+                </div>
+                {avatarError && (
+                  <div role="alert" className="text-[0.75rem] font-medium text-red-600 dark:text-red-400 mt-1">
+                    {avatarError}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setAvatarError(null);
+                  void saveLocalAvatar(db, f)
+                    .then(() => {
+                      showNotice(
+                        'success',
+                        f.type === 'image/gif'
+                          ? pick('Đã cập nhật ảnh đại diện GIF động.', 'Updated animated GIF avatar.')
+                          : pick('Đã cập nhật ảnh đại diện.', 'Updated profile picture.')
+                      );
+                    })
+                    .catch((err) => {
+                      setAvatarError(
+                        err instanceof Error
+                          ? err.message
+                          : pick('Không thể tải ảnh đại diện.', 'Could not upload avatar.')
+                      );
+                    })
+                    .finally(() => {
+                      if (avatarInputRef.current) avatarInputRef.current.value = '';
+                    });
+                }}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-semibold cursor-pointer transition-transform active:scale-95"
+                style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                {pick('Chọn ảnh / GIF', 'Upload / GIF')}
+              </button>
+              {localAvatarUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void removeLocalAvatar(db).then(() =>
+                      showNotice(
+                        'info',
+                        userAvatarUrl
+                          ? pick('Đã dùng lại ảnh Google.', 'Reverted to Google avatar.')
+                          : pick('Đã xóa ảnh đại diện riêng.', 'Removed custom avatar.')
+                      )
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[0.8125rem] font-medium border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ borderColor: 'var(--line-strong)' }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {pick('Đặt lại', 'Reset')}
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Language Switcher (VIE | ENG) */}
           <div
             className="p-4 rounded-2xl border flex items-center justify-between gap-4 flex-wrap"
@@ -711,7 +819,7 @@ export function SettingsModal({
                   checked={csvIncludeNotes}
                   onChange={(e) => setCsvIncludeNotes(e.target.checked)}
                 />
-                <span>Quick Note</span>
+                <span>{pick('Ghi chú nhanh', 'Quick Note')}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -719,7 +827,7 @@ export function SettingsModal({
                   checked={csvIncludeProjects}
                   onChange={(e) => setCsvIncludeProjects(e.target.checked)}
                 />
-                <span>Project</span>
+                <span>{pick('Dự án', 'Projects')}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -727,7 +835,7 @@ export function SettingsModal({
                   checked={csvIncludeFinance}
                   onChange={(e) => setCsvIncludeFinance(e.target.checked)}
                 />
-                <span>Finance (VND)</span>
+                <span>{pick('Tài chính (VND)', 'Finance (VND)')}</span>
               </label>
             </div>
 

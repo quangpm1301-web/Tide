@@ -467,7 +467,7 @@ export function OceanShelf({
                         role="menu"
                         aria-label={`Hành động cho nhóm ${group.name}`}
                         onKeyDown={handleMenuKeyDown}
-                        className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-panel-strong z-30 shadow-lg space-y-0.5 tide-view-enter"
+                        className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-panel-strong z-30 shadow-lg space-y-0.5 tide-pop-in"
                       >
                         <button
                           type="button"

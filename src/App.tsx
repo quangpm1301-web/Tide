@@ -28,6 +28,7 @@ import { SettingsModal } from './features/settings/SettingsModal';
 export function App() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [authExpired, setAuthExpired] = useState(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -39,6 +40,25 @@ export function App() {
   const [ready, setReady] = useState(false);
   const { activeSection, notice, clearNotice, showNotice } = useUiStore();
   const { lang, pick } = useI18n();
+  const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
+  const [relaxLeaving, setRelaxLeaving] = useState(false);
+
+  // Keep RelaxPage mounted briefly during exit so Sidebar glides back in & HUD fades smoothly
+  useEffect(() => {
+    if (activeSection === 'relax') {
+      setRelaxMounted(true);
+      setRelaxLeaving(false);
+      return;
+    }
+    if (relaxMounted) {
+      setRelaxLeaving(true);
+      const t = window.setTimeout(() => {
+        setRelaxMounted(false);
+        setRelaxLeaving(false);
+      }, 290);
+      return () => window.clearTimeout(t);
+    }
+  }, [activeSection, relaxMounted]);
 
   // Dynamic WCAG 2.4.2 page title & html lang per active workspace view
   useEffect(() => {
@@ -48,17 +68,17 @@ export function App() {
         ? {
             planner: 'Planner | Tide',
             'quick-notes': 'Quick Note | Tide',
-            projects: 'Project | Tide',
+            projects: 'Projects | Tide',
             finance: 'Finance | Tide',
             relax: 'Relax | Tide',
             trash: 'Trash | Tide',
           }
         : {
             planner: 'Kế hoạch | Tide',
-            'quick-notes': 'Quick Note | Tide',
-            projects: 'Project | Tide',
-            finance: 'Finance | Tide',
-            relax: 'Relax | Tide',
+            'quick-notes': 'Ghi chú nhanh | Tide',
+            projects: 'Dự án | Tide',
+            finance: 'Tài chính | Tide',
+            relax: 'Thư giãn | Tide',
             trash: 'Thùng rác | Tide',
           };
     document.title =
@@ -73,16 +93,24 @@ export function App() {
     const sb = getSupabaseClient();
     if (!sb) return;
 
+    const extractAvatar = (user: { user_metadata?: Record<string, unknown> } | null): string | null => {
+      const meta = user?.user_metadata;
+      const raw = meta?.avatar_url ?? meta?.picture;
+      return typeof raw === 'string' && raw.startsWith('http') ? raw : null;
+    };
+
     void sb.auth.getSession().then(({ data }) => {
       const user = data.session?.user ?? null;
       setUserId(user?.id ?? null);
       setUserEmail(user?.email ?? null);
+      setUserAvatarUrl(extractAvatar(user));
     });
 
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
       const user = session?.user ?? null;
       setUserId(user?.id ?? null);
       setUserEmail(user?.email ?? null);
+      setUserAvatarUrl(extractAvatar(user));
       if (user) setAuthExpired(false);
     });
 
@@ -249,6 +277,7 @@ export function App() {
       deviceSettings={device}
       trashCount={trashCount}
       userEmail={userEmail}
+      userAvatarUrl={userAvatarUrl}
       pendingOutboxCount={syncOutbox.length}
       openConflictCount={openConflictCount}
       epochStashCount={epochStash.length}
@@ -279,11 +308,18 @@ export function App() {
         </div>
       )}
 
-      {/* Full-Viewport Relax Sanctuary renders outside <main> flow wrapper */}
-      {activeSection === 'relax' ? (
-        <RelaxPage db={db} preferences={preferences} deviceSettings={device} />
-      ) : (
-        /* Active View Container — gentle 185ms fade without touching continuous Ocean background */
+      {/* Full-Viewport Relax Sanctuary — smooth enter & exit choreography while Sidebar glides left/right */}
+      {relaxMounted && (
+        <RelaxPage
+          db={db}
+          preferences={preferences}
+          deviceSettings={device}
+          leaving={relaxLeaving}
+        />
+      )}
+
+      {/* Active View Container — gentle fade without snapping when entering/exiting Relax */}
+      {activeSection !== 'relax' && (
         <div key={activeSection} className="tide-view-enter">
           {activeSection === 'planner' && (
             <PlannerPage
@@ -337,6 +373,8 @@ export function App() {
         db={db}
         preferences={preferences}
         deviceSettings={device}
+        userEmail={userEmail}
+        userAvatarUrl={userAvatarUrl}
         taskGroups={taskGroups}
         workItems={workItems}
         noteGroups={noteGroups}
