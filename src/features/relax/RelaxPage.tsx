@@ -230,32 +230,32 @@ export function RelaxPage({
       )}
 
       {/* Always-reachable Top Bar (glides gently from top) */}
-      <div className="fixed top-4 left-4 right-4 z-40 flex items-center justify-between gap-2 pointer-events-none tide-relax-top">
-        <div className="flex items-center gap-2 pointer-events-auto">
+      <div className="fixed top-4 left-3 right-3 sm:left-4 sm:right-4 z-40 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none tide-relax-top">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           <button
             type="button"
             onClick={() => setNavDrawerOpen(true)}
             aria-label={pick('Mở menu điều hướng', 'Open navigation menu')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel-strong cursor-pointer hover:scale-[1.02] active:scale-[0.97] transition-transform"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-semibold whitespace-nowrap glass-panel-strong cursor-pointer hover:scale-[1.02] active:scale-[0.97] transition-transform"
           >
-            <Menu className="w-4 h-4" />
+            <Menu className="w-4 h-4 shrink-0" />
             <span>{pick('Trình đơn', 'Menu')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSection('planner')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] active:scale-[0.97] transition-transform"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-semibold whitespace-nowrap glass-panel cursor-pointer hover:scale-[1.02] active:scale-[0.97] transition-transform"
           >
             {pick('Thoát Thư giãn', 'Exit Relax')}
           </button>
         </div>
 
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           <button
             type="button"
             onClick={() => setShowClock((v) => !v)}
-            className="px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer active:scale-[0.97] transition-transform"
+            className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[12px] sm:text-[12.5px] font-semibold whitespace-nowrap glass-panel cursor-pointer active:scale-[0.97] transition-transform"
           >
             {showClock ? pick('Ẩn đồng hồ', 'Hide clock') : pick('Hiện đồng hồ', 'Show clock')}
           </button>
@@ -264,9 +264,9 @@ export function RelaxPage({
             type="button"
             onClick={() => setControlsVisible((v) => !v)}
             aria-label={controlsVisible ? pick('Ẩn bảng điều khiển', 'Hide controls') : pick('Hiện bảng điều khiển', 'Show controls')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer active:scale-[0.97] transition-transform"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[12px] sm:text-[12.5px] font-semibold whitespace-nowrap glass-panel cursor-pointer active:scale-[0.97] transition-transform"
           >
-            {controlsVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {controlsVisible ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
             <span className="hidden sm:inline">
               {controlsVisible ? pick('Ẩn điều khiển', 'Hide controls') : pick('Điều khiển', 'Controls')}
             </span>

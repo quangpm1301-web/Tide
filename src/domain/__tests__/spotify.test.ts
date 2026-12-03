@@ -12,6 +12,11 @@ import {
   type SpotifySession,
 } from '../../lib/spotifyAuth';
 import { loadPlaylistEntity, type SpotifyEmbedController } from '../../lib/spotifyIframe';
+import {
+  clearSpotifyArtworkCache,
+  fetchSpotifyOembedArtwork,
+  spotifyUriToOpenUrl,
+} from '../../lib/spotifyArtwork';
 import { parseSpotifyPlaylistUrl } from '../../lib/spotifyPlaylists';
 
 describe('Spotify Playlist URL parsing & validation', () => {
@@ -220,5 +225,43 @@ describe('Spotify PKCE OAuth & Read-Only Playback State', () => {
       db.close();
       await db.delete();
     }
+  });
+});
+
+describe('Spotify Vinyl Artwork oEmbed Resolver', () => {
+  it('converts Spotify track/playlist URIs and URLs safely', () => {
+    expect(spotifyUriToOpenUrl('spotify:track:4cOdK2wGLETKBW3PvgPWqT')).toBe(
+      'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT'
+    );
+    expect(spotifyUriToOpenUrl('spotify:playlist:37i9dQZF1DX4sWSpwq3LiO')).toBe(
+      'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO'
+    );
+    expect(
+      spotifyUriToOpenUrl('https://open.spotify.com/intl-vi/track/4cOdK2wGLETKBW3PvgPWqT?si=1')
+    ).toBe('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
+    expect(spotifyUriToOpenUrl('http://evil.example/track/1234567890123')).toBeNull();
+  });
+
+  it('fetches and caches thumbnail_url from Spotify oEmbed', async () => {
+    clearSpotifyArtworkCache();
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          title: 'Peaceful Piano',
+          thumbnail_url: 'https://image-cdn-ak.spotifycdn.com/image/sample-cover',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const first = await fetchSpotifyOembedArtwork('spotify:playlist:37i9dQZF1DX4sWSpwq3LiO', mockFetch);
+    const second = await fetchSpotifyOembedArtwork('spotify:playlist:37i9dQZF1DX4sWSpwq3LiO', mockFetch);
+
+    expect(first).toEqual({
+      thumbnailUrl: 'https://image-cdn-ak.spotifycdn.com/image/sample-cover',
+      title: 'Peaceful Piano',
+    });
+    expect(second).toEqual(first);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
