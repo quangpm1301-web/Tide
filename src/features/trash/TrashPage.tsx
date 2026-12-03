@@ -404,7 +404,7 @@ export function TrashPage({
 
   const tabs: { id: TrashTab; label: string; count: number }[] = [
     { id: 'all', label: 'Tất cả', count: totalCount },
-    { id: 'task', label: 'Task', count: deletedTasks.length },
+    { id: 'task', label: 'Công việc', count: deletedTasks.length },
     { id: 'reminder', label: 'Lời nhắc', count: deletedReminders.length },
     { id: 'group', label: 'Nhóm / Cột', count: deletedTaskGroups.length + deletedNoteGroups.length },
     { id: 'note', label: 'Quick Note', count: deletedQuickNotes.length },
@@ -414,16 +414,14 @@ export function TrashPage({
 
   return (
     <div>
-      <h1 className="font-title font-extrabold text-[32px] md:text-[36px] tracking-[-0.045em] mb-2">
-        Thùng rác
-      </h1>
-      <p className="text-[13.5px] mb-6" style={{ color: 'var(--muted)' }}>
+      <h1 className="tide-page-title mb-2">Thùng rác</h1>
+      <p className="text-[0.9375rem] mb-6" style={{ color: 'var(--muted)' }}>
         Dữ liệu trong Thùng rác được giữ nguyên cho đến khi bạn chủ động xóa vĩnh viễn.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div
-          className="inline-flex flex-wrap p-1 rounded-full border gap-1"
+          className="inline-flex flex-wrap p-1 rounded-2xl sm:rounded-full border gap-1"
           style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         >
           {tabs.map((t) => (
@@ -431,7 +429,7 @@ export function TrashPage({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer tabular-nums"
+              className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold cursor-pointer tabular-nums transition-colors"
               style={
                 tab === t.id
                   ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -444,36 +442,36 @@ export function TrashPage({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-55" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-55" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Tìm trong Thùng rác..."
-            className="w-full pl-9 pr-3 py-2 rounded-full text-[13px] border glass-panel"
+            className="w-full pl-10 pr-3.5 py-2.5 rounded-full text-[1rem] border glass-panel"
             style={{ borderColor: 'var(--line-strong)' }}
           />
         </div>
       </div>
 
       {entries.length === 0 ? (
-        <div className="rounded-3xl p-10 text-center glass-panel">
+        <div key={`trash-empty-${tab}`} className="rounded-3xl p-10 text-center glass-panel tide-view-enter">
           <Trash2 className="w-8 h-8 mx-auto mb-2 opacity-35" />
-          <div className="font-semibold text-[15px]">Thùng rác đang trống</div>
-          <div className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
+          <div className="font-semibold text-[1.0625rem]">Thùng rác đang trống</div>
+          <div className="text-[0.9375rem] mt-1" style={{ color: 'var(--muted)' }}>
             Các mục bạn xóa từ Kế hoạch, Quick Note, Project và Finance sẽ xuất hiện tại đây.
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div key={`trash-list-${tab}`} className="space-y-2.5 tide-view-enter">
           {entries.map((entry) => (
             <div
               key={`${entry.type}-${entry.id}`}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 rounded-2xl glass-panel"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 rounded-2xl glass-panel"
             >
               <div className="min-w-0">
-                <div className="font-semibold text-[14px] truncate">{entry.title}</div>
-                <div className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
+                <div className="font-semibold text-[1.0625rem] truncate">{entry.title}</div>
+                <div className="text-[0.875rem] mt-0.5" style={{ color: 'var(--muted)' }}>
                   {entry.subtitle} · Xóa lúc {new Date(entry.deletedAt).toLocaleString('vi-VN')}
                 </div>
               </div>
@@ -482,10 +480,10 @@ export function TrashPage({
                 <button
                   type="button"
                   onClick={() => void handleRestore(entry)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer"
                   style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-4 h-4" />
                   Khôi phục
                 </button>
                 <button
@@ -498,9 +496,9 @@ export function TrashPage({
                       extraWarning: entry.extraWarning,
                     })
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.9375rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
                   Xóa vĩnh viễn
                 </button>
               </div>

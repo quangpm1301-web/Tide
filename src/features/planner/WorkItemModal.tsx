@@ -349,16 +349,16 @@ export function WorkItemModal({
   return (
     <ModalDialog open={open} onClose={closeWorkItemModal} titleId="work-item-modal-title">
       <div className="flex items-center justify-between mb-4">
-        <h1 id="work-item-modal-title" className="font-title font-bold text-[19px] tracking-[-0.03em]">
+        <h1 id="work-item-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
           {editingItem ? 'Chỉnh sửa mục' : kind === 'reminder' ? 'Lời nhắc mới' : 'Công việc mới'}
         </h1>
         <button
           type="button"
           onClick={closeWorkItemModal}
           aria-label="Đóng cửa sổ"
-          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+          className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
@@ -401,7 +401,7 @@ export function WorkItemModal({
         </div>
       )}
 
-      {/* Mode Switch: Task vs Reminder */}
+      {/* Mode Switch: Công việc vs Lời nhắc */}
       {!isEditingRecurringInstance && (
         <div
           className="grid grid-cols-2 p-1 rounded-full border mb-4"
@@ -410,14 +410,14 @@ export function WorkItemModal({
           <button
             type="button"
             onClick={() => setKind('task')}
-            className="py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
+            className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
               kind === 'task'
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                 : { color: 'var(--muted)' }
             }
           >
-            Công việc (Task)
+            Công việc
           </button>
           <button
             type="button"
@@ -425,21 +425,21 @@ export function WorkItemModal({
               setKind('reminder');
               if (!dueDate) setDueDate(today);
             }}
-            className="py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
+            className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
               kind === 'reminder'
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                 : { color: 'var(--muted)' }
             }
           >
-            Lời nhắc (Reminder)
+            Lời nhắc
           </button>
         </div>
       )}
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="wi-title" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
+          <label htmlFor="wi-title" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
             Tiêu đề
           </label>
           <input
@@ -455,21 +455,21 @@ export function WorkItemModal({
             }}
             placeholder={kind === 'reminder' ? 'Ví dụ: Đóng tiền điện tháng này...' : 'Ví dụ: Hoàn thiện giao diện Tide...'}
             autoFocus
-            className="w-full rounded-xl px-3.5 py-2.5 text-[14px] border bg-white/80 dark:bg-slate-900/70"
+            className="w-full rounded-xl px-4 py-2.5 text-[1rem] border bg-white/85 dark:bg-slate-900/75"
             style={{ borderColor: 'var(--line-strong)' }}
           />
         </div>
 
         {kind === 'task' && (!isEditingRecurringInstance || editScope === 'following') && (
           <div>
-            <label htmlFor="wi-group" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
+            <label htmlFor="wi-group" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
               Nhóm công việc
             </label>
             <select
               id="wi-group"
               value={groupId}
               onChange={(e) => setGroupId(e.target.value)}
-              className="w-full rounded-xl px-3 py-2 text-[13.5px] border bg-white/80 dark:bg-slate-900/70"
+              className="w-full rounded-xl px-3.5 py-2.5 text-[1rem] border bg-white/85 dark:bg-slate-900/75"
               style={{ borderColor: 'var(--line-strong)' }}
             >
               {activeGroups.map((g) => (
@@ -483,7 +483,7 @@ export function WorkItemModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="wi-date" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
+            <label htmlFor="wi-date" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
               Ngày đến hạn {kind === 'reminder' || freq !== 'none' ? '*' : '(tùy chọn)'}
             </label>
             <input
@@ -491,21 +491,21 @@ export function WorkItemModal({
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="w-full rounded-xl px-3 py-2 text-[13.5px] border bg-white/80 dark:bg-slate-900/70 tabular-nums"
+              className="w-full rounded-xl px-3.5 py-2.5 text-[1rem] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
               style={{ borderColor: 'var(--line-strong)' }}
             />
           </div>
 
           <div>
-            <label htmlFor="wi-time" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-              Giờ đến hạn (giờ thiết bị)
+            <label htmlFor="wi-time" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+              Giờ đến hạn
             </label>
             <input
               id="wi-time"
               type="time"
               value={dueTime}
               onChange={(e) => setDueTime(e.target.value)}
-              className="w-full rounded-xl px-3 py-2 text-[13.5px] border bg-white/80 dark:bg-slate-900/70 tabular-nums"
+              className="w-full rounded-xl px-3.5 py-2.5 text-[1rem] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
               style={{ borderColor: 'var(--line-strong)' }}
             />
           </div>

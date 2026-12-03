@@ -8,9 +8,31 @@ interface ModalDialogProps {
   children: ReactNode;
 }
 
+let cachedDisplayTransitionSupport: boolean | undefined;
+
+function canTransitionDisplay(): boolean {
+  if (cachedDisplayTransitionSupport !== undefined) return cachedDisplayTransitionSupport;
+  if (typeof window === 'undefined' || !window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  cachedDisplayTransitionSupport = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return cachedDisplayTransitionSupport;
+}
+
+function supportsTopLayerExit(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.CSS?.supports?.('overlay', 'auto')) && canTransitionDisplay();
+}
+
 /**
  * Native <dialog> modal following Modern Web Guidance:
  * - Uses showModal() for built-in top layer, focus containment, Esc, and focus restoration
+ * - Animates entry/exit smoothly via @starting-style, overlay, allow-discrete + data-closing fallback
  * - Supports closedby="any" with pointerdown/pointerup geometry fallback for Safari
  */
 export function ModalDialog({ open, onClose, titleId, wide = false, children }: ModalDialogProps) {
@@ -19,10 +41,36 @@ export function ModalDialog({ open, onClose, titleId, wide = false, children }: 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) {
-      el.showModal();
-    } else if (!open && el.open) {
-      el.close();
+
+    if (open) {
+      el.removeAttribute('data-closing');
+      if (!el.open) {
+        el.showModal();
+      }
+      return;
+    }
+
+    if (el.open) {
+      if (supportsTopLayerExit()) {
+        el.close();
+      } else {
+        el.setAttribute('data-closing', '');
+        const anims = typeof el.getAnimations === 'function' ? el.getAnimations({ subtree: true }) : [];
+        if (anims.length === 0) {
+          el.removeAttribute('data-closing');
+          el.close();
+        } else {
+          void Promise.race([
+            Promise.allSettled(anims.map((a) => a.finished)),
+            new Promise((r) => setTimeout(r, 260)),
+          ]).then(() => {
+            if (el.hasAttribute('data-closing')) {
+              el.removeAttribute('data-closing');
+              if (el.open) el.close();
+            }
+          });
+        }
+      }
     }
   }, [open]);
 
@@ -31,6 +79,7 @@ export function ModalDialog({ open, onClose, titleId, wide = false, children }: 
     if (!el) return;
 
     const handleClose = () => {
+      el.removeAttribute('data-closing');
       el.returnValue = '';
       onClose();
     };
@@ -72,7 +121,7 @@ export function ModalDialog({ open, onClose, titleId, wide = false, children }: 
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       {open ? (
-        <div className="glass-panel-strong rounded-[24px] p-6 max-h-[calc(100dvh-32px)] overflow-y-auto">
+        <div className="glass-panel-strong rounded-[24px] p-6 sm:p-7 max-h-[calc(100dvh-32px)] overflow-y-auto">
           {children}
         </div>
       ) : null}

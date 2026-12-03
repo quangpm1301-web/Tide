@@ -581,17 +581,15 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
       {/* Header & Month Switcher */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-title font-extrabold text-[32px] md:text-[38px] tracking-[-0.045em] leading-none">
-            Finance
-          </h1>
-          <p className="text-[13.5px] mt-1.5" style={{ color: 'var(--muted)' }}>
+          <h1 className="tide-page-title">Finance</h1>
+          <p className="text-[0.9375rem] mt-1.5" style={{ color: 'var(--muted)' }}>
             Theo dõi quỹ, thu chi và tiết kiệm theo tháng.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex items-center gap-1 px-1.5 py-1 rounded-full glass-panel border"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full glass-panel border"
             style={{ borderColor: 'var(--line-strong)' }}
           >
             <button
@@ -602,7 +600,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-2 text-[13px] font-semibold tabular-nums min-w-[110px] text-center">
+            <span className="px-2 text-[0.9375rem] font-semibold tabular-nums min-w-[120px] text-center">
               {formatMonthLabel(yearMonth)}
             </span>
             <button
@@ -618,7 +616,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           <button
             type="button"
             onClick={() => setYearMonth(currentYearMonth())}
-            className="px-3.5 py-2 rounded-full text-[12.5px] font-semibold border glass-panel cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+            className="px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold border glass-panel cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
             style={{ borderColor: 'var(--line-strong)' }}
           >
             Tháng này
@@ -627,10 +625,10 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           <button
             type="button"
             onClick={() => openCreateTx('expense')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[1rem] font-semibold cursor-pointer shadow-sm"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-[18px] h-[18px]" />
             Ghi giao dịch
           </button>
         </div>
@@ -656,7 +654,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             aria-selected={tab === t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className="px-4 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
               tab === t.id
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -670,7 +668,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
       {/* TAB 1: OVERVIEW */}
       {tab === 'overview' && (
-        <div className="space-y-5">
+        <div key="fin-overview" className="space-y-5 tide-view-enter">
           {/* 4 Color-Blocked KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             <div
@@ -912,7 +910,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
       {/* TAB 2: MONTHLY PLAN & BUDGETS */}
       {tab === 'monthly' && (
-        <div className="space-y-5">
+        <div key="fin-monthly" className="space-y-5 tide-view-enter">
           {/* Monthly Ratio Card */}
           <div className="rounded-3xl p-5 glass-panel-strong grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -1067,7 +1065,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
       {/* TAB 3: FUNDS & LEDGER */}
       {tab === 'funds' && (
-        <div className="space-y-5">
+        <div key="fin-funds" className="space-y-5 tide-view-enter">
           {/* Funds Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">

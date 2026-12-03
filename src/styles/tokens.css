@@ -1,8 +1,24 @@
 :root {
   color-scheme: light dark;
 
-  --font-title: 'Montserrat', 'Inter', system-ui, sans-serif;
-  --font-body: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+  /* Unified modern rounded sans-serif with complete Vietnamese diacritics */
+  --font-title: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+
+  /* Shared rem typography scale */
+  --text-xs: 0.8125rem;      /* 13px — subtle tags, compact badges */
+  --text-sm: 0.875rem;       /* 14px — secondary text, dates, counts, empty states */
+  --text-base: 1rem;         /* 16px — body content, inputs, primary buttons, tabs */
+  --text-item: 1.0625rem;    /* 17px — task names, group headings */
+  --text-nav: 1.125rem;      /* 18px — desktop sidebar navigation labels */
+  --text-h2: 1.375rem;       /* 22px — section headings */
+  --text-page: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);    /* 28–34px */
+  --text-day-num: clamp(2.125rem, 1.85rem + 1vw, 2.625rem); /* 34–42px */
+
+  /* Shared motion tokens */
+  --motion-fast: 150ms;
+  --motion-base: 185ms;
+  --motion-drawer: 220ms;
   --ease-tide: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* User-controlled glass sliders (updated live via documentElement.style) */
@@ -10,19 +26,19 @@
   --glass-blur: 10px;
   --ocean-night: 0;
 
-  /* Day Ocean Palette */
+  /* Day Ocean Palette (high legibility on light frosted glass) */
   --ink: #0a1820;
-  --muted: #284252;
+  --muted: #243f4f;
   --line: rgb(10 24 32 / 0.14);
   --line-strong: rgb(10 24 32 / 0.24);
   --paper: #ffffff;
-  --soft: rgb(255 255 255 / 0.78);
+  --soft: rgb(255 255 255 / 0.82);
   --active-pill-bg: #0f1d24;
   --active-pill-ink: #ffffff;
 
-  --glass-surface: rgb(255 255 255 / clamp(0.68, calc(var(--glass-opacity) + 0.14), 0.94));
-  --glass-surface-strong: rgb(255 255 255 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
-  --glass-sidebar: rgb(250 253 254 / clamp(0.74, calc(var(--glass-opacity) + 0.2), 0.94));
+  --glass-surface: rgb(255 255 255 / clamp(0.72, calc(var(--glass-opacity) + 0.18), 0.95));
+  --glass-surface-strong: rgb(255 255 255 / clamp(0.88, calc(var(--glass-opacity) + 0.32), 0.98));
+  --glass-sidebar: rgb(250 253 254 / clamp(0.78, calc(var(--glass-opacity) + 0.22), 0.96));
   --glass-scrim: rgb(246 251 253 / clamp(0.42, calc(var(--glass-opacity) * 0.9), 0.82));
 
   --accent-cobalt: #2563eb;
@@ -42,18 +58,18 @@
 :root[data-theme='night'] {
   color-scheme: dark;
 
-  --ink: #f1f8fc;
-  --muted: #c2d7e5;
+  --ink: #f2f8fc;
+  --muted: #c6dce9;
   --line: rgb(206 232 246 / 0.2);
   --line-strong: rgb(206 232 246 / 0.34);
   --paper: #102436;
-  --soft: rgb(16 37 56 / 0.76);
-  --active-pill-bg: #f1f8fc;
+  --soft: rgb(16 37 56 / 0.8);
+  --active-pill-bg: #f2f8fc;
   --active-pill-ink: #0b1929;
 
-  --glass-surface: rgb(13 30 47 / clamp(0.56, var(--glass-opacity), 0.9));
-  --glass-surface-strong: rgb(11 26 42 / clamp(0.86, calc(var(--glass-opacity) + 0.26), 0.97));
-  --glass-sidebar: rgb(10 24 39 / clamp(0.74, calc(var(--glass-opacity) + 0.2), 0.94));
+  --glass-surface: rgb(13 30 47 / clamp(0.62, calc(var(--glass-opacity) + 0.08), 0.92));
+  --glass-surface-strong: rgb(11 26 42 / clamp(0.88, calc(var(--glass-opacity) + 0.28), 0.98));
+  --glass-sidebar: rgb(10 24 39 / clamp(0.78, calc(var(--glass-opacity) + 0.22), 0.95));
   --glass-scrim: rgb(7 18 30 / clamp(0.38, calc(var(--glass-opacity) * 0.75), 0.76));
 
   --accent-cobalt: #60a5fa;
@@ -72,20 +88,28 @@
   box-sizing: border-box;
 }
 
+html {
+  font-size: 16px;
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.5;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 button,
 input,
 select,
 textarea {
+  font-family: inherit;
   color: inherit;
 }
 
@@ -94,6 +118,32 @@ textarea {
 }
 
 .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reusable semantic typography utilities */
+.tide-page-title {
+  font-family: var(--font-title);
+  font-size: var(--text-page);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.tide-section-title {
+  font-family: var(--font-title);
+  font-size: var(--text-h2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.tide-day-number {
+  font-family: var(--font-title);
+  font-size: var(--text-day-num);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -119,21 +169,111 @@ textarea {
   border-right: 1px solid var(--line);
 }
 
-/* Native <dialog> best practices (Modern Web Guidance) */
+/* Compositor-only gentle view & tab reveal (150-185ms, respects reduced motion) */
+@keyframes tide-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tide-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tide-toast-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tide-drawer-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.tide-view-enter {
+  animation: tide-fade-in var(--motion-base) var(--ease-tide) both;
+}
+
+.tide-toast-enter {
+  animation: tide-fade-in var(--motion-fast) var(--ease-tide) both;
+}
+
+.tide-drawer-backdrop {
+  animation: tide-fade-in var(--motion-drawer) var(--ease-tide) both;
+}
+
+.tide-drawer-panel {
+  animation: tide-fade-in var(--motion-fast) var(--ease-tide) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .tide-view-enter {
+    animation-name: tide-rise-in;
+  }
+  :root:not([data-motion='reduced']) .tide-toast-enter {
+    animation-name: tide-toast-pop;
+  }
+  :root:not([data-motion='reduced']) .tide-drawer-panel {
+    animation: tide-drawer-slide var(--motion-drawer) var(--ease-tide) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tide-view-enter,
+  .tide-toast-enter,
+  .tide-drawer-backdrop,
+  .tide-drawer-panel {
+    animation-duration: 0.01ms;
+  }
+}
+
+:root[data-motion='reduced'] .tide-view-enter,
+:root[data-motion='reduced'] .tide-toast-enter,
+:root[data-motion='reduced'] .tide-drawer-backdrop,
+:root[data-motion='reduced'] .tide-drawer-panel {
+  animation-duration: 0.01ms;
+}
+
+/* Native <dialog> with Modern Web Guidance top-layer entry/exit animation */
 dialog.tide-dialog {
   padding: 0;
   border: none;
   background: transparent;
   color: var(--ink);
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(580px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   width: 100%;
   margin: auto;
   overflow: visible;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-tide);
+  transition-behavior: allow-discrete;
 }
 
 dialog.tide-dialog.tide-dialog-wide {
-  max-width: min(740px, calc(100vw - 24px));
+  max-width: min(760px, calc(100vw - 24px));
 }
 
 dialog.tide-dialog:modal {
@@ -141,10 +281,62 @@ dialog.tide-dialog:modal {
 }
 
 dialog.tide-dialog::backdrop {
-  background: rgb(8 21 32 / 0.42);
-  backdrop-filter: blur(4px);
+  background: rgb(8 21 32 / 0);
+  backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-tide);
+  transition-behavior: allow-discrete;
+}
+
+dialog.tide-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.tide-dialog[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+dialog.tide-dialog[open]:where(:not([data-closing]))::backdrop {
+  background: rgb(8 21 32 / 0.42);
+  backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  dialog.tide-dialog[open]:where(:not([data-closing]))::backdrop {
+    background: rgb(8 21 32 / 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) dialog.tide-dialog {
+    transform: translateY(8px) scale(0.985);
+  }
+  :root:not([data-motion='reduced']) dialog.tide-dialog[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+  }
+  @starting-style {
+    :root:not([data-motion='reduced']) dialog.tide-dialog[open]:where(:not([data-closing])) {
+      transform: translateY(8px) scale(0.985);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.tide-dialog,
+  dialog.tide-dialog::backdrop {
+    transition-duration: 75ms;
+  }
+}
+
+:root[data-motion='reduced'] dialog.tide-dialog,
+:root[data-motion='reduced'] dialog.tide-dialog::backdrop {
+  transition-duration: 75ms;
 }
 
 /* Focus ring accessibility — hug outer rounded borders cleanly */
@@ -168,21 +360,10 @@ select:not(.tide-bare-input):focus-visible {
 }
 
 .tide-focus-shell {
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 .tide-focus-shell:focus-within {
   border-color: var(--accent-teal) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-teal) 26%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
 }

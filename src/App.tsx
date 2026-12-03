@@ -224,10 +224,12 @@ export function App() {
       syncing={syncing}
       onOpenSyncModal={() => setSyncModalOpen(true)}
     >
+      {/* Floating Notice Toast — never shifts page layout */}
       {notice && (
         <div
           role="status"
-          className="mb-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl glass-panel-strong text-[13px] font-medium"
+          aria-live="polite"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-panel-strong text-[0.9375rem] font-medium shadow-lg max-w-[min(520px,calc(100vw-24px))] tide-toast-enter"
           style={
             notice.tone === 'error'
               ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
@@ -239,62 +241,65 @@ export function App() {
             type="button"
             onClick={clearNotice}
             aria-label="Đóng thông báo"
-            className="p-1 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer shrink-0"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {activeSection === 'planner' && (
-        <PlannerPage
-          db={db}
-          preferences={preferences}
-          deviceSettings={device}
-          taskGroups={taskGroups}
-          workItems={workItems}
-          exceptions={workItemExceptions}
-        />
-      )}
+      {/* Active View Container — gentle 185ms fade without touching continuous Ocean background */}
+      <div key={activeSection} className="tide-view-enter">
+        {activeSection === 'planner' && (
+          <PlannerPage
+            db={db}
+            preferences={preferences}
+            deviceSettings={device}
+            taskGroups={taskGroups}
+            workItems={workItems}
+            exceptions={workItemExceptions}
+          />
+        )}
 
-      {activeSection === 'quick-notes' && (
-        <QuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
-      )}
+        {activeSection === 'quick-notes' && (
+          <QuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
+        )}
 
-      {activeSection === 'projects' && (
-        <ProjectsPage
-          db={db}
-          projects={projects}
-          projectNodes={projectNodes}
-          motionEnabled={device.motionEnabled}
-        />
-      )}
+        {activeSection === 'projects' && (
+          <ProjectsPage
+            db={db}
+            projects={projects}
+            projectNodes={projectNodes}
+            motionEnabled={device.motionEnabled}
+          />
+        )}
 
-      {activeSection === 'finance' && (
-        <FinancePage
-          db={db}
-          funds={financeFunds}
-          transactions={financeTransactions}
-          budgets={financeMonthlyBudgets}
-        />
-      )}
+        {activeSection === 'finance' && (
+          <FinancePage
+            db={db}
+            funds={financeFunds}
+            transactions={financeTransactions}
+            budgets={financeMonthlyBudgets}
+          />
+        )}
 
-      {activeSection === 'relax' && (
-        <RelaxPage db={db} preferences={preferences} deviceSettings={device} />
-      )}
+        {activeSection === 'relax' && (
+          <RelaxPage db={db} preferences={preferences} deviceSettings={device} />
+        )}
 
-      {activeSection === 'trash' && (
-        <TrashPage
-          db={db}
-          taskGroups={taskGroups}
-          workItems={workItems}
-          noteGroups={noteGroups}
-          quickNotes={quickNotes}
-          projects={projects}
-          projectNodes={projectNodes}
-          financeTransactions={financeTransactions}
-        />
-      )}
+        {activeSection === 'trash' && (
+          <TrashPage
+            db={db}
+            taskGroups={taskGroups}
+            workItems={workItems}
+            noteGroups={noteGroups}
+            quickNotes={quickNotes}
+            projects={projects}
+            projectNodes={projectNodes}
+            financeTransactions={financeTransactions}
+          />
+        )}
+      </div>
 
       <SettingsModal
         db={db}

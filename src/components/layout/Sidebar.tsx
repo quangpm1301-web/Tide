@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -19,11 +19,11 @@ import type { DeviceSettings } from '../../types/models';
 
 export function TideLogo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5 select-none">
+    <div className="flex items-center gap-3 select-none">
       {/* Geometric 2x2 Ocean Glyph: wave, sun, sail, droplet */}
       <svg
-        width="26"
-        height="26"
+        width="28"
+        height="28"
         viewBox="0 0 26 26"
         fill="none"
         aria-hidden="true"
@@ -38,7 +38,7 @@ export function TideLogo({ compact = false }: { compact?: boolean }) {
         />
       </svg>
       {!compact && (
-        <span className="font-title font-extrabold text-[26px] tracking-[-0.045em] leading-none">
+        <span className="font-title font-extrabold text-[1.75rem] tracking-[-0.04em] leading-none">
           Tide
         </span>
       )}
@@ -59,6 +59,15 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
 
   const collapsed = deviceSettings.sidebarCollapsed;
 
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileDrawerOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileDrawerOpen, setMobileDrawerOpen]);
+
   const toggleCollapse = async () => {
     await db.deviceSettings.put({
       ...deviceSettings,
@@ -72,32 +81,33 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
     try {
       await createQuickNote(db, trimmed);
       setQuickCapture('');
-      showNotice('success', 'Đã lưu nhanh vào Quick Note (Ý tưởng).');
+      showNotice('success', 'Đã lưu nhanh vào Quick Note.');
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : 'Không thể lưu ghi chú.');
     }
   };
 
-  const mainNav: { id: NavSection; label: string; icon: typeof CalendarDays; ready: boolean; badge?: string }[] = [
-    { id: 'planner', label: 'Kế hoạch', icon: CalendarDays, ready: true },
-    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen, ready: true },
-    { id: 'projects', label: 'Project', icon: FolderKanban, ready: true },
-    { id: 'finance', label: 'Finance', icon: Wallet, ready: true },
-    { id: 'relax', label: 'Relax', icon: Waves, ready: true },
+  const mainNav: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
+    { id: 'planner', label: 'Kế hoạch', icon: CalendarDays },
+    { id: 'quick-notes', label: 'Quick Note', icon: NotebookPen },
+    { id: 'projects', label: 'Project', icon: FolderKanban },
+    { id: 'finance', label: 'Finance', icon: Wallet },
+    { id: 'relax', label: 'Relax', icon: Waves },
   ];
 
   const renderContent = (isMobile: boolean) => {
     const isCompact = !isMobile && collapsed;
     return (
-      <div className="flex flex-col h-full px-3.5 py-5">
+      <div className="flex flex-col h-full px-4 py-5 overflow-y-auto">
         <div className="flex items-center justify-between px-1.5 mb-7">
           <TideLogo compact={isCompact} />
           {isMobile && (
             <button
               type="button"
+              autoFocus
               onClick={() => setMobileDrawerOpen(false)}
               aria-label="Đóng menu"
-              className="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+              className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -105,12 +115,15 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
         </div>
 
         {!isCompact && (
-          <div className="px-2.5 mb-2 text-[10px] font-semibold tracking-[0.13em] uppercase opacity-55">
+          <div
+            className="px-3 mb-2.5 text-[0.75rem] font-semibold tracking-[0.12em] uppercase"
+            style={{ color: 'var(--muted)' }}
+          >
             Workspace
           </div>
         )}
 
-        <nav aria-label="Điều hướng chính" className="space-y-1">
+        <nav aria-label="Điều hướng chính" className="space-y-1.5">
           {mainNav.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -121,10 +134,12 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                 onClick={() => setActiveSection(item.id)}
                 title={isCompact ? item.label : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all cursor-pointer ${
+                className={`w-full flex items-center ${
+                  isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
+                } py-3 rounded-2xl text-[1.125rem] leading-snug transition-colors cursor-pointer ${
                   active
-                    ? 'shadow-sm font-semibold'
-                    : 'hover:bg-black/[0.045] dark:hover:bg-white/[0.06] opacity-85 hover:opacity-100'
+                    ? 'shadow-sm font-[650]'
+                    : 'font-semibold opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
                 }`}
                 style={
                   active
@@ -132,17 +147,8 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                     : undefined
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                {!isCompact && (
-                  <>
-                    <span className="truncate flex-1 text-left">{item.label}</span>
-                    {!item.ready && item.badge && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-current/20 opacity-55">
-                        {item.badge}
-                      </span>
-                    )}
-                  </>
-                )}
+                <Icon className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
+                {!isCompact && <span className="truncate flex-1 text-left">{item.label}</span>}
               </button>
             );
           })}
@@ -150,16 +156,18 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
 
         <div className="my-5 border-t" style={{ borderColor: 'var(--line)' }} />
 
-        <nav aria-label="Tiện ích" className="space-y-1">
+        <nav aria-label="Tiện ích" className="space-y-1.5">
           <button
             type="button"
             onClick={() => setActiveSection('trash')}
             title={isCompact ? 'Thùng rác' : undefined}
             aria-current={activeSection === 'trash' ? 'page' : undefined}
-            className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all cursor-pointer ${
+            className={`w-full flex items-center ${
+              isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
+            } py-3 rounded-2xl text-[1.125rem] leading-snug transition-colors cursor-pointer ${
               activeSection === 'trash'
-                ? 'shadow-sm font-semibold'
-                : 'hover:bg-black/[0.045] dark:hover:bg-white/[0.06] opacity-85 hover:opacity-100'
+                ? 'shadow-sm font-[650]'
+                : 'font-semibold opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
             }`}
             style={
               activeSection === 'trash'
@@ -167,12 +175,12 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                 : undefined
             }
           >
-            <Trash2 className="w-4 h-4 shrink-0" />
+            <Trash2 className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
             {!isCompact && (
               <>
-                <span className="flex-1 text-left">Thùng rác</span>
+                <span className="flex-1 text-left truncate">Thùng rác</span>
                 {trashCount > 0 && (
-                  <span className="tabular-nums text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/15">
+                  <span className="tabular-nums text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full bg-black/10 dark:bg-white/15">
                     {trashCount}
                   </span>
                 )}
@@ -183,24 +191,26 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
           <button
             type="button"
             onClick={() => openSettings('appearance')}
-            title={isCompact ? 'Cài đặt & Sao lưu' : undefined}
-            className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all cursor-pointer hover:bg-black/[0.045] dark:hover:bg-white/[0.06] opacity-85 hover:opacity-100"
+            title={isCompact ? 'Cài đặt' : undefined}
+            className={`w-full flex items-center ${
+              isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
+            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer opacity-90 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07]`}
           >
-            <Settings className="w-4 h-4 shrink-0" />
-            {!isCompact && <span className="flex-1 text-left">Cài đặt & Sao lưu</span>}
+            <Settings className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
+            {!isCompact && <span className="flex-1 text-left truncate">Cài đặt</span>}
           </button>
         </nav>
 
-        <div className="mt-auto pt-4 space-y-2.5">
+        <div className="mt-auto pt-5 space-y-2.5">
           {!isCompact && (
             <div
-              className="rounded-2xl p-2.5 border space-y-1.5 tide-focus-shell"
+              className="rounded-2xl p-3 border space-y-2 tide-focus-shell"
               style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
             >
               <div className="flex items-center justify-between px-0.5">
                 <label
                   htmlFor={isMobile ? 'quick-capture-mobile' : 'quick-capture-desktop'}
-                  className="text-[11px] font-semibold uppercase tracking-[0.09em]"
+                  className="text-[0.8125rem] font-semibold"
                   style={{ color: 'var(--muted)' }}
                 >
                   Quick note
@@ -210,10 +220,10 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                     type="button"
                     onClick={() => void handleSidebarCapture()}
                     aria-label="Lưu ghi chú nhanh"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer"
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
-                    <Send className="w-2.5 h-2.5" />
+                    <Send className="w-3 h-3" />
                     Lưu
                   </button>
                 )}
@@ -230,7 +240,7 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
                   }
                 }}
                 placeholder="Đang nghĩ gì? Gõ ở đây..."
-                className="w-full text-[12.5px] bg-transparent outline-none resize-none leading-snug tide-bare-input"
+                className="w-full text-[0.9375rem] bg-transparent outline-none resize-none leading-snug tide-bare-input"
               />
             </div>
           )}
@@ -239,10 +249,10 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
             <button
               type="button"
               onClick={toggleCollapse}
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-medium opacity-70 hover:opacity-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[0.875rem] font-medium opacity-75 hover:opacity-100 hover:bg-black/[0.045] dark:hover:bg-white/[0.07] cursor-pointer"
             >
               {collapsed ? (
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-5 h-5" />
               ) : (
                 <>
                   <ChevronLeft className="w-4 h-4" />
@@ -260,22 +270,27 @@ export function Sidebar({ db, deviceSettings, trashCount }: SidebarProps) {
     <>
       {/* Desktop Sticky Sidebar */}
       <aside
-        className={`hidden md:block shrink-0 h-dvh sticky top-0 glass-sidebar transition-[width] duration-300 ${
-          collapsed ? 'w-[72px]' : 'w-[236px]'
+        className={`hidden md:block shrink-0 h-dvh sticky top-0 glass-sidebar transition-[width] duration-200 ${
+          collapsed ? 'w-[76px]' : 'w-[264px]'
         }`}
       >
         {renderContent(false)}
       </aside>
 
-      {/* Mobile Off-Canvas Drawer (<= 768px) */}
+      {/* Mobile Sliding Off-Canvas Drawer (<= 768px) */}
       {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-40 md:hidden flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng"
+          className="fixed inset-0 z-50 md:hidden flex"
+        >
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/45 backdrop-blur-[3px] tide-drawer-backdrop"
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[268px] max-w-[82vw] h-full glass-panel-strong">
+          <aside className="relative z-10 w-[288px] max-w-[84vw] h-full glass-panel-strong tide-drawer-panel shadow-2xl">
             {renderContent(true)}
           </aside>
         </div>

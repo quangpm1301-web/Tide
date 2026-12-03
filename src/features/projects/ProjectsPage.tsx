@@ -75,10 +75,8 @@ export function ProjectsPage({
     <div className="pb-24">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
-          <h1 className="font-title font-extrabold text-[32px] md:text-[36px] tracking-[-0.045em] leading-none">
-            Project
-          </h1>
-          <p className="text-[13.5px] mt-1.5" style={{ color: 'var(--muted)' }}>
+          <h1 className="tide-page-title">Project</h1>
+          <p className="text-[0.9375rem] mt-1.5" style={{ color: 'var(--muted)' }}>
             Tổ chức ý tưởng theo sơ đồ nhánh. Chọn một dự án để mở bảng vẽ.
           </p>
         </div>
@@ -95,14 +93,14 @@ export function ProjectsPage({
             role="tab"
             aria-selected={viewMode === 'orbit'}
             onClick={() => setViewMode('orbit')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
               viewMode === 'orbit'
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                 : { color: 'var(--muted)' }
             }
           >
-            <Orbit className="w-3.5 h-3.5" />
+            <Orbit className="w-4 h-4" />
             <span>Quỹ đạo</span>
           </button>
           <button
@@ -110,36 +108,38 @@ export function ProjectsPage({
             role="tab"
             aria-selected={viewMode === 'grid'}
             onClick={() => setViewMode('grid')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
               viewMode === 'grid'
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                 : { color: 'var(--muted)' }
             }
           >
-            <LayoutGrid className="w-3.5 h-3.5" />
+            <LayoutGrid className="w-4 h-4" />
             <span>Danh sách</span>
           </button>
         </div>
       </div>
 
       {viewMode === 'orbit' ? (
-        <OrbitUniverseView
-          projects={activeProjects}
-          projectNodes={projectNodes}
-          motionEnabled={motionEnabled}
-          onOpenProject={(id) => setOpenProjectId(id)}
-        />
+        <div key="proj-orbit" className="tide-view-enter">
+          <OrbitUniverseView
+            projects={activeProjects}
+            projectNodes={projectNodes}
+            motionEnabled={motionEnabled}
+            onOpenProject={(id) => setOpenProjectId(id)}
+          />
+        </div>
       ) : activeProjects.length === 0 ? (
-        <div className="rounded-3xl p-10 text-center glass-panel max-w-xl mx-auto">
+        <div key="proj-empty" className="rounded-3xl p-10 text-center glass-panel max-w-xl mx-auto tide-view-enter">
           <FolderKanban className="w-9 h-9 mx-auto mb-2 opacity-40" />
-          <div className="font-semibold text-[16px]">Chưa có dự án nào</div>
-          <div className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
+          <div className="font-semibold text-[1.0625rem]">Chưa có dự án nào</div>
+          <div className="text-[0.9375rem] mt-1" style={{ color: 'var(--muted)' }}>
             Nhập tên dự án ở thanh bên dưới để bắt đầu gieo nhánh ý tưởng đầu tiên.
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div key="proj-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 tide-view-enter">
           {activeProjects.map((proj) => {
             const pNodes = projectNodes.filter(
               (n) => n.projectId === proj.id && n.deletedAt === null
@@ -192,7 +192,7 @@ export function ProjectsPage({
       )}
 
       {/* Floating Bottom Quick-Capture Pill */}
-      <div className="fixed bottom-5 left-1/2 md:left-[calc(50%+118px)] -translate-x-1/2 z-30 w-[min(480px,calc(100vw-28px))]">
+      <div className="fixed bottom-5 left-1/2 md:left-[calc(50%+132px)] -translate-x-1/2 z-30 w-[min(500px,calc(100vw-28px))]">
         <div className="flex items-center gap-2 p-2 pl-4 rounded-full glass-panel-strong shadow-lg tide-focus-shell">
           <input
             type="text"
@@ -205,15 +205,15 @@ export function ProjectsPage({
               }
             }}
             placeholder="Một project đang nghĩ tới..."
-            className="flex-1 bg-transparent text-[13.5px] outline-none tide-bare-input"
+            className="flex-1 bg-transparent text-[1rem] outline-none tide-bare-input"
           />
           <button
             type="button"
             onClick={() => void handleCreateProject()}
-            className="inline-flex items-center gap-1 px-4 py-2 rounded-full text-[12.5px] font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer shrink-0"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             Tạo
           </button>
         </div>

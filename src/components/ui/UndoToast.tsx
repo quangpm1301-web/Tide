@@ -49,25 +49,25 @@ export function UndoToast({ db }: UndoToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full glass-panel-strong shadow-lg max-w-[calc(100vw-24px)]"
+      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-full glass-panel-strong shadow-lg max-w-[calc(100vw-24px)] tide-toast-enter"
     >
-      <span className="text-[13px] font-medium truncate">{activeUndo.label}</span>
+      <span className="text-[0.9375rem] font-medium truncate">{activeUndo.label}</span>
       <button
         type="button"
         onClick={() => void handleUndo()}
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12.5px] font-semibold cursor-pointer shrink-0 tabular-nums"
+        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[0.875rem] font-semibold cursor-pointer shrink-0 tabular-nums"
         style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
       >
-        <RotateCcw className="w-3.5 h-3.5" />
+        <RotateCcw className="w-4 h-4" />
         Hoàn tác ({remainingSec}s)
       </button>
       <button
         type="button"
         onClick={() => setActiveUndo(null)}
         aria-label="Đóng thông báo hoàn tác"
-        className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+        className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
       >
-        <X className="w-3.5 h-3.5" />
+        <X className="w-4 h-4" />
       </button>
     </div>
   );

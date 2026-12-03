@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Check,
   Moon,
+  MoreHorizontal,
+  Palette,
   Pencil,
   Plus,
   Sun,
@@ -55,7 +57,32 @@ export function OceanShelf({
   const [newGroupName, setNewGroupName] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editingGroupName, setEditingGroupName] = useState('');
+  const [menuGroupId, setMenuGroupId] = useState<string | null>(null);
   const [colorPickerGroupId, setColorPickerGroupId] = useState<string | null>(null);
+  const shelfRef = useRef<HTMLElement>(null);
+
+  // Close group action menu / color picker on Escape or outside click
+  useEffect(() => {
+    if (!menuGroupId && !colorPickerGroupId) return;
+    const onDown = (e: MouseEvent) => {
+      if (shelfRef.current && !shelfRef.current.contains(e.target as Node)) {
+        setMenuGroupId(null);
+        setColorPickerGroupId(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuGroupId(null);
+        setColorPickerGroupId(null);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuGroupId, colorPickerGroupId]);
 
   const today = todayLocalDate();
   const activeGroups = [...taskGroups]
@@ -158,9 +185,11 @@ export function OceanShelf({
     });
     await maybeEnqueueTaskGroup(db, nextA, false);
     await maybeEnqueueTaskGroup(db, nextB, false);
+    setMenuGroupId(null);
   };
 
   const handleDeleteGroup = async (group: TaskGroup) => {
+    setMenuGroupId(null);
     try {
       const undo = await deleteTaskGroupWithUndo(db, group.id);
       await maybeEnqueueDeleteTaskGroup(db, group.id, group.serverVersion, group.localRev + 1);
@@ -191,14 +220,15 @@ export function OceanShelf({
 
   return (
     <section
-      aria-label="Kệ công việc và lời nhắc"
-      className="relative overflow-hidden rounded-[22px] border shadow-sm mb-7"
+      ref={shelfRef}
+      aria-label="Danh mục công việc và lời nhắc"
+      className="relative overflow-hidden rounded-[24px] border shadow-sm lg:sticky lg:top-5"
       style={{
         borderColor: 'var(--line)',
         boxShadow: 'var(--shadow-soft)',
       }}
     >
-      {/* Crisp embedded Ocean Canvas backdrop inside the shelf card */}
+      {/* Embedded Ocean Canvas backdrop with calibrated readability scrim */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <OceanCanvas
           night={preferences.oceanNight}
@@ -210,20 +240,20 @@ export function OceanShelf({
           className="absolute inset-0"
           style={{
             background: preferences.oceanNight
-              ? 'linear-gradient(180deg, rgb(12 28 44 / 0.86) 0%, rgb(12 28 44 / 0.62) 55%, rgb(10 24 38 / 0.25) 100%)'
-              : 'linear-gradient(180deg, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.68) 54%, rgb(255 255 255 / 0.14) 100%)',
+              ? 'linear-gradient(180deg, rgb(11 26 42 / 0.92) 0%, rgb(11 26 42 / 0.84) 68%, rgb(10 24 38 / 0.52) 100%)'
+              : 'linear-gradient(180deg, rgb(255 255 255 / 0.94) 0%, rgb(255 255 255 / 0.86) 66%, rgb(245 251 253 / 0.44) 100%)',
           }}
         />
       </div>
 
-      <div className="relative z-10 p-4 md:p-5">
-        {/* Top Segmented Pill: Kho công việc | Reminder */}
+      <div className="relative z-10 p-4 sm:p-5">
+        {/* Top Segmented Pill: Công việc | Lời nhắc */}
         <div
           role="tablist"
-          aria-label="Chế độ kệ"
+          aria-label="Phân mục Kế hoạch"
           className="grid grid-cols-2 p-1 rounded-full border mb-5"
           style={{
-            background: preferences.oceanNight ? 'rgb(10 23 36 / 0.72)' : 'rgb(255 255 255 / 0.82)',
+            background: preferences.oceanNight ? 'rgb(10 23 36 / 0.78)' : 'rgb(255 255 255 / 0.88)',
             borderColor: 'var(--line)',
           }}
         >
@@ -232,42 +262,42 @@ export function OceanShelf({
             role="tab"
             aria-selected={shelfTab === 'tasks'}
             onClick={() => setShelfTab('tasks')}
-            className="py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer"
+            className="py-2.5 px-3 rounded-full text-[1rem] font-semibold transition-colors cursor-pointer"
             style={
               shelfTab === 'tasks'
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                 : { color: 'var(--muted)' }
             }
           >
-            Kho công việc
+            Công việc
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={shelfTab === 'reminders'}
             onClick={() => setShelfTab('reminders')}
-            className="py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer"
+            className="py-2.5 px-3 rounded-full text-[1rem] font-semibold transition-colors cursor-pointer"
             style={
               shelfTab === 'reminders'
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                 : { color: 'var(--muted)' }
             }
           >
-            Reminder
+            Lời nhắc
           </button>
         </div>
 
         {/* Shelf Body */}
         {shelfTab === 'tasks' ? (
-          <div className="space-y-1.5 min-h-[168px]">
-            <div className="flex items-center justify-between px-1 mb-2">
+          <div key="shelf-tasks" className="space-y-1.5 min-h-[220px] tide-view-enter">
+            <div className="flex items-center justify-between px-1 mb-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedTaskGroupId(null)}
-                className={`text-[12px] font-semibold px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                className={`text-[0.875rem] font-semibold px-3 py-1.5 rounded-full cursor-pointer transition-colors ${
                   selectedTaskGroupId === null
                     ? 'bg-black/10 dark:bg-white/15'
-                    : 'opacity-70 hover:opacity-100'
+                    : 'opacity-75 hover:opacity-100'
                 }`}
               >
                 Tất cả ({activeTasks.filter((t) => !t.completed).length})
@@ -276,15 +306,15 @@ export function OceanShelf({
               <button
                 type="button"
                 onClick={() => setAddingGroup((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] font-semibold px-2.5 py-1 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold px-3 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
                 Thêm nhóm
               </button>
             </div>
 
             {addingGroup && (
-              <div className="flex items-center gap-2 px-1 pb-2">
+              <div className="flex items-center gap-2 px-1 pb-2.5">
                 <input
                   type="text"
                   value={newGroupName}
@@ -300,13 +330,13 @@ export function OceanShelf({
                   }}
                   placeholder="Tên nhóm mới..."
                   autoFocus
-                  className="flex-1 rounded-xl px-3 py-1.5 text-[13px] border bg-white/85 dark:bg-slate-900/80"
+                  className="flex-1 min-w-0 rounded-xl px-3.5 py-2 text-[1rem] border bg-white/90 dark:bg-slate-900/85"
                   style={{ borderColor: 'var(--line-strong)' }}
                 />
                 <button
                   type="button"
                   onClick={() => void handleCreateGroup()}
-                  className="px-3 py-1.5 rounded-xl text-[12px] font-semibold cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-[0.9375rem] font-semibold cursor-pointer shrink-0"
                   style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                 >
                   Lưu
@@ -318,7 +348,7 @@ export function OceanShelf({
                     setNewGroupName('');
                   }}
                   aria-label="Hủy tạo nhóm"
-                  className="p-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                  className="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -332,34 +362,31 @@ export function OceanShelf({
                 ).length;
                 const selected = selectedTaskGroupId === group.id;
                 const isEditing = editingGroupId === group.id;
+                const menuOpen = menuGroupId === group.id;
 
                 return (
                   <li key={group.id} className="relative">
                     <div
-                      className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl transition-colors ${
+                      className={`group flex items-center gap-2.5 px-3 py-2 rounded-2xl transition-colors ${
                         selected
-                          ? 'bg-white/75 dark:bg-slate-900/70 shadow-xs'
-                          : 'hover:bg-white/45 dark:hover:bg-slate-900/40'
+                          ? 'bg-white/85 dark:bg-slate-900/80 shadow-xs'
+                          : 'hover:bg-white/55 dark:hover:bg-slate-900/45'
                       }`}
                     >
-                      {/* Color Halo Dot -> Stage Color Picker */}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setColorPickerGroupId((id) => (id === group.id ? null : group.id))
-                        }
-                        aria-label={`Đổi màu nhóm ${group.name}`}
-                        className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                      {/* Color Halo Dot */}
+                      <span
+                        className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                         style={{ backgroundColor: `${group.color}28` }}
+                        aria-hidden="true"
                       >
                         <span
                           className="w-2.5 h-2.5 rounded-full"
                           style={{ backgroundColor: group.color }}
                         />
-                      </button>
+                      </span>
 
                       {isEditing ? (
-                        <div className="flex-1 flex items-center gap-1.5">
+                        <div className="flex-1 flex items-center gap-1.5 min-w-0">
                           <input
                             type="text"
                             value={editingGroupName}
@@ -373,16 +400,16 @@ export function OceanShelf({
                               }
                             }}
                             autoFocus
-                            className="flex-1 rounded-lg px-2 py-0.5 text-[13px] border bg-white/90 dark:bg-slate-900/90"
+                            className="flex-1 min-w-0 rounded-lg px-2.5 py-1 text-[1rem] border bg-white/95 dark:bg-slate-900/95"
                             style={{ borderColor: 'var(--line-strong)' }}
                           />
                           <button
                             type="button"
                             onClick={() => void handleRenameGroup(group)}
                             aria-label="Lưu tên nhóm"
-                            className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                            className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
                           >
-                            <Check className="w-3.5 h-3.5" />
+                            <Check className="w-4 h-4" />
                           </button>
                         </div>
                       ) : (
@@ -391,74 +418,116 @@ export function OceanShelf({
                           onClick={() =>
                             setSelectedTaskGroupId(selected ? null : group.id)
                           }
-                          className="flex-1 flex items-center gap-2 text-left text-[13.5px] font-medium cursor-pointer min-w-0"
+                          className="flex-1 flex items-center gap-2 text-left text-[1.0625rem] font-semibold cursor-pointer min-w-0 py-0.5"
                         >
                           <span className="truncate">{group.name}</span>
-                          {group.isDefault && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full opacity-55 border border-current/20">
-                              Mặc định
-                            </span>
-                          )}
-                          <span className="tabular-nums text-[12px] opacity-60">· {count}</span>
+                          <span
+                            className="tabular-nums text-[0.875rem] font-medium shrink-0"
+                            style={{ color: 'var(--muted)' }}
+                          >
+                            · {count}
+                          </span>
                         </button>
                       )}
 
-                      {/* Accessible keyboard/button actions (no drag-only or hover-only gate!) */}
+                      {/* Low-prominence Per-Group Menu Trigger (keyboard & touch accessible) */}
                       {!isEditing && (
-                        <div className="flex items-center gap-0.5 opacity-80 focus-within:opacity-100">
-                          <button
-                            type="button"
-                            onClick={() => void handleReorderGroup(idx, -1)}
-                            disabled={idx === 0}
-                            aria-label={`Di chuyển nhóm ${group.name} lên`}
-                            className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleReorderGroup(idx, 1)}
-                            disabled={idx === activeGroups.length - 1}
-                            aria-label={`Di chuyển nhóm ${group.name} xuống`}
-                            className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingGroupId(group.id);
-                              setEditingGroupName(group.name);
-                            }}
-                            aria-label={`Đổi tên nhóm ${group.name}`}
-                            className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          {!group.isDefault && (
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteGroup(group)}
-                              aria-label={`Xóa nhóm ${group.name}`}
-                              className="p-1 rounded-lg hover:bg-red-500/15 text-red-600 dark:text-red-400 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setColorPickerGroupId(null);
+                            setMenuGroupId(menuOpen ? null : group.id);
+                          }}
+                          aria-label={`Tùy chọn nhóm ${group.name}`}
+                          aria-expanded={menuOpen}
+                          aria-haspopup="menu"
+                          className={`p-1.5 rounded-xl transition-opacity cursor-pointer shrink-0 hover:bg-black/10 dark:hover:bg-white/12 ${
+                            menuOpen
+                              ? 'opacity-100 bg-black/8 dark:bg-white/12'
+                              : 'opacity-45 group-hover:opacity-90 focus-visible:opacity-100'
+                          }`}
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
                       )}
                     </div>
 
+                    {/* Per-Group Action Menu */}
+                    {menuOpen && (
+                      <div
+                        role="menu"
+                        aria-label={`Hành động cho nhóm ${group.name}`}
+                        className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-panel-strong z-30 shadow-lg space-y-0.5 tide-view-enter"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuGroupId(null);
+                            setColorPickerGroupId(group.id);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                        >
+                          <Palette className="w-4 h-4 opacity-75" />
+                          Đổi màu nhóm
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuGroupId(null);
+                            setEditingGroupId(group.id);
+                            setEditingGroupName(group.name);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                        >
+                          <Pencil className="w-4 h-4 opacity-75" />
+                          Đổi tên
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={idx === 0}
+                          onClick={() => void handleReorderGroup(idx, -1)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
+                        >
+                          <ArrowUp className="w-4 h-4 opacity-75" />
+                          Di chuyển lên
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={idx === activeGroups.length - 1}
+                          onClick={() => void handleReorderGroup(idx, 1)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
+                        >
+                          <ArrowDown className="w-4 h-4 opacity-75" />
+                          Di chuyển xuống
+                        </button>
+                        {!group.isDefault && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => void handleDeleteGroup(group)}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer text-left"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            Xóa nhóm
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* 14-Swatch + Custom Stage Color Picker */}
                     {colorPickerGroupId === group.id && (
-                      <div className="mt-1.5 ml-7 p-2.5 rounded-2xl glass-panel-strong inline-flex flex-wrap items-center gap-1.5 max-w-[260px]">
+                      <div className="mt-1.5 ml-3 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 tide-view-enter">
                         {STAGE_SWATCHES.map((hex) => (
                           <button
                             key={hex}
                             type="button"
                             onClick={() => void handleChangeColor(group, hex)}
                             aria-label={`Chọn màu ${hex}`}
-                            className="w-5 h-5 rounded-full cursor-pointer transition-transform hover:scale-110"
+                            className="w-6 h-6 rounded-full cursor-pointer transition-transform hover:scale-110"
                             style={{
                               backgroundColor: hex,
                               outline: group.color === hex ? '2px solid var(--ink)' : 'none',
@@ -466,13 +535,13 @@ export function OceanShelf({
                             }}
                           />
                         ))}
-                        <label className="ml-1 inline-flex items-center gap-1 text-[11px] cursor-pointer">
+                        <label className="ml-1 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium cursor-pointer">
                           <span>Tùy chọn</span>
                           <input
                             type="color"
                             value={group.color}
                             onChange={(e) => void handleChangeColor(group, e.target.value)}
-                            className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
+                            className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
                           />
                         </label>
                       </div>
@@ -485,19 +554,22 @@ export function OceanShelf({
             {/* Unscheduled backlog preview */}
             {unscheduledTasks.length > 0 && (
               <div
-                className="mt-3 pt-2.5 border-t"
+                className="mt-4 pt-3 border-t"
                 style={{ borderColor: 'var(--line)' }}
               >
-                <div className="text-[11px] font-semibold uppercase tracking-[0.09em] opacity-65 px-2 mb-1.5">
+                <div
+                  className="text-[0.8125rem] font-semibold px-2 mb-2"
+                  style={{ color: 'var(--muted)' }}
+                >
                   Chưa xếp ngày ({unscheduledTasks.length})
                 </div>
                 <div className="flex flex-wrap gap-1.5 px-1">
-                  {unscheduledTasks.slice(0, 8).map((task) => (
+                  {unscheduledTasks.slice(0, 6).map((task) => (
                     <button
                       key={task.id}
                       type="button"
                       onClick={() => openWorkItemModal({ editingId: task.id })}
-                      className="text-[12px] px-2.5 py-1 rounded-full bg-white/80 dark:bg-slate-900/75 border hover:scale-[1.01] transition-transform cursor-pointer truncate max-w-[220px]"
+                      className="text-[0.875rem] font-medium px-3 py-1.5 rounded-full bg-white/85 dark:bg-slate-900/80 border hover:scale-[1.01] transition-transform cursor-pointer truncate max-w-full"
                       style={{ borderColor: 'var(--line)' }}
                     >
                       {task.title}
@@ -508,27 +580,27 @@ export function OceanShelf({
             )}
           </div>
         ) : (
-          <div className="space-y-1.5 min-h-[168px]">
-            <div className="flex items-center justify-between px-1 mb-2">
+          <div key="shelf-reminders" className="space-y-1.5 min-h-[220px] tide-view-enter">
+            <div className="flex items-center justify-between px-1 mb-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedReminderBucket('all')}
-                className={`text-[12px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                className={`text-[0.875rem] font-semibold px-3 py-1.5 rounded-full cursor-pointer ${
                   selectedReminderBucket === 'all'
                     ? 'bg-black/10 dark:bg-white/15'
-                    : 'opacity-70 hover:opacity-100'
+                    : 'opacity-75 hover:opacity-100'
                 }`}
               >
-                Tất cả lời nhắc ({activeReminders.length})
+                Tất cả ({activeReminders.length})
               </button>
               <button
                 type="button"
                 onClick={() =>
                   openWorkItemModal({ defaultKind: 'reminder', defaultDate: today })
                 }
-                className="inline-flex items-center gap-1 text-[12px] font-semibold px-2.5 py-1 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold px-3 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
                 Lời nhắc mới
               </button>
             </div>
@@ -541,10 +613,10 @@ export function OceanShelf({
                     <button
                       type="button"
                       onClick={() => setSelectedReminderBucket(active ? 'all' : b.id)}
-                      className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-[13.5px] font-medium transition-colors cursor-pointer ${
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-[1.0625rem] font-semibold transition-colors cursor-pointer ${
                         active
-                          ? 'bg-white/75 dark:bg-slate-900/75 shadow-xs'
-                          : 'hover:bg-white/45 dark:hover:bg-slate-900/40'
+                          ? 'bg-white/85 dark:bg-slate-900/80 shadow-xs'
+                          : 'hover:bg-white/55 dark:hover:bg-slate-900/45'
                       }`}
                     >
                       <span
@@ -556,8 +628,13 @@ export function OceanShelf({
                           style={{ backgroundColor: b.color }}
                         />
                       </span>
-                      <span className="font-semibold">{b.label}</span>
-                      <span className="tabular-nums text-[12.5px] opacity-65">· {b.count}</span>
+                      <span className="truncate">{b.label}</span>
+                      <span
+                        className="tabular-nums text-[0.875rem] font-medium"
+                        style={{ color: 'var(--muted)' }}
+                      >
+                        · {b.count}
+                      </span>
                     </button>
                   </li>
                 );
@@ -566,8 +643,8 @@ export function OceanShelf({
           </div>
         )}
 
-        {/* Bottom-left Floating Ocean Day/Night Toggle */}
-        <div className="mt-4 flex items-center justify-between">
+        {/* Bottom Shelf Controls: Ocean Day/Night + Quick Add */}
+        <div className="mt-5 pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--line)' }}>
           <button
             type="button"
             onClick={() => void toggleNight()}
@@ -577,17 +654,17 @@ export function OceanShelf({
                 ? 'Chuyển cảnh biển sang ban ngày'
                 : 'Chuyển cảnh biển sang ban đêm'
             }
-            className="w-9 h-9 rounded-full flex items-center justify-center shadow-sm border cursor-pointer transition-transform hover:scale-105"
+            className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm border cursor-pointer transition-transform hover:scale-105 shrink-0"
             style={{
-              background: preferences.oceanNight ? '#102436' : 'rgb(255 255 255 / 0.92)',
+              background: preferences.oceanNight ? '#102436' : 'rgb(255 255 255 / 0.94)',
               color: preferences.oceanNight ? '#fde047' : '#0f1d24',
               borderColor: 'var(--line)',
             }}
           >
             {preferences.oceanNight ? (
-              <Sun className="w-4 h-4" />
+              <Sun className="w-[18px] h-[18px]" />
             ) : (
-              <Moon className="w-4 h-4" />
+              <Moon className="w-[18px] h-[18px]" />
             )}
           </button>
 
@@ -600,10 +677,10 @@ export function OceanShelf({
                 defaultDate: shelfTab === 'reminders' ? today : null,
               })
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold shadow-sm cursor-pointer transition-transform hover:scale-[1.02]"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold shadow-sm cursor-pointer transition-transform hover:scale-[1.02]"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             {shelfTab === 'reminders' ? 'Thêm lời nhắc' : 'Thêm công việc'}
           </button>
         </div>

@@ -294,16 +294,16 @@ export function SettingsModal({
   return (
     <ModalDialog open={settingsOpen} onClose={closeSettings} titleId="settings-modal-title" wide>
       <div className="flex items-center justify-between mb-4">
-        <h1 id="settings-modal-title" className="font-title font-bold text-[20px] tracking-[-0.03em]">
+        <h1 id="settings-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
           Cài đặt & Sao lưu
         </h1>
         <button
           type="button"
           onClick={closeSettings}
           aria-label="Đóng cài đặt"
-          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+          className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
@@ -315,7 +315,7 @@ export function SettingsModal({
         <button
           type="button"
           onClick={() => setActiveTab('appearance')}
-          className="py-1.5 rounded-full text-[13px] font-semibold cursor-pointer"
+          className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
           style={
             activeTab === 'appearance'
               ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -327,7 +327,7 @@ export function SettingsModal({
         <button
           type="button"
           onClick={() => setActiveTab('backup')}
-          className="py-1.5 rounded-full text-[13px] font-semibold cursor-pointer"
+          className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
           style={
             activeTab === 'backup'
               ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -339,7 +339,7 @@ export function SettingsModal({
       </div>
 
       {activeTab === 'appearance' ? (
-        <div className="space-y-5">
+        <div key="settings-appearance" className="space-y-5 tide-view-enter">
           {/* Account-scoped background mode */}
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2">
@@ -556,7 +556,7 @@ export function SettingsModal({
           </div>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div key="settings-backup" className="space-y-5 tide-view-enter">
           {/* JSON Backup Section */}
           <div className="p-4 rounded-2xl border space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>

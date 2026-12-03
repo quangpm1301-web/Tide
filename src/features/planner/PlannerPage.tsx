@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -77,6 +77,29 @@ export function PlannerPage({
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [selectedMobileDate, setSelectedMobileDate] = useState<string>(today);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!monthPickerOpen && !displayMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        setMonthPickerOpen(false);
+        setDisplayMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMonthPickerOpen(false);
+        setDisplayMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [monthPickerOpen, displayMenuOpen]);
 
   const groupMap = useMemo(
     () => new Map(taskGroups.map((g) => [g.id, g])),
@@ -99,13 +122,12 @@ export function PlannerPage({
     });
   }, [viewYear, viewMonth]);
 
-  // Expand all active workItems (including recurring series!) across visible range + overdue window
+  // Expand all active workItems (including recurring series) across visible range + overdue window
   const expandedAllInView = useMemo(() => {
     const gridFirst = monthGridCells[0]?.dateStr ?? formatLocalDate(viewYear, viewMonth, 1);
     const gridLast =
       monthGridCells[monthGridCells.length - 1]?.dateStr ??
       formatLocalDate(viewYear, viewMonth, daysInMonth(viewYear, viewMonth));
-    // Include up to 31 days prior for overdue visibility in current month
     const rangeStart = gridFirst < addDaysLocal(today, -31) ? gridFirst : addDaysLocal(gridFirst, -31);
     const rangeEnd = gridLast;
 
@@ -121,14 +143,12 @@ export function PlannerPage({
   const filteredOccurrences = useMemo(() => {
     return expandedAllInView.filter((occ) => {
       const item = occ.sourceItem;
-      if (!showCompleted && occ.completed) return false;
-      if (preferences.completedDisplay === 'hide' && occ.completed) return false;
 
-      if (shelfTab === 'tasks' && selectedTaskGroupId) {
-        if (item.kind !== 'task' || item.groupId !== selectedTaskGroupId) return false;
-      }
-
-      if (shelfTab === 'reminders' && selectedReminderBucket !== 'all') {
+      if (shelfTab === 'tasks') {
+        if (selectedTaskGroupId !== null) {
+          if (item.kind !== 'task' || item.groupId !== selectedTaskGroupId) return false;
+        }
+      } else {
         if (item.kind !== 'reminder') return false;
         if (selectedReminderBucket === 'overdue') {
           if (occ.completed || occ.effectiveDueDate >= today) return false;
@@ -143,24 +163,27 @@ export function PlannerPage({
         }
       }
 
+      if (occ.completed) {
+        if (shelfTab === 'reminders' && selectedReminderBucket === 'completed') return true;
+        if (!showCompleted || preferences.completedDisplay === 'hide') return false;
+      }
+
       return true;
     });
   }, [
     expandedAllInView,
-    showCompleted,
-    preferences.completedDisplay,
     shelfTab,
     selectedTaskGroupId,
     selectedReminderBucket,
+    showCompleted,
+    preferences.completedDisplay,
     today,
   ]);
 
-  const completedInMonthCount = useMemo(() => {
-    const prefix = `${String(viewYear).padStart(4, '0')}-${String(viewMonth).padStart(2, '0')}`;
-    return expandedAllInView.filter(
-      (o) => o.completed && o.effectiveDueDate.startsWith(prefix)
-    ).length;
-  }, [expandedAllInView, viewYear, viewMonth]);
+  const monthPrefix = `${String(viewYear).padStart(4, '0')}-${String(viewMonth).padStart(2, '0')}`;
+  const completedInMonthCount = expandedAllInView.filter(
+    (occ) => occ.completed && occ.effectiveDueDate.startsWith(monthPrefix)
+  ).length;
 
   const occurrencesByDate = useMemo(() => {
     const map = new Map<string, ExpandedOccurrence[]>();
@@ -184,7 +207,7 @@ export function PlannerPage({
 
     if (occ.isRecurring) {
       const existingEx = exceptions.find(
-        (e) => e.workItemId === occ.workItemId && e.occurrenceDate === occ.occurrenceDate
+        (ex) => ex.workItemId === occ.workItemId && ex.occurrenceDate === occ.occurrenceDate
       );
       const savedEx = await upsertOccurrenceException(db, occ.workItemId, occ.occurrenceDate, {
         completed: nextCompleted,
@@ -218,13 +241,13 @@ export function PlannerPage({
     setDisplayMenuOpen(false);
   };
 
-  // Timeline dates for viewed month
+  // Timeline dates for viewed month — starts cleanly at Today (plus any earlier dates that have items!)
   const timelineDates = useMemo(() => {
     const totalDays = daysInMonth(viewYear, viewMonth);
     const todayYear = Number(today.slice(0, 4));
     const todayMonth = Number(today.slice(5, 7));
     const todayDay = Number(today.slice(8, 10));
-    const startDay = viewYear === todayYear && viewMonth === todayMonth ? Math.max(1, todayDay - 1) : 1;
+    const startDay = viewYear === todayYear && viewMonth === todayMonth ? todayDay : 1;
     const firstShown = formatLocalDate(viewYear, viewMonth, startDay);
 
     const dates: string[] = [];
@@ -246,16 +269,21 @@ export function PlannerPage({
     return WEEKDAY_VI[dayOfWeekLocal(dateStr)] ?? '';
   };
 
+  const formatShortDate = (dateStr: string) => {
+    return `${dateStr.slice(8, 10)}/${dateStr.slice(5, 7)}/${dateStr.slice(0, 4)}`;
+  };
+
   const renderOccurrenceCard = (occ: ExpandedOccurrence) => {
     const item = occ.sourceItem;
     const group = item.groupId ? groupMap.get(item.groupId) : undefined;
     const isOverdue = !occ.completed && occ.effectiveDueDate < today;
+    const isToday = occ.effectiveDueDate === today;
     const dotColor = group?.color ?? (isOverdue ? '#e05a47' : '#1d8a99');
 
     return (
       <div
         key={`${occ.workItemId}-${occ.occurrenceDate}`}
-        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border transition-all bg-white/75 dark:bg-slate-900/65 ${
+        className={`flex items-center gap-3.5 px-4 py-3.5 rounded-2xl border transition-colors bg-white/85 dark:bg-slate-900/75 shadow-2xs ${
           occ.completed ? 'opacity-65' : ''
         }`}
         style={{ borderColor: 'var(--line)' }}
@@ -268,14 +296,14 @@ export function PlannerPage({
               ? `Đánh dấu chưa xong: ${occ.title}`
               : `Đánh dấu hoàn thành: ${occ.title}`
           }
-          className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+          className="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           style={{
             borderColor: occ.completed ? '#10b981' : dotColor,
             backgroundColor: occ.completed ? '#10b981' : 'transparent',
             color: '#fff',
           }}
         >
-          {occ.completed && <Check className="w-3 h-3" />}
+          {occ.completed && <Check className="w-3.5 h-3.5" />}
         </button>
 
         <button
@@ -288,9 +316,9 @@ export function PlannerPage({
           }
           className="flex-1 text-left min-w-0 cursor-pointer"
         >
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <span
-              className={`text-[14px] font-medium truncate ${
+              className={`text-[1.0625rem] font-semibold leading-snug break-words ${
                 occ.completed && preferences.completedDisplay === 'strike'
                   ? 'line-through'
                   : ''
@@ -300,22 +328,35 @@ export function PlannerPage({
             </span>
             {occ.isRecurring && (
               <Repeat
-                className="w-3.5 h-3.5 shrink-0"
+                className="w-4 h-4 shrink-0"
                 style={{ color: 'var(--muted)' }}
                 aria-label="Lặp lại định kỳ"
               />
             )}
           </div>
           <div
-            className="flex flex-wrap items-center gap-2 text-[12px] mt-0.5 font-medium"
+            className="flex flex-wrap items-center gap-2 text-[0.875rem] mt-1 font-medium"
             style={{ color: 'var(--muted)' }}
           >
-            <span>{group ? group.name : 'Lời nhắc'}</span>
-            {occ.effectiveDueTime && (
-              <span className="tabular-nums">· {occ.effectiveDueTime}</span>
-            )}
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[0.8125rem] font-semibold"
+              style={{
+                background: `${dotColor}1f`,
+                color: 'var(--ink)',
+              }}
+            >
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: dotColor }}
+              />
+              {group ? group.name : isToday ? 'Hôm nay' : 'Lời nhắc'}
+            </span>
+            <span className="tabular-nums">
+              {formatShortDate(occ.effectiveDueDate)}
+              {occ.effectiveDueTime ? ` · ${occ.effectiveDueTime}` : ''}
+            </span>
             {item.originalGroupName && group?.isDefault && (
-              <span>· từ nhóm đã xóa: {item.originalGroupName}</span>
+              <span>· chuyển từ {item.originalGroupName}</span>
             )}
           </div>
         </button>
@@ -334,380 +375,382 @@ export function PlannerPage({
 
   return (
     <div>
-      <h1 className="font-title font-extrabold text-[32px] md:text-[36px] tracking-[-0.045em] mb-4">
-        Kế hoạch
-      </h1>
+      {/* Page Title & Immediate Primary CTA */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 className="tide-page-title">Kế hoạch</h1>
 
-      <OceanShelf
-        db={db}
-        preferences={preferences}
-        deviceSettings={deviceSettings}
-        taskGroups={taskGroups}
-        workItems={workItems}
-      />
-
-      {/* Frosted Calendar & Timeline Container (ensures crisp legibility on bright Day Ocean!) */}
-      <section
-        aria-label="Lịch trình theo ngày và tháng"
-        className="rounded-[24px] p-4 sm:p-6 glass-panel shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <h2 className="font-title font-extrabold text-[22px] md:text-[24px] tracking-[-0.035em] tabular-nums">
-            Tháng {viewMonth}, {viewYear}
-          </h2>
-        </div>
-
-        {/* Single-Row Editorial Toolbar */}
-        <div
-          className="flex flex-wrap items-center gap-2 pb-4 border-b"
-          style={{ borderColor: 'var(--line)' }}
+        <button
+          type="button"
+          onClick={() =>
+            openWorkItemModal({
+              defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
+              defaultGroupId: selectedTaskGroupId,
+              defaultDate: today,
+            })
+          }
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[1rem] font-semibold shadow-sm cursor-pointer transition-transform hover:scale-[1.02]"
+          style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
         >
-          {/* Timeline / Month Switch */}
+          <Plus className="w-[18px] h-[18px]" />
+          {shelfTab === 'reminders' ? 'Thêm lời nhắc' : 'Thêm công việc'}
+        </button>
+      </div>
+
+      {/* Two-column Desktop Layout (Shelf left + Timeline/Calendar right immediately above the fold!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[336px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
+        <OceanShelf
+          db={db}
+          preferences={preferences}
+          deviceSettings={deviceSettings}
+          taskGroups={taskGroups}
+          workItems={workItems}
+        />
+
+        {/* Frosted Calendar & Timeline Container */}
+        <section
+          aria-label="Lịch trình theo ngày và tháng"
+          className="rounded-[24px] p-4 sm:p-6 glass-panel shadow-sm min-w-0"
+        >
+          {/* Compact Editorial Toolbar (2 clean rows max on 390px mobile) */}
           <div
-            className="inline-flex p-0.5 rounded-full border"
-            style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
+            ref={toolbarRef}
+            className="space-y-3 pb-4 border-b"
+            style={{ borderColor: 'var(--line)' }}
           >
-            <button
-              type="button"
-              onClick={() => setCalendarMode('timeline')}
-              className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
-              style={
-                calendarMode === 'timeline'
-                  ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                  : { color: 'var(--muted)' }
-              }
-            >
-              Dòng thời gian
-            </button>
-            <button
-              type="button"
-              onClick={() => setCalendarMode('month')}
-              className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
-              style={
-                calendarMode === 'month'
-                  ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                  : { color: 'var(--muted)' }
-              }
-            >
-              Lịch tháng
-            </button>
-          </div>
-
-          {/* Completed Toggle Pill */}
-          <button
-            type="button"
-            onClick={toggleShowCompleted}
-            aria-pressed={showCompleted}
-            className="px-3.5 py-1.5 rounded-full text-[12.5px] font-medium border cursor-pointer tabular-nums"
-            style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
-          >
-            {showCompleted
-              ? `Hiện việc đã xong (${completedInMonthCount})`
-              : `Đang ẩn việc đã xong (${completedInMonthCount})`}
-          </button>
-
-          {/* Month Stepper, Completed Mode & Review Modal Trigger */}
-          <div className="relative flex flex-wrap items-center gap-1 sm:ml-auto">
-            <button
-              type="button"
-              onClick={() => stepMonth(-1)}
-              aria-label="Tháng trước"
-              className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMonthPickerOpen((v) => !v)}
-              className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer tabular-nums"
-              style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
-            >
-              Tháng {viewMonth}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => stepMonth(1)}
-              aria-label="Tháng sau"
-              className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={jumpToday}
-              className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer ml-1"
-              style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
-            >
-              Hôm nay
-            </button>
-
-            {/* Completed Display Mode Popover */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setDisplayMenuOpen((v) => !v)}
-                aria-label="Kiểu hiển thị việc đã xong"
-                title="Kiểu hiển thị việc đã xong"
-                className="p-2 rounded-full border cursor-pointer"
-                style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
-              >
-                <Eye className="w-4 h-4" />
-              </button>
-
-              {displayMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 p-2 rounded-2xl glass-panel-strong z-30 space-y-1">
-                  <div
-                    className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.1em]"
-                    style={{ color: 'var(--muted)' }}
-                  >
-                    Việc đã xong
-                  </div>
-                  {(
-                    [
-                      { id: 'strike', label: 'Gạch ngang' },
-                      { id: 'flexible', label: 'Làm mờ nhẹ' },
-                      { id: 'hide', label: 'Ẩn hoàn toàn' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => void setCompletedDisplayMode(opt.id)}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                    >
-                      <span>{opt.label}</span>
-                      {preferences.completedDisplay === opt.id && <Check className="w-3.5 h-3.5" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Planning Review ("Nhìn lại") Trigger */}
-            <button
-              type="button"
-              onClick={openReviewModal}
-              aria-label="Mở tổng kết Nhìn lại"
-              title="Nhìn lại (Thống kê tuần / tháng)"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Nhìn lại</span>
-            </button>
-
-            {monthPickerOpen && (
-              <div className="absolute right-0 top-11 w-64 p-3 rounded-2xl glass-panel-strong z-30">
-                <div className="flex items-center justify-between mb-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setViewYearMonth(viewYear - 1, viewMonth)}
-                    className="px-2 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    −
-                  </button>
-                  <span className="font-title font-bold text-sm tabular-nums">{viewYear}</span>
-                  <button
-                    type="button"
-                    onClick={() => setViewYearMonth(viewYear + 1, viewMonth)}
-                    className="px-2 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        setViewYearMonth(viewYear, m);
-                        setMonthPickerOpen(false);
-                      }}
-                      className="py-1.5 rounded-xl text-[12.5px] font-medium cursor-pointer tabular-nums"
-                      style={
-                        m === viewMonth
-                          ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                          : undefined
-                      }
-                    >
-                      Tháng {m}
-                    </button>
-                  ))}
-                </div>
+            {/* Row 1: Month Title + Compact Stepper + Nhìn lại */}
+            <div className="flex flex-wrap items-center justify-between gap-2 relative">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => stepMonth(-1)}
+                  aria-label="Tháng trước"
+                  className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDisplayMenuOpen(false);
+                    setMonthPickerOpen((v) => !v);
+                  }}
+                  aria-expanded={monthPickerOpen}
+                  className="tide-section-title px-2 py-1 rounded-xl hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer tabular-nums"
+                >
+                  Tháng {viewMonth}, {viewYear}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepMonth(1)}
+                  aria-label="Tháng sau"
+                  className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* View 1: Editorial Timeline (high-contrast secondary text over frosted panel!) */}
-        {calendarMode === 'timeline' ? (
-          <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
-            {timelineDates.map((dateStr) => {
-              const dayItems = occurrencesByDate.get(dateStr) ?? [];
-              const dayNum = Number(dateStr.slice(8, 10));
-              const monthNum = Number(dateStr.slice(5, 7));
-              const yearNum = Number(dateStr.slice(0, 4));
-              const isPast = dateStr < today;
-
-              return (
-                <div
-                  key={dateStr}
-                  className="py-5 flex flex-col sm:flex-row gap-3.5 sm:gap-8 items-start"
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={jumpToday}
+                  className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
-                  {/* Editorial Date Column */}
-                  <div className="w-36 shrink-0">
-                    <div
-                      className={`text-[12.5px] font-bold ${
-                        dateStr === today
-                          ? 'text-blue-700 dark:text-sky-300'
-                          : isPast
-                          ? 'text-red-700 dark:text-red-400'
-                          : ''
-                      }`}
-                    >
-                      {formatDayHeader(dateStr)}
-                    </div>
-                    <div className="font-title font-extrabold text-[34px] leading-tight tabular-nums">
-                      {dayNum}
-                    </div>
-                    <div
-                      className="text-[12.5px] font-medium tabular-nums"
-                      style={{ color: 'var(--muted)' }}
-                    >
-                      tháng {monthNum} · {yearNum}
-                    </div>
-                    <div
-                      className="text-[12px] font-medium mt-0.5 tabular-nums"
-                      style={{ color: 'var(--muted)' }}
-                    >
-                      {dayItems.length} mục
-                    </div>
-                  </div>
-
-                  {/* Day Items Stream */}
-                  <div className="flex-1 min-w-0 w-full space-y-2">
-                    {dayItems.length === 0 ? (
-                      <div className="flex items-center justify-between py-2">
-                        <span className="text-[13.5px] font-medium" style={{ color: 'var(--muted)' }}>
-                          Không có công việc hay lời nhắc
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openWorkItemModal({
-                              defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
-                              defaultGroupId: selectedTaskGroupId,
-                              defaultDate: dateStr,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-3 py-1 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          Thêm
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        {dayItems.map(renderOccurrenceCard)}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openWorkItemModal({
-                              defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
-                              defaultGroupId: selectedTaskGroupId,
-                              defaultDate: dateStr,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-3 py-1 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          Thêm mục ngày {dayNum}/{monthNum}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* View 2: 7-Column Month Grid (Clean Mobile Dot Cells + Selected Day Panel; Roomy Desktop Cells) */
-          <div className="mt-4">
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5">
-              {WEEKDAY_SHORT.map((wd) => (
-                <div
-                  key={wd}
-                  className="text-center text-[11px] font-bold uppercase tracking-[0.08em] py-1"
-                  style={{ color: 'var(--muted)' }}
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={openReviewModal}
+                  aria-label="Mở tổng kết Nhìn lại"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
-                  {wd}
-                </div>
-              ))}
-            </div>
+                  <Sparkles className="w-4 h-4 text-amber-500" />
+                  <span>Nhìn lại</span>
+                </button>
+              </div>
 
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-              {monthGridCells.map((cell) => {
-                const cellItems = occurrencesByDate.get(cell.dateStr) ?? [];
-                const isToday = cell.dateStr === today;
-                const isSelectedMobile = cell.dateStr === selectedMobileDate;
-
-                return (
-                  <div
-                    key={cell.dateStr}
-                    className={`rounded-xl sm:rounded-2xl border transition-colors ${
-                      cell.inCurrentMonth ? 'bg-white/70 dark:bg-slate-900/55' : 'bg-white/30 dark:bg-slate-900/25 opacity-55'
-                    }`}
-                    style={{
-                      borderColor: isSelectedMobile ? 'var(--ink)' : 'var(--line)',
-                    }}
-                  >
-                    {/* Mobile Compact Cell (< 640px): NO crammed '+' button! Tap to select day */}
+              {monthPickerOpen && (
+                <div className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-panel-strong z-30 tide-view-enter">
+                  <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
-                      onClick={() => setSelectedMobileDate(cell.dateStr)}
-                      aria-label={`Chọn ngày ${cell.dateStr} (${cellItems.length} mục)`}
-                      aria-pressed={isSelectedMobile}
-                      className="sm:hidden w-full min-h-[54px] py-2 px-1 flex flex-col items-center justify-between cursor-pointer"
+                      onClick={() => setViewYearMonth(viewYear - 1, viewMonth)}
+                      className="px-2.5 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer font-semibold"
                     >
-                      <span
-                        className="text-[13px] font-bold tabular-nums w-7 h-7 rounded-full flex items-center justify-center"
+                      −
+                    </button>
+                    <span className="font-title font-bold text-[1rem] tabular-nums">{viewYear}</span>
+                    <button
+                      type="button"
+                      onClick={() => setViewYearMonth(viewYear + 1, viewMonth)}
+                      className="px-2.5 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer font-semibold"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setViewYearMonth(viewYear, m);
+                          setMonthPickerOpen(false);
+                        }}
+                        className="py-2 rounded-xl text-[0.875rem] font-semibold cursor-pointer tabular-nums"
                         style={
-                          isToday
+                          m === viewMonth
                             ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
                             : undefined
                         }
                       >
-                        {cell.dayNum}
-                      </span>
-                      <span className="flex items-center gap-0.5 h-2 mt-1">
-                        {cellItems.slice(0, 3).map((occ) => {
-                          const grp = occ.sourceItem.groupId
-                            ? groupMap.get(occ.sourceItem.groupId)
-                            : undefined;
-                          return (
-                            <span
-                              key={`${occ.workItemId}-${occ.occurrenceDate}`}
-                              className="w-1.5 h-1.5 rounded-full"
-                              style={{ backgroundColor: grp?.color ?? '#1d8a99' }}
-                            />
-                          );
-                        })}
-                        {cellItems.length > 3 && (
-                          <span className="text-[9px] font-bold leading-none">+</span>
-                        )}
-                      </span>
-                    </button>
+                        Th {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
 
-                    {/* Desktop Roomy Cell (>= 640px) */}
-                    <div className="hidden sm:flex min-h-[104px] p-2 flex-col gap-1">
-                      <div className="flex items-center justify-between">
+            {/* Row 2: Dòng thời gian | Lịch tháng + Compact Completed Display Popover */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Chế độ xem lịch"
+                className="inline-flex p-1 rounded-full border"
+                style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={calendarMode === 'timeline'}
+                  onClick={() => setCalendarMode('timeline')}
+                  className="px-4 py-1.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
+                  style={
+                    calendarMode === 'timeline'
+                      ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                      : { color: 'var(--muted)' }
+                  }
+                >
+                  Dòng thời gian
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={calendarMode === 'month'}
+                  onClick={() => setCalendarMode('month')}
+                  className="px-4 py-1.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
+                  style={
+                    calendarMode === 'month'
+                      ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                      : { color: 'var(--muted)' }
+                  }
+                >
+                  Lịch tháng
+                </button>
+              </div>
+
+              {/* Combined Completed Filter & Display Mode Menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMonthPickerOpen(false);
+                    setDisplayMenuOpen((v) => !v);
+                  }}
+                  aria-expanded={displayMenuOpen}
+                  aria-label="Tùy chọn việc đã xong"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
+                >
+                  <Eye className="w-4 h-4 opacity-75" />
+                  <span>Đã xong ({completedInMonthCount})</span>
+                </button>
+
+                {displayMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-panel-strong z-30 space-y-1 tide-view-enter">
+                    <button
+                      type="button"
+                      onClick={toggleShowCompleted}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                    >
+                      <span>{showCompleted ? 'Ẩn việc đã xong' : 'Hiện việc đã xong'}</span>
+                      {showCompleted && <Check className="w-4 h-4" />}
+                    </button>
+                    <div className="border-t my-1" style={{ borderColor: 'var(--line)' }} />
+                    <div
+                      className="px-3 py-1 text-[0.75rem] font-semibold uppercase tracking-[0.08em]"
+                      style={{ color: 'var(--muted)' }}
+                    >
+                      Kiểu hiển thị
+                    </div>
+                    {(
+                      [
+                        { id: 'strike', label: 'Gạch ngang' },
+                        { id: 'flexible', label: 'Làm mờ nhẹ' },
+                        { id: 'hide', label: 'Ẩn hoàn toàn' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => void setCompletedDisplayMode(opt.id)}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                      >
+                        <span>{opt.label}</span>
+                        {preferences.completedDisplay === opt.id && <Check className="w-4 h-4" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* View 1: Editorial Timeline */}
+          {calendarMode === 'timeline' ? (
+            <div key="view-timeline" className="divide-y tide-view-enter" style={{ borderColor: 'var(--line)' }}>
+              {timelineDates.map((dateStr) => {
+                const dayItems = occurrencesByDate.get(dateStr) ?? [];
+                const dayNum = Number(dateStr.slice(8, 10));
+                const monthNum = Number(dateStr.slice(5, 7));
+                const yearNum = Number(dateStr.slice(0, 4));
+                const isPast = dateStr < today;
+
+                return (
+                  <div
+                    key={dateStr}
+                    className="py-5 sm:py-6 flex flex-col sm:flex-row gap-4 sm:gap-7 items-start"
+                  >
+                    {/* Editorial Date Column */}
+                    <div className="w-full sm:w-36 shrink-0 flex sm:flex-col items-baseline sm:items-start justify-between sm:justify-start gap-2 sm:gap-0">
+                      <div>
+                        <div
+                          className={`text-[1rem] font-bold ${
+                            dateStr === today
+                              ? 'text-blue-700 dark:text-sky-300'
+                              : isPast
+                              ? 'text-red-700 dark:text-red-400'
+                              : ''
+                          }`}
+                        >
+                          {formatDayHeader(dateStr)}
+                        </div>
+                        <div className="tide-day-number mt-0.5">{dayNum}</div>
+                      </div>
+                      <div className="text-right sm:text-left sm:mt-1">
+                        <div
+                          className="text-[0.875rem] font-medium tabular-nums"
+                          style={{ color: 'var(--muted)' }}
+                        >
+                          tháng {monthNum} · {yearNum}
+                        </div>
+                        <div
+                          className="text-[0.875rem] font-medium mt-0.5 tabular-nums"
+                          style={{ color: 'var(--muted)' }}
+                        >
+                          {dayItems.length}{' '}
+                          {shelfTab === 'reminders' ? 'lời nhắc' : 'công việc'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Day Items Stream */}
+                    <div className="flex-1 min-w-0 w-full space-y-2.5">
+                      {dayItems.length === 0 ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <span
+                            className="text-[0.9375rem] font-medium"
+                            style={{ color: 'var(--muted)' }}
+                          >
+                            {shelfTab === 'reminders'
+                              ? 'Không có lời nhắc'
+                              : 'Không có công việc'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openWorkItemModal({
+                                defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
+                                defaultGroupId: selectedTaskGroupId,
+                                defaultDate: dateStr,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            Thêm
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {dayItems.map(renderOccurrenceCard)}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openWorkItemModal({
+                                defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
+                                defaultGroupId: selectedTaskGroupId,
+                                defaultDate: dateStr,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            Thêm mục ngày {dayNum}/{monthNum}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            /* View 2: 7-Column Month Grid */
+            <div key="view-month" className="mt-4 tide-view-enter">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-2">
+                {WEEKDAY_SHORT.map((wd) => (
+                  <div
+                    key={wd}
+                    className="text-center text-[0.8125rem] font-bold uppercase tracking-[0.06em] py-1"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    {wd}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                {monthGridCells.map((cell) => {
+                  const cellItems = occurrencesByDate.get(cell.dateStr) ?? [];
+                  const isToday = cell.dateStr === today;
+                  const isSelectedMobile = cell.dateStr === selectedMobileDate;
+
+                  return (
+                    <div
+                      key={cell.dateStr}
+                      className={`rounded-xl sm:rounded-2xl border transition-colors ${
+                        cell.inCurrentMonth
+                          ? 'bg-white/75 dark:bg-slate-900/60'
+                          : 'bg-white/30 dark:bg-slate-900/25 opacity-55'
+                      }`}
+                      style={{
+                        borderColor: isSelectedMobile ? 'var(--ink)' : 'var(--line)',
+                      }}
+                    >
+                      {/* Mobile Compact Dot Cell (< 640px) */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMobileDate(cell.dateStr)}
+                        aria-label={`Chọn ngày ${cell.dateStr} (${cellItems.length} mục)`}
+                        aria-pressed={isSelectedMobile}
+                        className="sm:hidden w-full min-h-[56px] py-2 px-1 flex flex-col items-center justify-between cursor-pointer"
+                      >
                         <span
-                          className="text-[12px] font-bold tabular-nums w-6 h-6 rounded-full flex items-center justify-center"
+                          className="text-[0.9375rem] font-bold tabular-nums w-7 h-7 rounded-full flex items-center justify-center"
                           style={
                             isToday
                               ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -716,109 +759,142 @@ export function PlannerPage({
                         >
                           {cell.dayNum}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openWorkItemModal({
-                              defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
-                              defaultGroupId: selectedTaskGroupId,
-                              defaultDate: cell.dateStr,
-                            })
-                          }
-                          aria-label={`Thêm mục ngày ${cell.dateStr}`}
-                          className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <div className="space-y-1 overflow-hidden">
-                        {cellItems.slice(0, 3).map((occ) => {
-                          const grp = occ.sourceItem.groupId
-                            ? groupMap.get(occ.sourceItem.groupId)
-                            : undefined;
-                          return (
-                            <button
-                              key={`${occ.workItemId}-${occ.occurrenceDate}`}
-                              type="button"
-                              onClick={() =>
-                                openWorkItemModal({
-                                  editingId: occ.workItemId,
-                                  editingOccurrenceDate: occ.isRecurring ? occ.occurrenceDate : null,
-                                })
-                              }
-                              className={`w-full text-left text-[11px] px-1.5 py-0.5 rounded-md truncate cursor-pointer flex items-center gap-1 bg-white/85 dark:bg-slate-900/80 ${
-                                occ.completed ? 'line-through opacity-60' : ''
-                              }`}
-                            >
+                        <span className="flex items-center gap-0.5 h-2 mt-1">
+                          {cellItems.slice(0, 3).map((occ) => {
+                            const grp = occ.sourceItem.groupId
+                              ? groupMap.get(occ.sourceItem.groupId)
+                              : undefined;
+                            return (
                               <span
-                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                key={`${occ.workItemId}-${occ.occurrenceDate}`}
+                                className="w-1.5 h-1.5 rounded-full"
                                 style={{ backgroundColor: grp?.color ?? '#1d8a99' }}
                               />
-                              <span className="truncate">{occ.title}</span>
-                            </button>
-                          );
-                        })}
-                        {cellItems.length > 3 && (
-                          <div
-                            className="text-[10.5px] px-1 font-medium tabular-nums"
-                            style={{ color: 'var(--muted)' }}
+                            );
+                          })}
+                          {cellItems.length > 3 && (
+                            <span className="text-[0.6875rem] font-bold leading-none">+</span>
+                          )}
+                        </span>
+                      </button>
+
+                      {/* Desktop Roomy Cell (>= 640px) */}
+                      <div className="hidden sm:flex min-h-[108px] p-2 flex-col gap-1.5">
+                        <div className="flex items-center justify-between">
+                          <span
+                            className="text-[0.875rem] font-bold tabular-nums w-7 h-7 rounded-full flex items-center justify-center"
+                            style={
+                              isToday
+                                ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                                : undefined
+                            }
                           >
-                            +{cellItems.length - 3} mục nữa
-                          </div>
-                        )}
+                            {cell.dayNum}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openWorkItemModal({
+                                defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
+                                defaultGroupId: selectedTaskGroupId,
+                                defaultDate: cell.dateStr,
+                              })
+                            }
+                            aria-label={`Thêm mục ngày ${cell.dateStr}`}
+                            className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-1 overflow-hidden">
+                          {cellItems.slice(0, 3).map((occ) => {
+                            const grp = occ.sourceItem.groupId
+                              ? groupMap.get(occ.sourceItem.groupId)
+                              : undefined;
+                            return (
+                              <button
+                                key={`${occ.workItemId}-${occ.occurrenceDate}`}
+                                type="button"
+                                onClick={() =>
+                                  openWorkItemModal({
+                                    editingId: occ.workItemId,
+                                    editingOccurrenceDate: occ.isRecurring ? occ.occurrenceDate : null,
+                                  })
+                                }
+                                className={`w-full text-left text-[0.8125rem] font-medium px-2 py-1 rounded-lg truncate cursor-pointer flex items-center gap-1.5 bg-white/90 dark:bg-slate-900/85 ${
+                                  occ.completed ? 'line-through opacity-60' : ''
+                                }`}
+                              >
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: grp?.color ?? '#1d8a99' }}
+                                />
+                                <span className="truncate">{occ.title}</span>
+                              </button>
+                            );
+                          })}
+                          {cellItems.length > 3 && (
+                            <div
+                              className="text-[0.75rem] px-1 font-medium tabular-nums"
+                              style={{ color: 'var(--muted)' }}
+                            >
+                              +{cellItems.length - 3} mục nữa
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Mobile Selected Day Detail Panel (< 640px) */}
-            <div
-              className="sm:hidden mt-4 p-4 rounded-2xl border space-y-3 bg-white/80 dark:bg-slate-900/75"
-              style={{ borderColor: 'var(--line-strong)' }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="font-title font-bold text-[15px]">
-                    {formatDayHeader(selectedMobileDate)} ·{' '}
-                    <span className="tabular-nums">
-                      {Number(selectedMobileDate.slice(8, 10))}/{Number(selectedMobileDate.slice(5, 7))}
-                    </span>
-                  </div>
-                  <div className="text-[12px] font-medium" style={{ color: 'var(--muted)' }}>
-                    {selectedMobileItems.length} mục
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openWorkItemModal({
-                      defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
-                      defaultGroupId: selectedTaskGroupId,
-                      defaultDate: selectedMobileDate,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold cursor-pointer"
-                  style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Thêm mục
-                </button>
+                  );
+                })}
               </div>
 
-              {selectedMobileItems.length === 0 ? (
-                <div className="text-[13px] py-2" style={{ color: 'var(--muted)' }}>
-                  Chưa có công việc hay lời nhắc trong ngày này.
+              {/* Mobile Selected Day Detail Panel (< 640px) */}
+              <div
+                className="sm:hidden mt-4 p-4 rounded-2xl border space-y-3 bg-white/85 dark:bg-slate-900/80"
+                style={{ borderColor: 'var(--line-strong)' }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-title font-bold text-[1.0625rem]">
+                      {formatDayHeader(selectedMobileDate)} ·{' '}
+                      <span className="tabular-nums">
+                        {Number(selectedMobileDate.slice(8, 10))}/{Number(selectedMobileDate.slice(5, 7))}
+                      </span>
+                    </div>
+                    <div className="text-[0.875rem] font-medium" style={{ color: 'var(--muted)' }}>
+                      {selectedMobileItems.length} mục
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openWorkItemModal({
+                        defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
+                        defaultGroupId: selectedTaskGroupId,
+                        defaultDate: selectedMobileDate,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer"
+                    style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    Thêm mục
+                  </button>
                 </div>
-              ) : (
-                <div className="space-y-2">{selectedMobileItems.map(renderOccurrenceCard)}</div>
-              )}
+
+                {selectedMobileItems.length === 0 ? (
+                  <div className="text-[0.9375rem] py-2" style={{ color: 'var(--muted)' }}>
+                    Chưa có công việc hay lời nhắc trong ngày này.
+                  </div>
+                ) : (
+                  <div className="space-y-2">{selectedMobileItems.map(renderOccurrenceCard)}</div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
 
       <WorkItemModal
         db={db}

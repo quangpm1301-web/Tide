@@ -212,19 +212,17 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
   return (
     <div className="pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <h1 className="font-title font-extrabold text-[32px] md:text-[36px] tracking-[-0.045em]">
-          Quick Note
-        </h1>
+        <h1 className="tide-page-title">Quick Note</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-60" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-60" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm ghi chú..."
-              className="pl-9 pr-3 py-2 rounded-full text-[13px] border glass-panel w-48 sm:w-56"
+              className="pl-10 pr-3.5 py-2.5 rounded-full text-[1rem] border glass-panel w-52 sm:w-60"
               style={{ borderColor: 'var(--line-strong)' }}
             />
           </div>
@@ -236,25 +234,25 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
               setSelectedIds(new Set());
             }}
             aria-pressed={bulkMode}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold border cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold border cursor-pointer"
             style={
               bulkMode
                 ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
                 : { background: 'var(--soft)', borderColor: 'var(--line-strong)' }
             }
           >
-            <CheckSquare className="w-3.5 h-3.5" />
+            <CheckSquare className="w-4 h-4" />
             Chọn nhiều
           </button>
 
           <button
             type="button"
             onClick={() => setAddingColumn((v) => !v)}
-            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-[12.5px] font-semibold border cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold border cursor-pointer"
             style={{ background: 'var(--soft)', borderColor: 'var(--line-strong)' }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Thêm nhóm
+            <Plus className="w-4 h-4" />
+            Thêm cột
           </button>
 
           <button
@@ -266,10 +264,10 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                 setComposerText('');
               }
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-semibold shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[1rem] font-semibold shadow-sm cursor-pointer"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             Thêm ghi chú
           </button>
         </div>
@@ -362,9 +360,9 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <h2 className="font-title font-bold text-[14.5px] truncate">{col.name}</h2>
-                      <span className="text-[12px] tabular-nums font-medium" style={{ color: 'var(--muted)' }}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h2 className="font-title font-bold text-[1.0625rem] truncate">{col.name}</h2>
+                      <span className="text-[0.875rem] tabular-nums font-medium" style={{ color: 'var(--muted)' }}>
                         {colNotes.length}
                       </span>
                     </div>
@@ -436,30 +434,30 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                     }}
                     placeholder="Ghi chú nhanh... (Enter để lưu)"
                     autoFocus
-                    className="w-full text-[13.5px] bg-transparent outline-none resize-none tide-bare-input"
+                    className="w-full text-[1rem] bg-transparent outline-none resize-none tide-bare-input leading-relaxed"
                   />
-                  <div className="flex items-center gap-1.5 pt-1 border-t" style={{ borderColor: 'var(--line)' }}>
-                    <Link2 className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                  <div className="flex items-center gap-2 pt-1.5 border-t" style={{ borderColor: 'var(--line)' }}>
+                    <Link2 className="w-4 h-4 opacity-60 shrink-0" />
                     <input
                       type="url"
                       value={composerLinkUrl}
                       onChange={(e) => setComposerLinkUrl(e.target.value)}
                       placeholder="Đính kèm link (tùy chọn, https://...)"
-                      className="flex-1 text-[12px] bg-transparent outline-none tide-bare-input"
+                      className="flex-1 text-[0.875rem] bg-transparent outline-none tide-bare-input"
                     />
                   </div>
-                  <div className="flex justify-end gap-1.5 pt-1">
+                  <div className="flex justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setComposerColId(null)}
-                      className="px-3 py-1 rounded-full text-[12px] hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full text-[0.875rem] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                     >
                       Hủy
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCreateNote(col.id)}
-                      className="px-3.5 py-1 rounded-full text-[12px] font-semibold cursor-pointer"
+                      className="px-4 py-1.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer"
                       style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                     >
                       Lưu
@@ -474,10 +472,10 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                     setComposerText('');
                     setComposerLinkUrl('');
                   }}
-                  className="w-full py-2 rounded-xl border border-dashed text-[12.5px] font-semibold inline-flex items-center justify-center gap-1 hover:bg-black/5 dark:hover:bg-white/8 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl border border-dashed text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/8 cursor-pointer"
                   style={{ borderColor: 'var(--line-strong)', color: 'var(--muted)' }}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-4 h-4" />
                   Ghi chú
                 </button>
               )}
@@ -543,7 +541,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                             </div>
                           </div>
                         ) : (
-                          <p className="flex-1 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">
+                          <p className="flex-1 text-[1rem] leading-relaxed whitespace-pre-wrap break-words">
                             {note.content}
                           </p>
                         )}

@@ -39,12 +39,13 @@ export function AppShell({
   const [accountOpen, setAccountOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // Sync live CSS variables + <meta name="color-scheme">
+  // Sync live CSS variables, motion preference & <meta name="color-scheme">
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--glass-opacity', String(preferences.glassOpacity / 100));
     root.style.setProperty('--glass-blur', `${preferences.glassBlur}px`);
     root.setAttribute('data-theme', preferences.oceanNight ? 'night' : 'light');
+    root.setAttribute('data-motion', deviceSettings.motionEnabled ? 'full' : 'reduced');
 
     let meta = document.querySelector('meta[name="color-scheme"]');
     if (!meta) {
@@ -53,7 +54,7 @@ export function AppShell({
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', preferences.oceanNight ? 'dark' : 'light');
-  }, [preferences.glassOpacity, preferences.glassBlur, preferences.oceanNight]);
+  }, [preferences.glassOpacity, preferences.glassBlur, preferences.oceanNight, deviceSettings.motionEnabled]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -98,13 +99,13 @@ export function AppShell({
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
-        <header className="flex items-center justify-between px-4 md:px-9 pt-4 md:pt-6 pb-2">
+        <header className="flex items-center justify-between px-4 md:px-8 pt-4 md:pt-5 pb-2">
           <div className="flex items-center gap-3 md:hidden">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Mở menu điều hướng"
-              className="glass-panel p-2 rounded-xl cursor-pointer"
+              className="glass-panel p-2.5 rounded-xl cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -113,13 +114,13 @@ export function AppShell({
 
           <div className="hidden md:block" />
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {/* Sync Status & Conflict Pill */}
             <button
               type="button"
               onClick={onOpenSyncModal}
               aria-label="Mở trạng thái đồng bộ và xung đột"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[12px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
               style={
                 openConflictCount > 0 || epochStashCount > 0
                   ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
@@ -128,30 +129,30 @@ export function AppShell({
             >
               {openConflictCount > 0 ? (
                 <>
-                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <AlertTriangle className="w-4 h-4" />
                   <span>Xung đột ({openConflictCount})</span>
                 </>
               ) : epochStashCount > 0 ? (
                 <>
-                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <AlertTriangle className="w-4 h-4" />
                   <span>Phục hồi ({epochStashCount})</span>
                 </>
               ) : syncing ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                   <span className="hidden sm:inline">Đang đồng bộ...</span>
                 </>
               ) : userEmail ? (
                 <>
-                  <Cloud className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <Cloud className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                   <span className="hidden sm:inline">
                     {pendingOutboxCount > 0 ? `Chờ đồng bộ (${pendingOutboxCount})` : 'Đã đồng bộ'}
                   </span>
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-3.5 h-3.5 opacity-70" />
-                  <span className="hidden sm:inline">Local-First</span>
+                  <CloudOff className="w-4 h-4 opacity-70" />
+                  <span className="hidden sm:inline">Cục bộ</span>
                 </>
               )}
             </button>
@@ -164,7 +165,7 @@ export function AppShell({
               aria-expanded={accountOpen}
               aria-haspopup="menu"
               aria-label="Tài khoản và sao lưu Tide"
-              className="w-10 h-10 rounded-full flex items-center justify-center font-title font-bold text-sm shadow-sm cursor-pointer transition-transform hover:scale-[1.03]"
+              className="w-10 h-10 rounded-full flex items-center justify-center font-title font-bold text-[1rem] shadow-sm cursor-pointer transition-transform hover:scale-[1.03]"
               style={{
                 background: 'var(--active-pill-bg)',
                 color: 'var(--active-pill-ink)',
@@ -176,18 +177,18 @@ export function AppShell({
             {accountOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-64 rounded-2xl p-2 glass-panel-strong z-30"
+                className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-panel-strong z-30 tide-view-enter"
               >
-                <div className="px-3 py-2.5 border-b mb-1" style={{ borderColor: 'var(--line)' }}>
-                  <div className="text-[13px] font-semibold flex items-center gap-2">
+                <div className="px-3.5 py-2.5 border-b mb-1" style={{ borderColor: 'var(--line)' }}>
+                  <div className="text-[0.9375rem] font-semibold flex items-center gap-2">
                     {userEmail ? (
-                      <Cloud className="w-3.5 h-3.5 text-sky-500" />
+                      <Cloud className="w-4 h-4 text-sky-500" />
                     ) : (
-                      <HardDrive className="w-3.5 h-3.5 text-emerald-500" />
+                      <HardDrive className="w-4 h-4 text-emerald-500" />
                     )}
                     {userEmail ? 'Đã kết nối Cloud' : 'Chế độ cục bộ'}
                   </div>
-                  <div className="text-[11.5px] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
+                  <div className="text-[0.8125rem] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
                     {userEmail ?? 'Lưu trực tiếp trên thiết bị này'}
                   </div>
                 </div>
@@ -199,9 +200,9 @@ export function AppShell({
                     setAccountOpen(false);
                     onOpenSyncModal();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
-                  <Cloud className="w-4 h-4 opacity-75" />
+                  <Cloud className="w-4 h-4 opacity-75 shrink-0" />
                   Đồng bộ Cloud & Xung đột
                 </button>
 
@@ -212,9 +213,9 @@ export function AppShell({
                     setAccountOpen(false);
                     openSettings('appearance');
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
-                  <Settings className="w-4 h-4 opacity-75" />
+                  <Settings className="w-4 h-4 opacity-75 shrink-0" />
                   Cài đặt nền & giao diện
                 </button>
 
@@ -225,9 +226,9 @@ export function AppShell({
                     setAccountOpen(false);
                     openSettings('backup');
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
-                  <Download className="w-4 h-4 opacity-75" />
+                  <Download className="w-4 h-4 opacity-75 shrink-0" />
                   Sao lưu JSON & Xuất CSV
                 </button>
 
@@ -235,9 +236,9 @@ export function AppShell({
                   type="button"
                   role="menuitem"
                   onClick={handleQuickJsonBackup}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
-                  <Download className="w-4 h-4 opacity-75" />
+                  <Download className="w-4 h-4 opacity-75 shrink-0" />
                   Tải nhanh bản sao (.json)
                 </button>
               </div>
@@ -246,7 +247,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-10 pb-14 pt-1">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-16 pt-1">
           {children}
         </main>
       </div>
