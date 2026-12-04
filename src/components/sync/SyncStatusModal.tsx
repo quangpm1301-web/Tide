@@ -115,7 +115,7 @@ export function SyncStatusModal({
   const handleSignOut = async () => {
     await signOutCloud();
     onClose();
-    showNotice('info', pick('Đã đăng xuất và chuyển về chế độ cục bộ trên thiết bị.', 'Signed out and switched back to local-only mode on this device.'));
+    showNotice('info', pick('Đã đăng xuất khỏi tài khoản Tide.', 'Signed out of your Tide account.'));
   };
 
   return (

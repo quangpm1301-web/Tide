@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { savePendingReturnPath } from './authFlow';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -24,10 +25,14 @@ export function getSupabaseClient(): SupabaseClient | null {
   return client;
 }
 
-export async function signInWithGoogleOAuth(): Promise<void> {
+export async function signInWithGoogleOAuth(returnPath?: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) {
     throw new Error('Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.');
+  }
+  if (typeof window !== 'undefined') {
+    const target = returnPath ?? `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    savePendingReturnPath(target);
   }
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
@@ -37,6 +42,46 @@ export async function signInWithGoogleOAuth(): Promise<void> {
     },
   });
   if (error) throw error;
+}
+
+export async function signInWithTidePassword(email: string, password: string): Promise<Session> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    throw new Error('Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.');
+  }
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) throw error;
+  if (!data.session) {
+    throw new Error('Không nhận được phiên đăng nhập từ máy chủ. Vui lòng thử lại.');
+  }
+  return data.session;
+}
+
+export async function signUpWithTidePassword(email: string, password: string): Promise<Session> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    throw new Error('Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.');
+  }
+  const { data, error } = await sb.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) throw error;
+
+  if (!data.session) {
+    // When an email already exists and Supabase obfuscates duplicates, identities is empty
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('User already registered');
+    }
+    throw new Error(
+      'Đăng ký chưa tạo được phiên vào Tide ngay vì Supabase đang bật xác minh email (Confirm email). Hãy tắt Confirm email trong Supabase Auth rồi thử lại.'
+    );
+  }
+
+  return data.session;
 }
 
 export async function signOutCloud(): Promise<void> {

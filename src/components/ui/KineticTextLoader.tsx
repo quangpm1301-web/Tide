@@ -1,10 +1,13 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type HTMLAttributes,
 } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { AlertCircle, LogOut, RefreshCw } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
 import {
   buildMorphParticles,
@@ -25,6 +28,7 @@ import {
   type MorphParticle,
   type SampledPoint,
 } from '../../lib/loadingSequence';
+import { LoadingAuthCard } from '../auth/LoadingAuthCard';
 import { TideLogo } from './TideLogo';
 
 const PRIMARY_INK = '#f2f8fc';
@@ -37,6 +41,10 @@ const DEFAULT_GEOM: KineticGeometry = {
   dotSize: 7.4,
   arcHeight: 34,
 };
+
+const AUTH_CARD_EXIT_MS = 240;
+const LOADER_PROMOTE_MS = 460;
+const LOADER_PROMOTE_REDUCED_MS = 140;
 
 function prefersReducedMotionNow(): boolean {
   if (typeof window === 'undefined') return false;
@@ -64,7 +72,8 @@ function computeCanvasBaseline(
 
 /**
  * Pixel-scans the real rendered font ('i', 'ı', 'L') on a scratch canvas and combines
- * with live DOM span rectangles to locate the exact native tittle of 'i' and stem top of 'L'.
+ * with scale-normalized live DOM span rectangles so the dot stays locked at 0.0px error
+ * across all screen sizes AND during smooth scale transforms.
  */
 function measureCalibratedGeometry(
   wordEl: HTMLElement,
@@ -76,20 +85,29 @@ function measureCalibratedGeometry(
   const iRect = iEl.getBoundingClientRect();
   if (wordRect.width <= 0 || lRect.width <= 0 || iRect.width <= 0) return null;
 
+  // Normalize out any active ancestor CSS transform scale so dot coordinates stay invariant
+  const scaleX = wordEl.offsetWidth > 0 ? wordRect.width / wordEl.offsetWidth : 1;
+  const scaleY = wordEl.offsetHeight > 0 ? wordRect.height / wordEl.offsetHeight : 1;
+  if (scaleX <= 0.05 || scaleY <= 0.05) return null;
+
   const cs = window.getComputedStyle(wordEl);
   const fontSize = Number.parseFloat(cs.fontSize) || 52;
   const font = `${cs.fontWeight || '600'} ${fontSize}px ${cs.fontFamily || "'Plus Jakarta Sans', sans-serif"}`;
 
-  const lLeft = lRect.left - wordRect.left;
-  const lTop = lRect.top - wordRect.top;
-  const iLeft = iRect.left - wordRect.left;
-  const iTop = iRect.top - wordRect.top;
+  const lLeft = (lRect.left - wordRect.left) / scaleX;
+  const lTop = (lRect.top - wordRect.top) / scaleY;
+  const lWidth = lRect.width / scaleX;
+  const lHeight = lRect.height / scaleY;
 
-  // Fallback geometric estimates in case canvas 2D is unavailable (e.g. headless stub)
-  let xL = lLeft + lRect.width * 0.24;
-  let yL = lTop + lRect.height * 0.08;
-  let xI = iLeft + iRect.width * 0.5;
-  let yI = iTop + iRect.height * 0.14;
+  const iLeft = (iRect.left - wordRect.left) / scaleX;
+  const iTop = (iRect.top - wordRect.top) / scaleY;
+  const iWidth = iRect.width / scaleX;
+  const iHeight = iRect.height / scaleY;
+
+  let xL = lLeft + lWidth * 0.24;
+  let yL = lTop + lHeight * 0.08;
+  let xI = iLeft + iWidth * 0.5;
+  let yI = iTop + iHeight * 0.14;
   let dotSize = Math.max(5.5, Math.min(9.5, fontSize * 0.135));
 
   const scratch = document.createElement('canvas');
@@ -101,8 +119,8 @@ function measureCalibratedGeometry(
   if (ctx) {
     const padX = Math.round(fontSize * 0.45);
     const baseY = Math.round(box * 0.72);
-    const lBaseline = computeCanvasBaseline(ctx, font, 'L', lRect.height);
-    const iBaseline = computeCanvasBaseline(ctx, font, 'i', iRect.height);
+    const lBaseline = computeCanvasBaseline(ctx, font, 'L', lHeight);
+    const iBaseline = computeCanvasBaseline(ctx, font, 'i', iHeight);
 
     ctx.font = font;
     ctx.textBaseline = 'alphabetic';
@@ -213,7 +231,6 @@ function measureCalibratedGeometry(
         xL = lLeft + (lSumX / lSumW - padX);
       }
       const lCapAboveBaseline = baseY - lMinY;
-      // Dot bottom kisses the exact top of L's vertical stem
       yL = lTop + lBaseline - lCapAboveBaseline - dotSize * 0.56;
     }
   }
@@ -231,10 +248,6 @@ function measureCalibratedGeometry(
   };
 }
 
-/**
- * Draws the exact existing TideLogo <svg> DOM element directly onto a 2D canvas
- * (using a preloaded SVG Image when decoded, or exact DOM primitive fallback so it is 0ms deterministic).
- */
 function drawRealLogoSvgToCanvas(
   ctx: CanvasRenderingContext2D,
   svgEl: SVGSVGElement,
@@ -294,26 +307,36 @@ function drawRealLogoSvgToCanvas(
   ctx.restore();
 }
 
-function sampleCanvasPixels(
+function sampleCanvasPixelsInRegion(
   canvas: HTMLCanvasElement,
   step: number,
-  alphaThreshold = 72
+  region: { minX: number; minY: number; maxX: number; maxY: number },
+  alphaThreshold = 68
 ): SampledPoint[] {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return [];
   const { width, height } = canvas;
   if (width <= 0 || height <= 0) return [];
-  const data = ctx.getImageData(0, 0, width, height).data;
+
+  const sx = Math.max(0, Math.floor(region.minX));
+  const sy = Math.max(0, Math.floor(region.minY));
+  const ex = Math.min(width, Math.ceil(region.maxX));
+  const ey = Math.min(height, Math.ceil(region.maxY));
+  const rw = ex - sx;
+  const rh = ey - sy;
+  if (rw <= 0 || rh <= 0) return [];
+
+  const data = ctx.getImageData(sx, sy, rw, rh).data;
   const pts: SampledPoint[] = [];
 
-  for (let y = 0; y < height; y += step) {
-    for (let x = 0; x < width; x += step) {
-      const idx = (y * width + x) * 4;
+  for (let y = 0; y < rh; y += step) {
+    for (let x = 0; x < rw; x += step) {
+      const idx = (y * rw + x) * 4;
       const a = data[idx + 3]!;
       if (a >= alphaThreshold) {
         pts.push({
-          x,
-          y,
+          x: sx + x,
+          y: sy + y,
           r: data[idx]!,
           g: data[idx + 1]!,
           b: data[idx + 2]!,
@@ -362,12 +385,6 @@ export function KineticTextLoader({
       if (measured) {
         geomRef.current = measured;
         setDotSize(measured.dotSize);
-        if (dotRef.current) {
-          dotRef.current.style.transform = `translate3d(${(measured.xI - measured.dotSize / 2).toFixed(2)}px, ${(
-            measured.yI -
-            measured.dotSize / 2
-          ).toFixed(2)}px, 0)`;
-        }
       }
     };
 
@@ -500,25 +517,53 @@ export function KineticTextLoader({
   );
 }
 
+export type OpeningAuthState = 'checking' | 'unauthenticated' | 'authenticated';
+
+type AuthPanelPhase = 'hidden' | 'visible' | 'exiting' | 'promoting';
+
 export interface TideOpeningScreenProps {
-  /** True once the target workspace chunk + DB/auth state has finished loading and painted behind this overlay */
+  /** Shared session gate status owned by RootApp */
+  authState?: OpeningAuthState;
+  /** True once the authenticated workspace chunk + DB + first paint finished behind this overlay */
   appReady?: boolean;
   /** Render as fixed top-layer splash over the mounting app */
   overlay?: boolean;
+  /** Optional inline error carried over from cancelled/failed OAuth callback */
+  initialAuthError?: string | null;
+  /** Sanitized internal destination preserved across OAuth redirect */
+  returnPath?: string;
+  /** Non-null if workspace DB initialization failed after authentication */
+  workspaceError?: string | null;
+  /** Called immediately when Tide email/password auth returns a valid Session */
+  onAuthenticated?: (session: Session) => void;
+  /** Navigate back to public /welcome landing page */
+  onOpenWelcome?: () => void;
+  /** Retry workspace initialization after an error */
+  onRetryWorkspace?: () => void;
+  /** Sign out from error recovery state */
+  onSignOut?: () => void;
   /** Fired strictly AFTER both `appReady` and the complete Loading -> Particles -> TideLogo -> Reveal sequence finish */
   onComplete?: () => void;
 }
 
 /**
- * Full-viewport deep-ocean minimalist opening screen:
- * 1. Kinetic "Loading" + "Đang mở Tide..." with pixel-calibrated dot trajectory (loops calmly until appReady).
- * 2. True stroke-to-particle dissolve (both lines break directly from their letterforms) converging coherently
- *    into the REAL `<TideLogo size="hero" />` asset.
- * 3. Composed hold beat on the razor-sharp Tide logo, then smooth reveal into the ready app with zero flash.
+ * Unified Tide startup, authentication, and reveal screen:
+ * - While `authState === 'checking'`: shows centered living Loading (never flashes auth form).
+ * - If `authState === 'unauthenticated'`: smoothly lifts the SAME running Loading above a steady glass auth card.
+ * - After auth succeeds: fades out the auth card, promotes the SAME living Loading to dead-center and enlarges it
+ *   smoothly (reduced-motion safe), then finishes Loading -> Glyph-to-Logo Particle Morph -> Real TideLogo -> App Reveal.
  */
 export function TideOpeningScreen({
+  authState = 'authenticated',
   appReady = false,
   overlay = true,
+  initialAuthError = null,
+  returnPath,
+  workspaceError = null,
+  onAuthenticated,
+  onOpenWelcome,
+  onRetryWorkspace,
+  onSignOut,
   onComplete,
 }: TideOpeningScreenProps) {
   const { pick } = useI18n();
@@ -527,11 +572,21 @@ export function TideOpeningScreen({
   const letters = headlineText.split('');
 
   const [stage, setStage] = useState<LoadingStage>('kinetic_wait');
+  const [authPanelPhase, setAuthPanelPhase] = useState<AuthPanelPhase>(() =>
+    authState === 'unauthenticated' ? 'visible' : 'hidden'
+  );
   const [dotSize, setDotSize] = useState(DEFAULT_GEOM.dotSize);
   const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
+  const [compactOffsetY, setCompactOffsetY] = useState<number>(-220);
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const authScrollRef = useRef<HTMLDivElement>(null);
+  const authStackRef = useRef<HTMLDivElement>(null);
+  const authHeaderSlotRef = useRef<HTMLDivElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLParagraphElement>(null);
   const letterSpanRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -541,23 +596,125 @@ export function TideOpeningScreen({
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const geomRef = useRef<KineticGeometry>(DEFAULT_GEOM);
+  const authStateRef = useRef<OpeningAuthState>(authState);
+  const authPanelPhaseRef = useRef<AuthPanelPhase>(authPanelPhase);
   const appReadyRef = useRef<boolean>(appReady);
+  const workspaceErrorRef = useRef<string | null>(workspaceError);
   const onCompleteRef = useRef(onComplete);
   const fontsReadyRef = useRef<boolean>(false);
   const logoSvgImgRef = useRef<HTMLImageElement | null>(null);
   const finishedRef = useRef<boolean>(false);
+  const hadAuthFormRef = useRef<boolean>(authState === 'unauthenticated');
 
+  authStateRef.current = authState;
+  authPanelPhaseRef.current = authPanelPhase;
   appReadyRef.current = appReady;
+  workspaceErrorRef.current = workspaceError;
   onCompleteRef.current = onComplete;
 
-  // Listen to live reduced-motion media changes
+  // Listen to live reduced-motion media changes & viewport width
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mq) return;
-    const onChange = () => setReducedMotion(prefersReducedMotionNow());
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    const onMq = () => setReducedMotion(prefersReducedMotionNow());
+    mq?.addEventListener('change', onMq);
+
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      mq?.removeEventListener('change', onMq);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
+
+  // Coordinate auth card fade-out -> smooth Loading center promotion
+  useEffect(() => {
+    if (authState === 'unauthenticated') {
+      hadAuthFormRef.current = true;
+      setAuthPanelPhase('visible');
+      return;
+    }
+
+    if (authState === 'checking') {
+      if (!hadAuthFormRef.current) {
+        setAuthPanelPhase('hidden');
+      }
+      return;
+    }
+
+    // authState === 'authenticated'
+    if (hadAuthFormRef.current && (authPanelPhase === 'visible' || authPanelPhase === 'exiting')) {
+      setAuthPanelPhase('exiting');
+      const exitMs = reducedMotion ? 110 : AUTH_CARD_EXIT_MS;
+      const promoteMs = reducedMotion ? LOADER_PROMOTE_REDUCED_MS : LOADER_PROMOTE_MS;
+
+      const tPromote = window.setTimeout(() => {
+        setAuthPanelPhase('promoting');
+      }, exitMs);
+
+      const tDone = window.setTimeout(() => {
+        setAuthPanelPhase('hidden');
+      }, exitMs + promoteMs);
+
+      return () => {
+        window.clearTimeout(tPromote);
+        window.clearTimeout(tDone);
+      };
+    }
+
+    setAuthPanelPhase('hidden');
+  }, [authState, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isCompactAboveCard =
+    authPanelPhase === 'visible' ||
+    authPanelPhase === 'exiting' ||
+    Boolean(workspaceError && authState === 'authenticated');
+
+  const compactScale = reducedMotion ? 1 : viewportWidth < 520 ? 0.68 : 0.72;
+
+  // Measure the exact slot Y coordinate above the Auth Card (or Error Card) so Loading stays cleanly above
+  // with guaranteed clearance across Sign-In, Sign-Up, Error alerts, desktop, and mobile viewports.
+  const measureCompactSlot = useCallback(() => {
+    const stageEl = stageRef.current;
+    const slotEl = authHeaderSlotRef.current;
+    const textEl = textLayerRef.current;
+    if (!stageEl || !slotEl) return;
+    const stageRect = stageEl.getBoundingClientRect();
+    const slotRect = slotEl.getBoundingClientRect();
+    if (stageRect.height <= 0 || slotRect.height <= 0) return;
+
+    const stageCenterY = stageRect.top + stageRect.height / 2;
+    const rawTextHeight = textEl?.offsetHeight || 56;
+    const visualHalfH = (rawTextHeight * compactScale) / 2;
+    // Place visual bottom of "Loading" 4px above slot bottom (slot has mb-3 = 12px -> >= 16px total clearance above card)
+    const desiredCenterY = slotRect.bottom - 4 - visualHalfH;
+    const deltaY = desiredCenterY - stageCenterY;
+    setCompactOffsetY(Math.round(deltaY));
+  }, [compactScale]);
+
+  useLayoutEffect(() => {
+    if (!isCompactAboveCard) return;
+    measureCompactSlot();
+
+    let cancelled = false;
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) measureCompactSlot();
+      });
+    }
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureCompactSlot) : null;
+    if (ro && stageRef.current) ro.observe(stageRef.current);
+    // Observe the full authStackRef so ANY card height change (Sign-In <-> Sign-Up, error banners) recalculates immediately!
+    if (ro && authStackRef.current) ro.observe(authStackRef.current);
+    if (ro && authHeaderSlotRef.current) ro.observe(authHeaderSlotRef.current);
+    if (ro && textLayerRef.current) ro.observe(textLayerRef.current);
+    window.addEventListener('resize', measureCompactSlot, { passive: true });
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+      window.removeEventListener('resize', measureCompactSlot);
+    };
+  }, [isCompactAboveCard, authPanelPhase, workspaceError, measureCompactSlot]);
 
   // Preload exact serialized <TideLogo /> SVG image & wait for fonts once on mount
   useEffect(() => {
@@ -605,7 +762,7 @@ export function TideOpeningScreen({
     };
   }, []);
 
-  // Calibrate dot coordinates from exact rendered glyphs + live ResizeObserver
+  // Calibrate dot coordinates from exact rendered glyphs + live ResizeObserver (invariant to CSS scale!)
   useLayoutEffect(() => {
     const syncMeasure = () => {
       const wordEl = wordRef.current;
@@ -642,7 +799,8 @@ export function TideOpeningScreen({
     };
   }, [captionText]);
 
-  // Unified rAF choreography engine: kinetic_wait -> particle_morph -> logo_hold -> revealing
+  // Unified uninterrupted rAF choreography engine:
+  // Keeps Loading dot running continuously across checking -> auth_form -> promotion -> morph -> logo -> reveal!
   useEffect(() => {
     if (stage === 'revealing' || stage === 'done') return;
 
@@ -650,10 +808,10 @@ export function TideOpeningScreen({
     let activeStage: LoadingStage = 'kinetic_wait';
     let lastNow = performance.now();
     let waitElapsedMs = 0;
+    let centerHoldElapsedMs = 0;
     let cycleElapsedMs = 0;
     let completedCycles = 0;
 
-    // Particle morph state (allocated right at morph launch from exact DOM pixel coordinates)
     let morphElapsedMs = 0;
     let morphTotalMs = 1050;
     let morphMinX = 0;
@@ -680,11 +838,6 @@ export function TideOpeningScreen({
       if (iEl) iEl.style.transform = `scaleY(${pose.iScaleY.toFixed(3)})`;
     };
 
-    /**
-     * Captures the exact pixel ink of BOTH lines ("Loading" + "Đang mở Tide...")
-     * and the exact pixel ink of the mounted `<TideLogo size="hero" />`, then builds
-     * spatially coherent morph particles directly from stroke edges to logo edges.
-     */
     const beginParticleMorph = (): boolean => {
       const stageEl = stageRef.current;
       const wordEl = wordRef.current;
@@ -698,6 +851,14 @@ export function TideOpeningScreen({
       stageH = Math.max(1, Math.round(stageRect.height));
       if (stageW < 40 || stageH < 40) return false;
 
+      // Re-calibrate at pure 1:1 center scale right before sampling
+      const lEl = letterSpanRefs.current[0];
+      const iEl = letterSpanRefs.current[4];
+      if (lEl && iEl) {
+        const freshGeom = measureCalibratedGeometry(wordEl, lEl, iEl);
+        if (freshGeom) geomRef.current = freshGeom;
+      }
+
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(stageW * dpr);
       canvas.height = Math.round(stageH * dpr);
@@ -705,14 +866,13 @@ export function TideOpeningScreen({
       if (!canvasCtx) return false;
       canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Build logical-pixel offscreen snapshot of exact DOM typography (Loading + dot + caption)
       const srcCanvas = document.createElement('canvas');
       srcCanvas.width = stageW;
       srcCanvas.height = stageH;
       const sCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
       if (!sCtx) return false;
 
-      // 1. Draw each letter of "Loading" at its exact DOM span rectangle
+      // 1. Draw each letter of "Loading" at its exact centered DOM span rectangle
       const wordCs = window.getComputedStyle(wordEl);
       const wordFontSize = Number.parseFloat(wordCs.fontSize) || 52;
       const wordFont = `${wordCs.fontWeight || '600'} ${wordFontSize}px ${wordCs.fontFamily}`;
@@ -738,7 +898,6 @@ export function TideOpeningScreen({
         sCtx.fillText(glyph, r.left - stageRect.left, r.top - stageRect.top + wordBaseline);
       });
 
-      // Draw the dot resting at its exact calibrated native 'i' tittle position
       const g = geomRef.current;
       const dotCenterX = wordRect.left - stageRect.left + g.xI;
       const dotCenterY = wordRect.top - stageRect.top + g.yI;
@@ -768,7 +927,7 @@ export function TideOpeningScreen({
       );
       sCtx.restore();
 
-      // 3. Build logical-pixel offscreen snapshot of the REAL mounted <TideLogo size="hero" />
+      // 3. Draw REAL mounted <TideLogo size="hero" /> onto target snapshot
       const tgtCanvas = document.createElement('canvas');
       tgtCanvas.width = stageW;
       tgtCanvas.height = stageH;
@@ -811,10 +970,19 @@ export function TideOpeningScreen({
       );
       tCtx.restore();
 
-      // Sample both snapshots cleanly on a fine 2px grid
+      // Tight centered bounding region keeps pixel sampling < 1ms on full-viewport canvas
+      const cx = stageW / 2;
+      const cy = stageH / 2;
+      const scanRegion = {
+        minX: cx - 340,
+        minY: cy - 180,
+        maxX: cx + 340,
+        maxY: cy + 180,
+      };
+
       const sampleStep = 2;
-      const sources = sampleCanvasPixels(srcCanvas, sampleStep, 68);
-      const targets = sampleCanvasPixels(tgtCanvas, sampleStep, 68);
+      const sources = sampleCanvasPixelsInRegion(srcCanvas, sampleStep, scanRegion, 68);
+      const targets = sampleCanvasPixelsInRegion(tgtCanvas, sampleStep, scanRegion, 68);
       if (sources.length < 30 || targets.length < 30) return false;
 
       const isCompactViewport = stageW < 520;
@@ -831,28 +999,41 @@ export function TideOpeningScreen({
       morphMaxX = built.maxSourceX;
       morphElapsedMs = 0;
 
-      // Pixel-exact handoff: DOM text hides on the exact same frame sourceSnapshot paints to canvas
       if (textLayerRef.current) textLayerRef.current.style.opacity = '0';
       if (logoLayerRef.current) logoLayerRef.current.style.opacity = '0';
       return true;
     };
 
-    // Place dot at exact initial rest pose immediately
     applyKineticPose(reducedMotion ? 1 : 0);
 
     const tick = (now: number) => {
-      // Clamp frame delta cleanly so backgrounded tabs never cause sudden jumps
       const dt = Math.min(48, Math.max(0, now - lastNow));
       lastNow = now;
 
       if (activeStage === 'kinetic_wait') {
         waitElapsedMs += dt;
 
+        // Only eligible to morph once authenticated, auth card + center promotion finished, and no init error
+        const readyToConclude =
+          authStateRef.current === 'authenticated' &&
+          authPanelPhaseRef.current === 'hidden' &&
+          !workspaceErrorRef.current &&
+          appReadyRef.current;
+
+        if (readyToConclude) {
+          centerHoldElapsedMs += dt;
+        } else {
+          centerHoldElapsedMs = 0;
+        }
+
         if (reducedMotion) {
           applyKineticPose(1);
+          const minCenterBeat = hadAuthFormRef.current ? 180 : 0;
           if (
+            readyToConclude &&
+            centerHoldElapsedMs >= minCenterBeat &&
             canAdvanceFromWait({
-              appReady: appReadyRef.current,
+              appReady: true,
               completedCycles: 1,
               elapsedWaitMs: waitElapsedMs,
               reducedMotion: true,
@@ -868,24 +1049,25 @@ export function TideOpeningScreen({
           cycleElapsedMs += dt;
           if (cycleElapsedMs >= KINETIC_CYCLE_MS) {
             completedCycles += 1;
+            const postAuthMinBeatMet = !hadAuthFormRef.current || centerHoldElapsedMs >= 260;
             const canAdvance =
               fontsReadyRef.current &&
+              readyToConclude &&
+              postAuthMinBeatMet &&
               canAdvanceFromWait({
-                appReady: appReadyRef.current,
+                appReady: true,
                 completedCycles,
                 elapsedWaitMs: waitElapsedMs,
                 reducedMotion: false,
               });
 
             if (canAdvance) {
-              // Snap pose strictly to t=1.0 (dot dead-on native 'i' tittle, letters calm at scaleY=1)
               applyKineticPose(1);
               const started = beginParticleMorph();
               if (started) {
                 activeStage = 'particle_morph';
                 setStage('particle_morph');
               } else {
-                // Safe non-canvas fallback
                 activeStage = 'logo_hold';
                 holdElapsedMs = 0;
                 if (textLayerRef.current) textLayerRef.current.style.opacity = '0';
@@ -906,7 +1088,6 @@ export function TideOpeningScreen({
         if (ctx) {
           ctx.clearRect(0, 0, stageW, stageH);
 
-          // 1. Progressive tidal wave sweep: keep untouched strokes crisp to the right of sweepX
           const sweepProgress = clamp01(morphElapsedMs / MORPH_SWEEP_MS);
           if (sourceSnapshot && sweepProgress < 1) {
             const sweepX =
@@ -919,7 +1100,6 @@ export function TideOpeningScreen({
             ctx.restore();
           }
 
-          // 2. Smooth vector logo lock-in during the final 18% of morph
           const lockStartMs = morphTotalMs * MORPH_LOCKIN_START_RATIO;
           const lockT =
             morphElapsedMs >= lockStartMs
@@ -973,7 +1153,7 @@ export function TideOpeningScreen({
     return () => window.cancelAnimationFrame(rafId);
   }, [reducedMotion, captionText]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Drive final exit completion strictly from the real CSS opacity transitionend (with failsafe guard)
+  // Drive final exit completion strictly from real CSS opacity transitionend (with failsafe guard)
   useEffect(() => {
     if (stage !== 'revealing') return;
     const el = overlayRef.current;
@@ -997,7 +1177,6 @@ export function TideOpeningScreen({
     };
     el.addEventListener('transitionend', onTransitionEnd);
 
-    // Failsafe in case transition is skipped/cancelled by reduced-motion or hidden tab
     const failsafe = window.setTimeout(
       finish,
       reducedMotion ? 220 : REVEAL_FALLBACK_MS
@@ -1013,14 +1192,19 @@ export function TideOpeningScreen({
 
   const isRevealing = stage === 'revealing';
   const isLogoVisible = stage === 'logo_hold' || stage === 'revealing';
+  const showAuthOverlay = authPanelPhase === 'visible' || authPanelPhase === 'exiting';
+  const showWorkspaceErrorOverlay = Boolean(workspaceError && authState === 'authenticated' && !showAuthOverlay);
+  const showCaptionNow = !isCompactAboveCard && stage === 'kinetic_wait';
 
   return (
     <div
       ref={overlayRef}
-      role="status"
-      aria-live="polite"
+      role={showAuthOverlay || showWorkspaceErrorOverlay ? undefined : 'status'}
+      aria-live={showAuthOverlay || showWorkspaceErrorOverlay ? undefined : 'polite'}
       data-tide-opening-screen="true"
       data-loading-stage={stage}
+      data-auth-state={authState}
+      data-auth-panel={authPanelPhase}
       data-app-ready={appReady ? 'true' : 'false'}
       className={`${
         overlay ? 'fixed inset-0 z-[90]' : 'min-h-dvh w-full'
@@ -1039,28 +1223,40 @@ export function TideOpeningScreen({
         transitionTimingFunction: 'var(--ease-tide)',
       }}
     >
-      <progress aria-label={captionText} className="sr-only" />
+      {!showAuthOverlay && !showWorkspaceErrorOverlay && (
+        <progress aria-label={captionText} className="sr-only" />
+      )}
 
-      {/* Centered animation stage */}
+      {/* Full-viewport animation stage so Loading glides seamlessly without clipping */}
       <div
         ref={stageRef}
-        className="relative w-full max-w-[680px] h-[280px] sm:h-[320px] flex items-center justify-center px-6"
+        className="relative w-full h-full flex items-center justify-center"
       >
         {/* High-DPI particle canvas (takes over seamlessly from DOM text on morph frame 0) */}
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 w-full h-full z-20"
+          className="pointer-events-none absolute inset-0 w-full h-full z-30"
         />
 
-        {/* Layer 1: Calibrated Kinetic "Loading" + "Đang mở Tide..." */}
+        {/* Layer 1: Continuous Living Kinetic "Loading" + "Đang mở Tide..." */}
         <div
           ref={textLayerRef}
-          className={`relative z-10 flex flex-col items-center justify-center ${
-            reducedMotion ? 'transition-opacity duration-100' : ''
+          data-tide-loader-focal="true"
+          data-loader-compact={isCompactAboveCard ? 'true' : 'false'}
+          className={`pointer-events-none relative z-[26] flex flex-col items-center justify-center will-change-transform ${
+            reducedMotion
+              ? 'transition-[opacity,transform] duration-150'
+              : isCompactAboveCard
+                ? 'transition-transform duration-[180ms]'
+                : 'transition-transform duration-[460ms]'
           }`}
           style={{
             opacity: stage === 'kinetic_wait' ? 1 : 0,
+            transform: isCompactAboveCard
+              ? `translate3d(0, ${compactOffsetY}px, 0) scale(${compactScale})`
+              : 'translate3d(0, 0, 0) scale(1)',
+            transitionTimingFunction: 'var(--ease-tide)',
           }}
         >
           <p
@@ -1103,8 +1299,13 @@ export function TideOpeningScreen({
 
           <div
             ref={captionRef}
-            className="mt-3.5 font-title font-medium text-[clamp(0.875rem,1.35vw,0.975rem)] tracking-[0.025em]"
-            style={{ color: CAPTION_INK }}
+            className={`absolute top-full left-1/2 -translate-x-1/2 whitespace-nowrap mt-3.5 font-title font-medium text-[clamp(0.875rem,1.35vw,0.975rem)] tracking-[0.025em] transition-opacity ${
+              reducedMotion ? 'duration-100' : 'duration-300'
+            }`}
+            style={{
+              color: CAPTION_INK,
+              opacity: showCaptionNow ? 1 : 0,
+            }}
           >
             {captionText}
           </div>
@@ -1125,6 +1326,106 @@ export function TideOpeningScreen({
         >
           <TideLogo size="hero" />
         </div>
+
+        {/* Layer 3: Interactive Auth Card (stays rock-steady while Loading animates smoothly above) */}
+        {showAuthOverlay && onAuthenticated && (
+          <div
+            ref={authScrollRef}
+            onScroll={measureCompactSlot}
+            className={`absolute inset-0 z-[25] overflow-y-auto px-4 py-5 sm:py-6 flex flex-col items-center transition-[opacity,transform] ${
+              reducedMotion ? 'duration-150' : 'duration-[240ms]'
+            } ${
+              authPanelPhase === 'exiting'
+                ? reducedMotion
+                  ? 'opacity-0 pointer-events-none'
+                  : 'opacity-0 translate-y-2 pointer-events-none'
+                : 'opacity-100 translate-y-0'
+            }`}
+            style={{ transitionTimingFunction: 'var(--ease-tide)' }}
+          >
+            <div ref={authStackRef} className="w-full max-w-[404px] flex flex-col items-center my-auto">
+              {/* Reserved header slot where the continuous Loading word floats calmly above the form */}
+              <div
+                ref={authHeaderSlotRef}
+                aria-hidden="true"
+                className="w-full h-[68px] sm:h-[80px] mb-3 shrink-0 pointer-events-none"
+              />
+              <div className="w-full select-text">
+                <LoadingAuthCard
+                  initialError={initialAuthError}
+                  onAuthenticated={onAuthenticated}
+                  onOpenWelcome={onOpenWelcome}
+                  returnPath={returnPath}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Layer 4: Workspace Initialization Failure Recovery Card */}
+        {showWorkspaceErrorOverlay && (
+          <div
+            onScroll={measureCompactSlot}
+            className="absolute inset-0 z-[25] overflow-y-auto px-4 py-5 sm:py-6 flex flex-col items-center tide-fade-soft"
+          >
+            <div ref={authStackRef} className="w-full max-w-[404px] flex flex-col items-center my-auto">
+              <div
+                ref={authHeaderSlotRef}
+                aria-hidden="true"
+                className="w-full h-[68px] sm:h-[80px] mb-3 shrink-0 pointer-events-none"
+              />
+              <div
+                role="alert"
+                data-workspace-error-card="true"
+                className="w-full rounded-[24px] border p-5 sm:p-6 text-center space-y-4 select-text"
+                style={{
+                  background: 'rgba(12, 29, 46, 0.82)',
+                  borderColor: 'rgba(251, 113, 133, 0.34)',
+                  backdropFilter: 'blur(18px)',
+                  WebkitBackdropFilter: 'blur(18px)',
+                  color: '#f2f8fc',
+                }}
+              >
+                <div className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center bg-rose-500/15 text-rose-300 border border-rose-400/25">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="font-title font-bold text-[1.1rem]">
+                    {pick('Không thể khởi tạo không gian làm việc', 'Could not initialize your workspace')}
+                  </h2>
+                  <p className="text-[0.84rem] leading-relaxed text-[#b8d4e6]">
+                    {workspaceError}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                  {onRetryWorkspace && (
+                    <button
+                      type="button"
+                      onClick={onRetryWorkspace}
+                      data-workspace-retry-btn="true"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-[0.9rem] font-bold cursor-pointer"
+                      style={{ background: '#f2f8fc', color: '#0b1929' }}
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>{pick('Thử lại', 'Retry')}</span>
+                    </button>
+                  )}
+                  {onSignOut && (
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-white/10"
+                      style={{ borderColor: 'rgba(186, 230, 253, 0.25)', color: '#d4e8f5' }}
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>{pick('Đăng xuất', 'Sign out')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

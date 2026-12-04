@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { X } from 'lucide-react';
 import { ensureWorkspaceDefaults, getActiveDb } from './db/dexie';
@@ -30,29 +31,56 @@ import { TrashPage } from './features/trash/TrashPage';
 import { SettingsModal } from './features/settings/SettingsModal';
 
 export interface AppProps {
+  session?: Session | null;
+  retryNonce?: number;
   onOpenWelcome?: () => void;
   onWorkspaceReady?: () => void;
+  onWorkspaceInitError?: (message: string) => void;
   splashManaged?: boolean;
 }
 
+function extractUserAvatarUrl(user: { user_metadata?: Record<string, unknown> } | null | undefined): string | null {
+  const meta = user?.user_metadata;
+  const raw = meta?.avatar_url ?? meta?.picture;
+  return typeof raw === 'string' && raw.startsWith('http') ? raw : null;
+}
+
 export function App({
+  session: initialSession = null,
+  retryNonce = 0,
   onOpenWelcome,
   onWorkspaceReady,
+  onWorkspaceInitError,
   splashManaged = false,
 }: AppProps = {}) {
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
-  const [authChecked, setAuthChecked] = useState<boolean>(() => !getSupabaseClient());
+  const [userId, setUserId] = useState<string | null>(() => initialSession?.user?.id ?? null);
+  const [userEmail, setUserEmail] = useState<string | null>(() => initialSession?.user?.email ?? null);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(() =>
+    extractUserAvatarUrl(initialSession?.user)
+  );
+  const [authChecked, setAuthChecked] = useState<boolean>(
+    () => Boolean(initialSession) || !getSupabaseClient()
+  );
   const [authExpired, setAuthExpired] = useState(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [guestPromptSummary, setGuestPromptSummary] = useState<GuestPlannerSummary | null>(null);
 
+  // Keep local auth identity synchronized with root-owned Supabase session
+  useEffect(() => {
+    if (!initialSession) return;
+    setUserId(initialSession.user.id);
+    setUserEmail(initialSession.user.email ?? null);
+    setUserAvatarUrl(extractUserAvatarUrl(initialSession.user));
+    setAuthChecked(true);
+    setAuthExpired(false);
+  }, [initialSession]);
+
   // Strict multi-account IndexedDB isolation: tide_db_guest vs tide_db_user_<uid>
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
+  const readyNotifiedRef = useRef(false);
   const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
@@ -140,48 +168,58 @@ export function App({
         : 'Tide — Nhẹ nhàng theo nhịp riêng của bạn');
   }, [activeSection, lang]);
 
-  // Listen to Supabase Auth session when configured
+  // Listen to Supabase Auth session when configured (fallback if App mounts without root session)
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    const extractAvatar = (user: { user_metadata?: Record<string, unknown> } | null): string | null => {
-      const meta = user?.user_metadata;
-      const raw = meta?.avatar_url ?? meta?.picture;
-      return typeof raw === 'string' && raw.startsWith('http') ? raw : null;
-    };
+    if (!initialSession) {
+      void sb.auth
+        .getSession()
+        .then(({ data }) => {
+          const user = data.session?.user ?? null;
+          setUserId(user?.id ?? null);
+          setUserEmail(user?.email ?? null);
+          setUserAvatarUrl(extractUserAvatarUrl(user));
+        })
+        .finally(() => {
+          setAuthChecked(true);
+        });
+    }
 
-    void sb.auth
-      .getSession()
-      .then(({ data }) => {
-        const user = data.session?.user ?? null;
-        setUserId(user?.id ?? null);
-        setUserEmail(user?.email ?? null);
-        setUserAvatarUrl(extractAvatar(user));
-      })
-      .finally(() => {
-        setAuthChecked(true);
-      });
-
-    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
-      const user = session?.user ?? null;
+    const { data: sub } = sb.auth.onAuthStateChange((_event, nextSession) => {
+      const user = nextSession?.user ?? null;
       setUserId(user?.id ?? null);
       setUserEmail(user?.email ?? null);
-      setUserAvatarUrl(extractAvatar(user));
+      setUserAvatarUrl(extractUserAvatarUrl(user));
       if (user) setAuthExpired(false);
     });
 
     return () => {
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [initialSession]);
 
   // Initialize active DB defaults only after auth session check completes (prevents guest -> user double-flash)
   useEffect(() => {
     if (!authChecked) return;
     let active = true;
+    readyNotifiedRef.current = false;
     setReady(false);
-    void ensureWorkspaceDefaults(db)
+
+    const runInit = async () => {
+      if (
+        import.meta.env.DEV &&
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('simInitError') === '1' &&
+        retryNonce === 0
+      ) {
+        throw new Error('Mô phỏng lỗi khởi tạo kho dữ liệu cục bộ.');
+      }
+      await ensureWorkspaceDefaults(db);
+    };
+
+    void runInit()
       .then(async () => {
         if (!active) return;
         setReady(true);
@@ -199,12 +237,24 @@ export function App({
       })
       .catch((err) => {
         console.error('Failed to initialize workspace DB:', err);
-        if (active) setReady(true);
+        if (!active) return;
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : pick(
+                'Không thể mở cơ sở dữ liệu trình duyệt. Vui lòng thử lại.',
+                'Could not open local browser database. Please try again.'
+              );
+        if (onWorkspaceInitError) {
+          onWorkspaceInitError(msg);
+        } else {
+          setReady(true);
+        }
       });
     return () => {
       active = false;
     };
-  }, [db, userId, authChecked]);
+  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick]);
 
   // Trigger Cloud Sync cycle (only when authenticated & Supabase configured)
   const triggerSync = useCallback(
@@ -330,7 +380,6 @@ export function App({
   const openConflictCount = syncConflicts.filter((c) => c.status === 'open').length;
 
   const workspaceDataReady = ready && authChecked && metaLoaded;
-  const readyNotifiedRef = useRef(false);
 
   // Signal RootApp strictly after the workspace has mounted and committed its first paint frame
   useEffect(() => {

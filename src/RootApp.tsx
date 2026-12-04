@@ -1,14 +1,44 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { TideOpeningScreen } from './components/ui/KineticTextLoader';
+import type { Session } from '@supabase/supabase-js';
+import {
+  TideOpeningScreen,
+  type OpeningAuthState,
+} from './components/ui/KineticTextLoader';
+import {
+  consumePendingReturnPath,
+  extractOAuthCallbackError,
+  formatOAuthCallbackError,
+  readPendingReturnPath,
+  sanitizeInternalReturnPath,
+  savePendingReturnPath,
+  stripOAuthParamsFromUrl,
+  type OAuthCallbackError,
+} from './lib/authFlow';
+import { useI18n } from './lib/i18n';
+import { getSupabaseClient, signOutCloud } from './lib/supabase';
+import { useUiStore } from './store/uiStore';
 
-// Both routes are code-split so `/welcome` never downloads Workspace/Dexie/Supabase
-// and `/` Workspace never downloads `/welcome` or its on-demand 3D demo!
+// Both routes are code-split so `/welcome` stays public & lightweight
+// and Workspace only loads once the shared session gate confirms authentication.
 const LazyWorkspaceApp = lazy(() => import('./App'));
 const LazyWelcomeLandingPage = lazy(() => import('./features/welcome/WelcomeLandingPage'));
 
 function isWelcomePath(pathname: string): boolean {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   return normalized === '/welcome';
+}
+
+function captureInitialReturnPath(): string {
+  if (typeof window === 'undefined') return '/';
+  const current = sanitizeInternalReturnPath(
+    `${window.location.pathname}${window.location.search}${window.location.hash}`
+  );
+  // If browser returned to '/' from Google OAuth, keep the previously stored deep link (e.g. '/finance')
+  const stored = readPendingReturnPath();
+  if (current === '/' && stored && stored !== '/') {
+    return stored;
+  }
+  return savePendingReturnPath(current);
 }
 
 export function RootApp() {
@@ -18,23 +48,156 @@ export function RootApp() {
   const showWelcomeRef = useRef<boolean>(showWelcome);
   showWelcomeRef.current = showWelcome;
 
+  // Shared Supabase session state (checked at the root entry point before rendering any workspace)
+  const { lang } = useI18n();
+  const [authState, setAuthState] = useState<OpeningAuthState>('checking');
+  const [session, setSession] = useState<Session | null>(null);
+  const [oauthCallbackError, setOauthCallbackError] = useState<OAuthCallbackError | null>(() => {
+    if (typeof window === 'undefined' || isWelcomePath(window.location.pathname)) return null;
+    return extractOAuthCallbackError(window.location.search, window.location.hash);
+  });
+
+  // Clean transient OAuth error query/hash from address bar in effect (React StrictMode safe)
+  useEffect(() => {
+    if (oauthCallbackError) {
+      stripOAuthParamsFromUrl();
+    }
+  }, [oauthCallbackError]);
+
+  const initialAuthError = oauthCallbackError
+    ? formatOAuthCallbackError(oauthCallbackError, lang)
+    : null;
+
+  // Remember valid internal workspace destination across auth / OAuth redirect
+  const [returnPath, setReturnPath] = useState<string>(() => {
+    if (typeof window === 'undefined' || isWelcomePath(window.location.pathname)) return '/';
+    return captureInitialReturnPath();
+  });
+  const returnPathRef = useRef<string>(returnPath);
+  returnPathRef.current = returnPath;
+
   // Decoupled launch states:
-  // 1. `workspaceReady`: true ONLY after LazyWorkspaceApp chunk + auth + Dexie + first paint finish.
+  // 1. `workspaceReady`: true ONLY after LazyWorkspaceApp chunk + Dexie init + first paint complete.
   // 2. `splashSession`: stays mounted until TideOpeningScreen fires `onComplete` after finishing
-  //    the complete Loading -> Particle Morph -> Real TideLogo -> Smooth Reveal sequence.
+  //    Auth (if needed) -> Loading promotion -> Particle Morph -> Real TideLogo -> Smooth Reveal.
   const [splashSession, setSplashSession] = useState<number | null>(() => {
     if (typeof window === 'undefined') return null;
     return isWelcomePath(window.location.pathname) ? null : 1;
   });
   const [workspaceReady, setWorkspaceReady] = useState<boolean>(false);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [workspaceRetryNonce, setWorkspaceRetryNonce] = useState<number>(0);
 
-  const startWorkspaceLaunch = useCallback(() => {
+  const authStateRef = useRef<OpeningAuthState>(authState);
+  authStateRef.current = authState;
+
+  const restoreDestinationAfterAuth = useCallback(() => {
+    if (typeof window === 'undefined' || showWelcomeRef.current) return;
+    const pending = consumePendingReturnPath();
+    const target = pending || sanitizeInternalReturnPath(returnPathRef.current);
+    stripOAuthParamsFromUrl();
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (target && currentFull !== target) {
+      window.history.replaceState({}, '', target);
+    }
+    useUiStore.getState().syncSectionFromLocation();
+  }, []);
+
+  // Single root-level session bootstrap & auth state listener
+  useEffect(() => {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      setSession(null);
+      setAuthState('unauthenticated');
+      return;
+    }
+
+    let active = true;
+
+    void sb.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setSession(null);
+          setAuthState('unauthenticated');
+          return;
+        }
+        const activeSession = data.session ?? null;
+        if (activeSession) {
+          setSession(activeSession);
+          setAuthState('authenticated');
+          setOauthCallbackError(null);
+          restoreDestinationAfterAuth();
+        } else {
+          setSession(null);
+          setAuthState('unauthenticated');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setSession(null);
+        setAuthState('unauthenticated');
+      });
+
+    const { data: sub } = sb.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (nextSession) {
+        const wasSignedOut = authStateRef.current !== 'authenticated';
+        setSession(nextSession);
+        setAuthState('authenticated');
+        setOauthCallbackError(null);
+        if (wasSignedOut) {
+          setWorkspaceReady(false);
+          setWorkspaceError(null);
+          restoreDestinationAfterAuth();
+        }
+      } else if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setAuthState('unauthenticated');
+        setWorkspaceReady(false);
+        setWorkspaceError(null);
+        if (!showWelcomeRef.current) {
+          const current = sanitizeInternalReturnPath(
+            `${window.location.pathname}${window.location.search}${window.location.hash}`
+          );
+          setReturnPath(savePendingReturnPath(current));
+          setSplashSession((prev) => (prev ?? 0) + 1);
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [restoreDestinationAfterAuth]);
+
+  const startWorkspaceLaunch = useCallback((explicitTargetPath?: string) => {
+    const target = explicitTargetPath
+      ? savePendingReturnPath(explicitTargetPath)
+      : captureInitialReturnPath();
+    setReturnPath(target);
     setWorkspaceReady(false);
+    setWorkspaceError(null);
     setSplashSession((prev) => (prev ?? 0) + 1);
     setShowWelcome(false);
   }, []);
 
+  const handleAuthenticatedFromForm = useCallback(
+    (nextSession: Session) => {
+      setSession(nextSession);
+      setAuthState('authenticated');
+      setOauthCallbackError(null);
+      setWorkspaceReady(false);
+      setWorkspaceError(null);
+      restoreDestinationAfterAuth();
+    },
+    [restoreDestinationAfterAuth]
+  );
+
   const handleWorkspaceReady = useCallback(() => {
+    setWorkspaceError(null);
     if (import.meta.env.DEV && typeof window !== 'undefined') {
       const delayMs = Number(new URLSearchParams(window.location.search).get('slowLoad') || '0');
       if (Number.isFinite(delayMs) && delayMs > 0) {
@@ -43,6 +206,25 @@ export function RootApp() {
       }
     }
     setWorkspaceReady(true);
+  }, []);
+
+  const handleWorkspaceInitError = useCallback((message: string) => {
+    setWorkspaceReady(false);
+    setWorkspaceError(message);
+  }, []);
+
+  const handleRetryWorkspace = useCallback(() => {
+    setWorkspaceError(null);
+    setWorkspaceReady(false);
+    setWorkspaceRetryNonce((n) => n + 1);
+  }, []);
+
+  const handleSignOutFromSplash = useCallback(() => {
+    void signOutCloud().catch(() => {
+      setSession(null);
+      setAuthState('unauthenticated');
+      setWorkspaceError(null);
+    });
   }, []);
 
   const handleSplashComplete = useCallback(() => {
@@ -56,10 +238,10 @@ export function RootApp() {
         if (!showWelcomeRef.current) {
           setSplashSession(null);
           setWorkspaceReady(false);
+          setWorkspaceError(null);
           setShowWelcome(true);
         }
       } else if (showWelcomeRef.current) {
-        // Only replay launch sequence when entering Workspace from /welcome
         startWorkspaceLaunch();
       }
     };
@@ -72,12 +254,13 @@ export function RootApp() {
       window.history.pushState({}, '', '/');
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-    startWorkspaceLaunch();
+    startWorkspaceLaunch('/');
   }, [startWorkspaceLaunch]);
 
   const handleOpenWelcome = useCallback(() => {
     setSplashSession(null);
     setWorkspaceReady(false);
+    setWorkspaceError(null);
     if (window.location.pathname !== '/welcome') {
       window.history.pushState({}, '', '/welcome');
     }
@@ -85,7 +268,9 @@ export function RootApp() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const splashActive = !showWelcome && splashSession !== null;
+  const splashActive =
+    !showWelcome && (splashSession !== null || authState !== 'authenticated' || Boolean(workspaceError));
+  const canMountWorkspace = !showWelcome && authState === 'authenticated' && session !== null;
 
   return (
     <>
@@ -101,20 +286,31 @@ export function RootApp() {
       >
         {showWelcome ? (
           <LazyWelcomeLandingPage onOpenApp={handleOpenApp} />
-        ) : (
+        ) : canMountWorkspace ? (
           <LazyWorkspaceApp
+            session={session}
+            retryNonce={workspaceRetryNonce}
             onOpenWelcome={handleOpenWelcome}
             onWorkspaceReady={handleWorkspaceReady}
+            onWorkspaceInitError={handleWorkspaceInitError}
             splashManaged={splashActive}
           />
-        )}
+        ) : null}
       </Suspense>
 
       {splashActive && (
         <TideOpeningScreen
-          key={splashSession}
+          key={splashSession ?? 0}
           overlay
+          authState={authState}
           appReady={workspaceReady}
+          initialAuthError={initialAuthError}
+          returnPath={returnPath}
+          workspaceError={workspaceError}
+          onAuthenticated={handleAuthenticatedFromForm}
+          onOpenWelcome={handleOpenWelcome}
+          onRetryWorkspace={handleRetryWorkspace}
+          onSignOut={handleSignOutFromSplash}
           onComplete={handleSplashComplete}
         />
       )}

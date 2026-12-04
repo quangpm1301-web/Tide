@@ -14,12 +14,11 @@ export const SUPPORT_INFO = {
   transferNote: 'Ung ho Tide',
 } as const;
 
-const STORAGE_KEY = 'tide_lang';
-
 export function readStoredLanguage(): TideLang {
   if (typeof window === 'undefined') return 'vi';
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    // Use literal key inside function to avoid module-init TDZ when uiStore reads language during circular import
+    const saved = window.localStorage.getItem('tide_lang');
     if (saved === 'en' || saved === 'vi') return saved;
   } catch {
     // ignore storage access issues
@@ -30,7 +29,7 @@ export function readStoredLanguage(): TideLang {
 export function persistLanguage(lang: TideLang): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, lang);
+    window.localStorage.setItem('tide_lang', lang);
   } catch {
     // ignore storage access issues
   }

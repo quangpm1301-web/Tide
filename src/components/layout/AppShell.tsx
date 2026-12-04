@@ -6,6 +6,7 @@ import {
   CloudOff,
   Download,
   HardDrive,
+  LogOut,
   Menu,
   RefreshCw,
   RotateCcw,
@@ -16,6 +17,7 @@ import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
+import { signOutCloud } from '../../lib/supabase';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { removeLocalAvatar, saveLocalAvatar } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
@@ -461,6 +463,31 @@ export function AppShell({
                   <Download className="w-4 h-4 opacity-75 shrink-0" />
                   {pick('Tải nhanh bản sao (.json)', 'Quick Backup (.json)')}
                 </button>
+
+                {userEmail && (
+                  <>
+                    <div className="my-1 border-t" style={{ borderColor: 'var(--line)' }} />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        void signOutCloud().catch((err) => {
+                          showNotice(
+                            'error',
+                            err instanceof Error
+                              ? err.message
+                              : pick('Không thể đăng xuất lúc này.', 'Could not sign out right now.')
+                          );
+                        });
+                      }}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer text-left"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      {pick('Đăng xuất', 'Sign out')}
+                    </button>
+                  </>
+                )}
               </div>
             )}
             </div>
