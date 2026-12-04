@@ -181,21 +181,21 @@ textarea::placeholder {
   border-right: 1px solid var(--line);
 }
 
-/* Keep Relax sanctuary controls airy so live waves remain the hero showcase */
+/* Keep Relax sanctuary controls airy while ensuring moved/expanded cards stay crisp over Clock */
 [data-tide-relax-root='true'] .glass-panel {
-  background: rgb(255 255 255 / 0.72);
+  background: rgb(255 255 255 / 0.78);
 }
 
 [data-tide-relax-root='true'] .glass-panel-strong {
-  background: rgb(255 255 255 / 0.84);
+  background: rgb(255 255 255 / 0.91);
 }
 
 :root[data-theme='night'] [data-tide-relax-root='true'] .glass-panel {
-  background: rgb(11 26 42 / 0.66);
+  background: rgb(11 26 42 / 0.74);
 }
 
 :root[data-theme='night'] [data-tide-relax-root='true'] .glass-panel-strong {
-  background: rgb(11 26 42 / 0.82);
+  background: rgb(11 26 42 / 0.9);
 }
 
 /* High-legibility floating popovers, dropdown menus, toasts & drawers — NEVER bleed through underlying UI */
@@ -714,6 +714,27 @@ select:not(.tide-bare-input):focus-visible {
 .tide-relax-overlay[data-leaving='true'] .tide-relax-dock {
   opacity: 0;
   transform: translate(-50%, 24px);
+}
+
+/* Opacity-only enter/exit for draggable Relax floating panels (never fights outer translate3d) */
+.tide-relax-panel-in {
+  animation: tide-relax-fade-in 260ms var(--ease-tide) both;
+  transition: opacity 220ms var(--ease-tide);
+}
+
+.tide-relax-overlay[data-leaving='true'] .tide-relax-panel-in {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Prevent cross-origin iframes (Spotify Embed) from swallowing pointermove during panel drag */
+[data-tide-relax-root='true'][data-dragging-panel='true'] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-tide-relax-root='true'][data-dragging-panel='true'] iframe {
+  pointer-events: none !important;
 }
 
 /* Finance Bar Chart smooth grow-up */

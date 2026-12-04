@@ -616,8 +616,14 @@ export function LiquidGlassOverlay({
         : null;
     resizeObserver?.observe(document.documentElement);
 
+    const onPanelLayoutChanged = () => {
+      layoutDirty = true;
+      scheduleSingleRender();
+    };
+
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('tide:panel-layout-changed', onPanelLayoutChanged);
     document.addEventListener('transitionend', onLayoutSettled, { passive: true, capture: true });
     document.addEventListener('animationend', onLayoutSettled, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
@@ -634,6 +640,7 @@ export function LiquidGlassOverlay({
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, { capture: true });
+      window.removeEventListener('tide:panel-layout-changed', onPanelLayoutChanged);
       document.removeEventListener('transitionend', onLayoutSettled, { capture: true });
       document.removeEventListener('animationend', onLayoutSettled, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);

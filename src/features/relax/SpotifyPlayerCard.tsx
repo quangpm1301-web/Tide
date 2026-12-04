@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -81,16 +81,20 @@ function RhythmBars({ active }: { active: boolean }) {
 interface SpotifyPlayerCardProps {
   leaving: boolean;
   initialOpenNowPlaying?: boolean;
-  bottomDockExpanded?: boolean;
-  bottomDockExtraTall?: boolean;
+  defaultDockClearance?: number;
+  useCustomPosition?: boolean;
+  maxCardHeight?: number;
+  topHandle?: ReactNode;
   onExpandedChange?: (expanded: boolean) => void;
 }
 
 export function SpotifyPlayerCard({
   leaving,
   initialOpenNowPlaying = false,
-  bottomDockExpanded = true,
-  bottomDockExtraTall = false,
+  defaultDockClearance = 0,
+  useCustomPosition = false,
+  maxCardHeight,
+  topHandle,
   onExpandedChange,
 }: SpotifyPlayerCardProps) {
   const { pick } = useI18n();
@@ -588,14 +592,31 @@ export function SpotifyPlayerCard({
   const showVinylInCard =
     mode === 'playlist' ? Boolean(selectedPlaylist) : Boolean(nowPlayingTrack);
 
+  const computedCardMaxHeight =
+    typeof maxCardHeight === 'number' && maxCardHeight > 0
+      ? useCustomPosition || defaultDockClearance <= 0
+        ? maxCardHeight
+        : Math.max(220, Math.min(maxCardHeight, maxCardHeight - defaultDockClearance))
+      : undefined;
+
   return (
     <aside
       aria-label={pick('Trình phát Spotify cho Thư giãn', 'Spotify Player for Relax')}
-      className="fixed top-[58px] left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-[356px] max-w-[calc(100vw-24px)] pointer-events-auto tide-relax-top"
+      className="w-full pointer-events-auto"
     >
-      <div className="rounded-[24px] glass-panel-strong shadow-lg overflow-hidden transition-all duration-200">
+      <div
+        className="rounded-[24px] glass-panel-strong shadow-lg flex flex-col overflow-visible"
+        style={
+          expanded && computedCardMaxHeight
+            ? { maxHeight: `${computedCardMaxHeight}px` }
+            : undefined
+        }
+      >
+        {/* Dedicated Drag Handle Bar (when rendered inside draggable Relax shell) */}
+        {topHandle}
+
         {/* Compact Header Bar (Always Visible — Collapsed & Expanded) */}
-        <div className="px-3 py-1.5 flex items-center gap-2.5">
+        <div className="px-3 py-1.5 flex items-center gap-2.5 shrink-0">
           {/* Leading Artwork / Disc Icon */}
           {mode === 'now-playing' && nowPlayingTrack?.coverUrl ? (
             <img
@@ -711,19 +732,13 @@ export function SpotifyPlayerCard({
           </div>
         </div>
 
-        {/* Expanded Body (Adapts cleanly so card NEVER touches Bottom Dock on 390x844, 1024x800, or 1280x800 — even when waves are paused) */}
+        {/* Expanded Body — scrolls cleanly inside card when taller than usable viewport while top handle stays reachable */}
         <div
-          className={`transition-all duration-200 ${
+          className={
             expanded
-              ? `${
-                  bottomDockExpanded
-                    ? bottomDockExtraTall
-                      ? 'max-h-[calc(100dvh-476px)] sm:max-h-[min(510px,calc(100dvh-332px))]'
-                      : 'max-h-[calc(100dvh-396px)] sm:max-h-[min(550px,calc(100dvh-296px))]'
-                    : 'max-h-[min(640px,calc(100dvh-165px))] sm:max-h-[min(660px,calc(100dvh-150px))]'
-                } opacity-100 border-t overflow-y-auto overflow-x-hidden tide-no-scrollbar`
+              ? 'flex-1 min-h-0 opacity-100 border-t overflow-y-auto overflow-x-hidden tide-no-scrollbar rounded-b-[24px]'
               : 'max-h-0 opacity-0 overflow-hidden pointer-events-none'
-          }`}
+          }
           style={{ borderColor: 'var(--line)' }}
         >
           <div className="px-3 pt-2.5 pb-2 space-y-2">
