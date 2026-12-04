@@ -943,12 +943,12 @@ select:not(.tide-bare-input):focus-visible {
 }
 
 /* ============================================================================
-   /welcome Landing Page — Restrained CTA Shimmer & One-Shot Section Reveal
+   /welcome Landing Page — Restrained 120–250ms Motion & 12 Layout/Card Patterns
    ============================================================================ */
 .tide-cta-primary {
   position: relative;
   overflow: hidden;
-  transition: transform 180ms var(--ease-tide), box-shadow 200ms ease;
+  transition: transform var(--motion-fast) var(--ease-tide), box-shadow var(--motion-fast) ease;
 }
 
 .tide-cta-primary::after {
@@ -962,7 +962,7 @@ select:not(.tide-bare-input):focus-visible {
     transparent 74%
   );
   transform: translateX(-125%);
-  transition: transform 520ms var(--ease-tide);
+  transition: transform var(--motion-base) var(--ease-tide);
   pointer-events: none;
 }
 
@@ -988,15 +988,63 @@ select:not(.tide-bare-input):focus-visible {
   transform: translateY(0) scale(0.985);
 }
 
-.tide-welcome-reveal {
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 420ms var(--ease-tide), transform 420ms var(--ease-tide);
+/* Glow Border Card (active expanded Bento card only — never overlaps Highlight Grid) */
+.tide-glow-card {
+  position: relative;
+  border-color: color-mix(in srgb, var(--accent-teal) 62%, transparent) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-teal) 28%, transparent),
+    0 12px 28px color-mix(in srgb, var(--accent-teal) 14%, transparent);
 }
 
-.tide-welcome-reveal[data-revealed='true'] {
-  opacity: 1;
-  transform: none;
+:root[data-theme='night'] .tide-glow-card {
+  border-color: color-mix(in srgb, var(--accent-teal) 72%, transparent) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-teal) 32%, transparent),
+    0 14px 32px color-mix(in srgb, var(--accent-teal) 18%, transparent);
+}
+
+/* Smooth 220ms Bento / Detail Expand Panel (no abrupt jump) */
+.tide-expand-panel {
+  animation: tide-expand-in var(--motion-drawer) var(--ease-tide) both;
+}
+
+@keyframes tide-expand-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Image Scatter entrance (used ONLY when opening on-demand "Xem thêm ảnh") */
+@keyframes tide-scatter-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--scatter-x, 0px), var(--scatter-y, 8px), 0)
+      rotate(var(--scatter-rot, 0deg)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.tide-scatter-item {
+  animation: tide-scatter-in 240ms var(--ease-tide) var(--scatter-delay, 0ms) both;
+}
+
+/* Highlight Grid glide tuned to 150ms for crisp hover/focus tracking */
+.tide-bento-highlight {
+  transition:
+    transform var(--motion-fast) var(--ease-tide),
+    width var(--motion-fast) var(--ease-tide),
+    height var(--motion-fast) var(--ease-tide),
+    opacity var(--motion-fast) ease;
+  will-change: transform, width, height, opacity;
 }
 
 .tide-welcome-faq summary::-webkit-details-marker {
@@ -1004,7 +1052,7 @@ select:not(.tide-bare-input):focus-visible {
 }
 
 .tide-welcome-faq-chevron {
-  transition: transform 200ms var(--ease-tide);
+  transition: transform var(--motion-fast) var(--ease-tide);
 }
 
 .tide-welcome-faq[open] .tide-welcome-faq-chevron {
@@ -1014,7 +1062,7 @@ select:not(.tide-bare-input):focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .tide-cta-primary,
   .tide-cta-primary::after,
-  .tide-welcome-reveal,
+  .tide-bento-highlight,
   .tide-welcome-faq-chevron {
     transition-duration: 0.01ms !important;
   }
@@ -1022,7 +1070,9 @@ select:not(.tide-bare-input):focus-visible {
   .tide-cta-primary:active {
     transform: none !important;
   }
-  .tide-welcome-reveal {
+  .tide-expand-panel,
+  .tide-scatter-item {
+    animation: none !important;
     opacity: 1 !important;
     transform: none !important;
   }
@@ -1030,7 +1080,7 @@ select:not(.tide-bare-input):focus-visible {
 
 :root[data-motion='reduced'] .tide-cta-primary,
 :root[data-motion='reduced'] .tide-cta-primary::after,
-:root[data-motion='reduced'] .tide-welcome-reveal,
+:root[data-motion='reduced'] .tide-bento-highlight,
 :root[data-motion='reduced'] .tide-welcome-faq-chevron {
   transition-duration: 0.01ms !important;
 }
@@ -1040,7 +1090,9 @@ select:not(.tide-bare-input):focus-visible {
   transform: none !important;
 }
 
-:root[data-motion='reduced'] .tide-welcome-reveal {
+:root[data-motion='reduced'] .tide-expand-panel,
+:root[data-motion='reduced'] .tide-scatter-item {
+  animation: none !important;
   opacity: 1 !important;
   transform: none !important;
 }
