@@ -133,6 +133,7 @@ export function ProjectsPage({
       {viewMode === 'orbit' ? (
         <div key="proj-orbit" className="tide-view-enter">
           <OrbitUniverseView
+            db={db}
             projects={activeProjects}
             projectNodes={projectNodes}
             motionEnabled={motionEnabled}
