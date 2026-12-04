@@ -7,7 +7,12 @@ import {
   type HTMLAttributes,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { AlertCircle, LogOut, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, HardDrive, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import {
+  exportGuestLocalBackupJson,
+  inspectGuestPlannerData,
+  type GuestPlannerSummary,
+} from '../../lib/guestImport';
 import { useI18n } from '../../lib/i18n';
 import {
   buildMorphParticles,
@@ -43,7 +48,7 @@ const DEFAULT_GEOM: KineticGeometry = {
 };
 
 const AUTH_CARD_EXIT_MS = 240;
-const LOADER_PROMOTE_MS = 460;
+const LOADER_PROMOTE_MS = 480;
 const LOADER_PROMOTE_REDUCED_MS = 140;
 
 function prefersReducedMotionNow(): boolean {
@@ -517,7 +522,7 @@ export function KineticTextLoader({
   );
 }
 
-export type OpeningAuthState = 'checking' | 'unauthenticated' | 'authenticated';
+export type OpeningAuthState = 'checking' | 'unauthenticated' | 'recovery' | 'authenticated';
 
 type AuthPanelPhase = 'hidden' | 'visible' | 'exiting' | 'promoting';
 
@@ -573,7 +578,7 @@ export function TideOpeningScreen({
 
   const [stage, setStage] = useState<LoadingStage>('kinetic_wait');
   const [authPanelPhase, setAuthPanelPhase] = useState<AuthPanelPhase>(() =>
-    authState === 'unauthenticated' ? 'visible' : 'hidden'
+    authState === 'unauthenticated' || authState === 'recovery' ? 'visible' : 'hidden'
   );
   const [dotSize, setDotSize] = useState(DEFAULT_GEOM.dotSize);
   const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
@@ -581,6 +586,9 @@ export function TideOpeningScreen({
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
   );
+  const [guestSummary, setGuestSummary] = useState<GuestPlannerSummary | null>(null);
+  const [exportingLocal, setExportingLocal] = useState(false);
+  const [localExported, setLocalExported] = useState(false);
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -604,7 +612,7 @@ export function TideOpeningScreen({
   const fontsReadyRef = useRef<boolean>(false);
   const logoSvgImgRef = useRef<HTMLImageElement | null>(null);
   const finishedRef = useRef<boolean>(false);
-  const hadAuthFormRef = useRef<boolean>(authState === 'unauthenticated');
+  const hadAuthFormRef = useRef<boolean>(authState === 'unauthenticated' || authState === 'recovery');
 
   authStateRef.current = authState;
   authPanelPhaseRef.current = authPanelPhase;
@@ -628,7 +636,7 @@ export function TideOpeningScreen({
 
   // Coordinate auth card fade-out -> smooth Loading center promotion
   useEffect(() => {
-    if (authState === 'unauthenticated') {
+    if (authState === 'unauthenticated' || authState === 'recovery') {
       hadAuthFormRef.current = true;
       setAuthPanelPhase('visible');
       return;
@@ -669,7 +677,10 @@ export function TideOpeningScreen({
     authPanelPhase === 'exiting' ||
     Boolean(workspaceError && authState === 'authenticated');
 
-  const compactScale = reducedMotion ? 1 : viewportWidth < 520 ? 0.68 : 0.72;
+  // Keep Loading visibly recessed (smaller + dimmer) while the auth form is open
+  // so "Đăng nhập vào Tide" commands primary visual hierarchy; after auth succeeds,
+  // this same living Loading glides to dead-center, brightens to 100%, and enlarges smoothly.
+  const compactScale = reducedMotion ? 0.72 : viewportWidth < 520 ? 0.5 : 0.54;
 
   // Measure the exact slot Y coordinate above the Auth Card (or Error Card) so Loading stays cleanly above
   // with guaranteed clearance across Sign-In, Sign-Up, Error alerts, desktop, and mobile viewports.
@@ -1188,13 +1199,55 @@ export function TideOpeningScreen({
     };
   }, [stage, reducedMotion]);
 
+  const showAuthOverlay = authPanelPhase === 'visible' || authPanelPhase === 'exiting';
+
+  // Passively detect legacy local browser data (tide_db_guest) for the top-left utility icon
+  useEffect(() => {
+    if (!showAuthOverlay || authState === 'recovery') return;
+    let active = true;
+    void inspectGuestPlannerData().then((summary) => {
+      if (active) setGuestSummary(summary.hasData ? summary : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [showAuthOverlay, authState]);
+
+  const handleExportLegacyLocal = useCallback(async () => {
+    if (exportingLocal) return;
+    setExportingLocal(true);
+    try {
+      const json = await exportGuestLocalBackupJson();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tide-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLocalExported(true);
+      window.setTimeout(() => setLocalExported(false), 3200);
+    } finally {
+      setExportingLocal(false);
+    }
+  }, [exportingLocal]);
+
   if (stage === 'done') return null;
 
   const isRevealing = stage === 'revealing';
   const isLogoVisible = stage === 'logo_hold' || stage === 'revealing';
-  const showAuthOverlay = authPanelPhase === 'visible' || authPanelPhase === 'exiting';
   const showWorkspaceErrorOverlay = Boolean(workspaceError && authState === 'authenticated' && !showAuthOverlay);
   const showCaptionNow = !isCompactAboveCard && stage === 'kinetic_wait';
+
+  const localCountLabel = guestSummary
+    ? guestSummary.totalItems > 0
+      ? pick(`${guestSummary.totalItems} mục`, `${guestSummary.totalItems} items`)
+      : pick(`${guestSummary.customGroupCount} nhóm`, `${guestSummary.customGroupCount} groups`)
+    : '';
+  const localBackupLabel = pick(
+    `Sao lưu ${localCountLabel} dữ liệu cũ (.json)`,
+    `Backup ${localCountLabel} local data (.json)`
+  );
 
   return (
     <div
@@ -1239,6 +1292,99 @@ export function TideOpeningScreen({
           className="pointer-events-none absolute inset-0 w-full h-full z-30"
         />
 
+        {/* Top-left utility controls outside the auth card: back to /welcome + optional legacy local data backup */}
+        {showAuthOverlay && (onOpenWelcome || (guestSummary?.hasData && authState !== 'recovery')) && (
+          <div
+            className={`absolute top-4 left-4 sm:top-6 sm:left-6 z-[30] flex items-center gap-2.5 transition-opacity ${
+              reducedMotion ? 'duration-150' : 'duration-[220ms]'
+            } ${
+              authPanelPhase === 'exiting'
+                ? 'opacity-0 pointer-events-none'
+                : 'opacity-100'
+            }`}
+          >
+            {onOpenWelcome && (
+              <a
+                href="/welcome"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onOpenWelcome();
+                  }
+                }}
+                data-auth-back-welcome="true"
+                aria-label={pick('Về trang giới thiệu Tide', 'Back to Tide welcome page')}
+                title={pick('Về trang giới thiệu Tide', 'Back to Tide welcome page')}
+                className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] hover:bg-white/[0.12] hover:text-[#f2f8fc] active:scale-95"
+                style={{
+                  background: 'rgba(12, 29, 46, 0.62)',
+                  borderColor: 'rgba(186, 230, 253, 0.2)',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                  color: '#cbe3f4',
+                }}
+              >
+                <ArrowLeft className="w-[18px] h-[18px]" aria-hidden="true" />
+              </a>
+            )}
+
+            {guestSummary?.hasData && authState !== 'recovery' && (
+              <button
+                type="button"
+                disabled={exportingLocal}
+                onClick={() => void handleExportLegacyLocal()}
+                data-auth-local-data-btn="true"
+                aria-label={localBackupLabel}
+                title={localBackupLabel}
+                className="group h-11 min-w-11 max-w-[calc(100vw-88px)] rounded-full border inline-flex items-center px-[12px] cursor-pointer overflow-hidden transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] hover:bg-white/[0.12] active:scale-[0.98] disabled:opacity-60"
+                style={{
+                  background: localExported
+                    ? 'rgba(16, 185, 129, 0.18)'
+                    : 'rgba(12, 29, 46, 0.62)',
+                  borderColor: localExported
+                    ? 'rgba(52, 211, 153, 0.42)'
+                    : 'rgba(125, 211, 252, 0.28)',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                  color: localExported ? '#a7f3d0' : '#7dd3fc',
+                  transitionTimingFunction: 'var(--ease-tide)',
+                }}
+              >
+                <span className="relative inline-flex items-center justify-center shrink-0">
+                  {exportingLocal ? (
+                    <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+                  ) : localExported ? (
+                    <CheckCircle2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                  ) : (
+                    <>
+                      <HardDrive className="w-[18px] h-[18px]" aria-hidden="true" />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#38bdf8] ring-2 ring-[#0c1d2e]"
+                      />
+                    </>
+                  )}
+                </span>
+                <span
+                  data-auth-local-data-label="true"
+                  className={`whitespace-nowrap overflow-hidden text-[0.8125rem] font-semibold transition-all duration-200 ${
+                    localExported || exportingLocal
+                      ? 'max-w-[260px] opacity-100 ml-2.5 pr-1'
+                      : 'max-w-0 opacity-0 ml-0 group-hover:max-w-[260px] group-hover:opacity-100 group-hover:ml-2.5 group-hover:pr-1 group-focus-visible:max-w-[260px] group-focus-visible:opacity-100 group-focus-visible:ml-2.5 group-focus-visible:pr-1'
+                  }`}
+                  style={{ transitionTimingFunction: 'var(--ease-tide)' }}
+                >
+                  {exportingLocal
+                    ? pick('Đang xuất sao lưu...', 'Exporting backup...')
+                    : localExported
+                      ? pick('Đã tải sao lưu (.json)', 'Backup downloaded (.json)')
+                      : localBackupLabel}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Layer 1: Continuous Living Kinetic "Loading" + "Đang mở Tide..." */}
         <div
           ref={textLayerRef}
@@ -1248,11 +1394,11 @@ export function TideOpeningScreen({
             reducedMotion
               ? 'transition-[opacity,transform] duration-150'
               : isCompactAboveCard
-                ? 'transition-transform duration-[180ms]'
-                : 'transition-transform duration-[460ms]'
+                ? 'transition-[opacity,transform] duration-[180ms]'
+                : 'transition-[opacity,transform] duration-[480ms]'
           }`}
           style={{
-            opacity: stage === 'kinetic_wait' ? 1 : 0,
+            opacity: stage === 'kinetic_wait' ? (isCompactAboveCard ? 0.56 : 1) : 0,
             transform: isCompactAboveCard
               ? `translate3d(0, ${compactOffsetY}px, 0) scale(${compactScale})`
               : 'translate3d(0, 0, 0) scale(1)',
@@ -1274,7 +1420,9 @@ export function TideOpeningScreen({
                 width: `${dotSize}px`,
                 height: `${dotSize}px`,
                 backgroundColor: PRIMARY_INK,
-                boxShadow: '0 0 8px rgba(125, 211, 252, 0.34)',
+                boxShadow: isCompactAboveCard
+                  ? '0 0 5px rgba(125, 211, 252, 0.22)'
+                  : '0 0 8px rgba(125, 211, 252, 0.34)',
               }}
             />
 
@@ -1344,17 +1492,17 @@ export function TideOpeningScreen({
             style={{ transitionTimingFunction: 'var(--ease-tide)' }}
           >
             <div ref={authStackRef} className="w-full max-w-[404px] flex flex-col items-center my-auto">
-              {/* Reserved header slot where the continuous Loading word floats calmly above the form */}
+              {/* Reserved header slot where the recessed Loading word floats calmly above the form */}
               <div
                 ref={authHeaderSlotRef}
                 aria-hidden="true"
-                className="w-full h-[68px] sm:h-[80px] mb-3 shrink-0 pointer-events-none"
+                className="w-full h-[46px] sm:h-[54px] mb-3 shrink-0 pointer-events-none"
               />
               <div className="w-full select-text">
                 <LoadingAuthCard
                   initialError={initialAuthError}
+                  initialMode={authState === 'recovery' ? 'recovery' : 'signin'}
                   onAuthenticated={onAuthenticated}
-                  onOpenWelcome={onOpenWelcome}
                   returnPath={returnPath}
                 />
               </div>
@@ -1372,7 +1520,7 @@ export function TideOpeningScreen({
               <div
                 ref={authHeaderSlotRef}
                 aria-hidden="true"
-                className="w-full h-[68px] sm:h-[80px] mb-3 shrink-0 pointer-events-none"
+                className="w-full h-[46px] sm:h-[54px] mb-3 shrink-0 pointer-events-none"
               />
               <div
                 role="alert"

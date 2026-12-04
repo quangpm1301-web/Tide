@@ -125,6 +125,20 @@ textarea::placeholder {
   opacity: 1;
 }
 
+/* Dark-ocean loading auth card overrides (immune to light-theme --muted & unlayered button inherit) */
+[data-tide-auth-card='true'] input::placeholder {
+  color: rgba(186, 224, 245, 0.54);
+  opacity: 1;
+}
+
+[data-tide-auth-card='true'] .tide-auth-accent-btn {
+  color: #7dd3fc;
+}
+
+[data-tide-auth-card='true'] .tide-auth-accent-btn:hover {
+  color: #bae6fd;
+}
+
 .font-title {
   font-family: var(--font-title);
 }

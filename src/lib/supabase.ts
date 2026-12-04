@@ -84,6 +84,33 @@ export async function signUpWithTidePassword(email: string, password: string): P
   return data.session;
 }
 
+export async function requestTidePasswordReset(email: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    throw new Error('Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.');
+  }
+  const redirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/?recovery=1` : undefined;
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo,
+  });
+  if (error) throw error;
+}
+
+export async function updateTideAccountPassword(newPassword: string): Promise<Session> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    throw new Error('Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.');
+  }
+  const { error } = await sb.auth.updateUser({ password: newPassword });
+  if (error) throw error;
+  const { data } = await sb.auth.getSession();
+  if (!data.session) {
+    throw new Error('Không nhận được phiên đăng nhập mới. Vui lòng đăng nhập lại.');
+  }
+  return data.session;
+}
+
 export async function signOutCloud(): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;

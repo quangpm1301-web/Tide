@@ -509,8 +509,10 @@ export function App({
         db={db}
         preferences={preferences}
         deviceSettings={device}
+        userId={userId}
         userEmail={userEmail}
         userAvatarUrl={userAvatarUrl}
+        onGuestDataImported={() => triggerSync({ manual: true })}
         taskGroups={taskGroups}
         workItems={workItems}
         noteGroups={noteGroups}
@@ -536,7 +538,7 @@ export function App({
         epochStash={epochStash}
       />
 
-      {userId && guestPromptSummary && (
+      {userId && guestPromptSummary && !splashManaged && (
         <GuestImportModal
           open={true}
           onClose={() => setGuestPromptSummary(null)}

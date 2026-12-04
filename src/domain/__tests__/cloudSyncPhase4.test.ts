@@ -12,7 +12,11 @@ import {
   runPlannerSyncCycle,
 } from '../../lib/syncEngine';
 import { MockCloudSyncTransport } from '../../lib/syncTransport';
-import { importGuestPlannerToAccount } from '../../lib/guestImport';
+import {
+  exportGuestLocalBackupJson,
+  importGuestPlannerToAccount,
+  inspectGuestPlannerData,
+} from '../../lib/guestImport';
 import { upsertOccurrenceException } from '../recurrence';
 import type { TaskGroup, WorkItem } from '../../types/models';
 
@@ -382,5 +386,93 @@ describe('Phase 4: Two-Device Planner Cloud Sync, Conflicts, Offline Durability 
     expect(await dbUserB.workItems.count()).toBe(0);
     // Guest DB remained untouched
     expect(await guestDb.workItems.count()).toBe(2);
+  });
+
+  it('detects, exports, and idempotently migrates legacy local Quick Notes, Projects, and Finance data', async () => {
+    const guestDb = new TideDatabase('guest');
+    openedDbs.push(guestDb);
+    await ensureWorkspaceDefaults(guestDb);
+
+    const now = new Date().toISOString();
+    const guestNoteGroup = (await guestDb.noteGroups.toArray())[0]!;
+    const guestFund = (await guestDb.financeFunds.toArray())[0]!;
+
+    await guestDb.quickNotes.put({
+      id: createUuid(),
+      groupId: guestNoteGroup.id,
+      originalGroupName: null,
+      content: 'Ghi chú cục bộ cũ của người dùng',
+      color: null,
+      links: [],
+      sortOrder: 0,
+      serverVersion: 1,
+      commitSeq: 0,
+      localRev: 1,
+      lastOpId: null,
+      deletedAt: null,
+      deleteBatchId: null,
+      updatedAt: now,
+    });
+
+    const projectId = createUuid();
+    await guestDb.projects.put({
+      id: projectId,
+      title: 'Dự án cũ trên trình duyệt',
+      color: '#0ea5e9',
+      orbitAngle: 0,
+      serverVersion: 1,
+      commitSeq: 0,
+      localRev: 1,
+      lastOpId: null,
+      deletedAt: null,
+      deleteBatchId: null,
+      updatedAt: now,
+    });
+
+    await guestDb.financeTransactions.put({
+      id: createUuid(),
+      kind: 'expense',
+      fundId: guestFund.id,
+      counterpartyFundId: null,
+      refundOfTxId: null,
+      amountVnd: '120000',
+      category: 'Ăn uống',
+      title: 'Cà phê sáng',
+      notes: '',
+      txDate: '2026-12-04',
+      serverVersion: 1,
+      commitSeq: 0,
+      localRev: 1,
+      lastOpId: null,
+      deletedAt: null,
+      deleteBatchId: null,
+      updatedAt: now,
+    });
+
+    const summary = await inspectGuestPlannerData();
+    expect(summary.hasData).toBe(true);
+    expect(summary.noteCount).toBe(1);
+    expect(summary.projectCount).toBe(1);
+    expect(summary.financeTxCount).toBe(1);
+    expect(summary.totalItems).toBe(3);
+
+    const backupJson = await exportGuestLocalBackupJson();
+    expect(backupJson).toContain('Ghi chú cục bộ cũ của người dùng');
+
+    const userId = 'cccc3333-3333-4333-8333-333333333333';
+    const userDb = await makeDeviceDb(userId);
+    const run1 = await importGuestPlannerToAccount(userDb, userId);
+    const run2 = await importGuestPlannerToAccount(userDb, userId);
+
+    expect(run1.importedNotes).toBe(1);
+    expect(run1.importedProjects).toBe(1);
+    expect(run1.importedFinanceTx).toBe(1);
+    expect(run2.importedNotes).toBe(0);
+    expect(run2.importedProjects).toBe(0);
+    expect(run2.importedFinanceTx).toBe(0);
+
+    expect(await userDb.quickNotes.count()).toBe(1);
+    expect(await userDb.projects.count()).toBe(1);
+    expect(await userDb.financeTransactions.count()).toBe(1);
   });
 });

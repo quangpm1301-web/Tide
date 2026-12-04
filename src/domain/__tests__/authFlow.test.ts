@@ -54,6 +54,7 @@ describe('Tide Auth Flow — Return-To Sanitization, Validation & Error Mapping'
     expect(sanitizeInternalReturnPath('/projects/')).toBe('/projects');
     expect(sanitizeInternalReturnPath('/finance?section=finance')).toBe('/finance?section=finance');
     expect(sanitizeInternalReturnPath('/relax?code=abc123&state=xyz')).toBe('/relax');
+    expect(sanitizeInternalReturnPath('/?recovery=1&type=recovery')).toBe('/');
     expect(sanitizeInternalReturnPath('/trash#top')).toBe('/trash#top');
 
     // Public or untrusted paths fall back cleanly to '/'
@@ -115,6 +116,19 @@ describe('Tide Auth Flow — Return-To Sanitization, Validation & Error Mapping'
         { email: 'user@tide.app', password: 'password123', confirmPassword: 'password123' },
         'vi'
       )
+    ).toBeNull();
+
+    // Forgot password & password recovery validation
+    expect(validateAuthForm('forgot', { email: 'bad-email', password: '' }, 'vi')).toContain('định dạng');
+    expect(validateAuthForm('forgot', { email: 'user@tide.app', password: '' }, 'vi')).toBeNull();
+    expect(
+      validateAuthForm('recovery', { email: '', password: '123', confirmPassword: '123' }, 'vi')
+    ).toContain('6 ký tự');
+    expect(
+      validateAuthForm('recovery', { email: '', password: 'NewPassword1!', confirmPassword: 'OtherPassword1!' }, 'vi')
+    ).toContain('chưa khớp');
+    expect(
+      validateAuthForm('recovery', { email: '', password: 'NewPassword1!', confirmPassword: 'NewPassword1!' }, 'vi')
     ).toBeNull();
   });
 

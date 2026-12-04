@@ -41,6 +41,18 @@ function captureInitialReturnPath(): string {
   return savePendingReturnPath(current);
 }
 
+function isRecoveryUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const search = new URLSearchParams(window.location.search);
+    if (search.get('recovery') === '1' || search.get('type') === 'recovery') return true;
+    const hash = window.location.hash.toLowerCase();
+    return hash.includes('type=recovery');
+  } catch {
+    return false;
+  }
+}
+
 export function RootApp() {
   const [showWelcome, setShowWelcome] = useState<boolean>(() =>
     typeof window !== 'undefined' ? isWelcomePath(window.location.pathname) : false
@@ -52,6 +64,11 @@ export function RootApp() {
   const { lang } = useI18n();
   const [authState, setAuthState] = useState<OpeningAuthState>('checking');
   const [session, setSession] = useState<Session | null>(null);
+  const [recoveryPending, setRecoveryPending] = useState<boolean>(() =>
+    typeof window !== 'undefined' && !isWelcomePath(window.location.pathname) ? isRecoveryUrl() : false
+  );
+  const recoveryPendingRef = useRef<boolean>(recoveryPending);
+  recoveryPendingRef.current = recoveryPending;
   const [oauthCallbackError, setOauthCallbackError] = useState<OAuthCallbackError | null>(() => {
     if (typeof window === 'undefined' || isWelcomePath(window.location.pathname)) return null;
     return extractOAuthCallbackError(window.location.search, window.location.hash);
@@ -125,11 +142,18 @@ export function RootApp() {
         }
         const activeSession = data.session ?? null;
         if (activeSession) {
-          setSession(activeSession);
-          setAuthState('authenticated');
-          setOauthCallbackError(null);
-          restoreDestinationAfterAuth();
+          if (recoveryPendingRef.current) {
+            setSession(activeSession);
+            setAuthState('recovery');
+            setOauthCallbackError(null);
+          } else {
+            setSession(activeSession);
+            setAuthState('authenticated');
+            setOauthCallbackError(null);
+            restoreDestinationAfterAuth();
+          }
         } else {
+          setRecoveryPending(false);
           setSession(null);
           setAuthState('unauthenticated');
         }
@@ -142,7 +166,25 @@ export function RootApp() {
 
     const { data: sub } = sb.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryPending(true);
+        setSession(nextSession ?? null);
+        setAuthState('recovery');
+        setOauthCallbackError(null);
+        setWorkspaceReady(false);
+        setWorkspaceError(null);
+        if (!showWelcomeRef.current) {
+          setSplashSession((prev) => (prev ?? 0) + 1);
+        }
+        return;
+      }
+
       if (nextSession) {
+        if (recoveryPendingRef.current) {
+          setSession(nextSession);
+          setAuthState('recovery');
+          return;
+        }
         const wasSignedOut = authStateRef.current !== 'authenticated';
         setSession(nextSession);
         setAuthState('authenticated');
@@ -153,6 +195,7 @@ export function RootApp() {
           restoreDestinationAfterAuth();
         }
       } else if (event === 'SIGNED_OUT') {
+        setRecoveryPending(false);
         setSession(null);
         setAuthState('unauthenticated');
         setWorkspaceReady(false);
@@ -186,6 +229,8 @@ export function RootApp() {
 
   const handleAuthenticatedFromForm = useCallback(
     (nextSession: Session) => {
+      recoveryPendingRef.current = false;
+      setRecoveryPending(false);
       setSession(nextSession);
       setAuthState('authenticated');
       setOauthCallbackError(null);

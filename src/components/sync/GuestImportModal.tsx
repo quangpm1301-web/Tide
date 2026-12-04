@@ -31,11 +31,13 @@ export function GuestImportModal({
     setBusy(true);
     try {
       const res = await importGuestPlannerToAccount(targetDb, targetUserId);
+      const totalImported =
+        res.importedItems + res.importedNotes + res.importedProjects + res.importedFinanceTx;
       showNotice(
         'success',
         pick(
-          `Đã nhập ${res.importedItems} việc/nhắc và ${res.importedGroups} nhóm vào tài khoản (dữ liệu cục bộ gốc vẫn được giữ nguyên an toàn).`,
-          `Imported ${res.importedItems} item(s) and ${res.importedGroups} group(s) into your account (original local copy kept safe).`
+          `Đã nhập ${totalImported} mục (${res.importedItems} việc/nhắc, ${res.importedNotes} ghi chú, ${res.importedProjects} dự án, ${res.importedFinanceTx} giao dịch) và ${res.importedGroups} nhóm vào tài khoản. Bản cục bộ gốc vẫn được giữ an toàn.`,
+          `Imported ${totalImported} item(s) (${res.importedItems} tasks/reminders, ${res.importedNotes} notes, ${res.importedProjects} projects, ${res.importedFinanceTx} transactions) and ${res.importedGroups} group(s) into your account.`
         )
       );
       await onImported();
@@ -72,12 +74,30 @@ export function GuestImportModal({
       <p className="text-[13.5px] leading-relaxed mb-4" style={{ color: 'var(--muted)' }}>
         {pick(
           <>
-            Trước khi đăng nhập, bạn có <strong>{summary.workItemCount} công việc / lời nhắc</strong> và{' '}
-            <strong>{summary.customGroupCount} nhóm tùy biến</strong> trong chế độ cục bộ. Bạn muốn xử lý thế nào?
+            Trước khi đăng nhập, trình duyệt này đang lưu{' '}
+            <strong>{summary.workItemCount} việc/nhắc</strong>,{' '}
+            <strong>{summary.noteCount} ghi chú</strong>,{' '}
+            <strong>{summary.projectCount} dự án</strong> và{' '}
+            <strong>{summary.financeTxCount} giao dịch tài chính</strong>
+            {summary.customGroupCount > 0 ? (
+              <>
+                {' '}cùng <strong>{summary.customGroupCount} nhóm riêng</strong>
+              </>
+            ) : null}
+            . Bạn muốn xử lý thế nào?
           </>,
           <>
-            Before signing in, you created <strong>{summary.workItemCount} task(s) / reminder(s)</strong> and{' '}
-            <strong>{summary.customGroupCount} custom group(s)</strong> locally. How would you like to handle them?
+            Before signing in, this browser stored{' '}
+            <strong>{summary.workItemCount} task(s)/reminder(s)</strong>,{' '}
+            <strong>{summary.noteCount} note(s)</strong>,{' '}
+            <strong>{summary.projectCount} project(s)</strong>, and{' '}
+            <strong>{summary.financeTxCount} finance transaction(s)</strong>
+            {summary.customGroupCount > 0 ? (
+              <>
+                {' '}plus <strong>{summary.customGroupCount} custom group(s)</strong>
+              </>
+            ) : null}
+            . How would you like to handle them?
           </>
         )}
       </p>

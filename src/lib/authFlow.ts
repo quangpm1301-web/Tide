@@ -1,6 +1,6 @@
 import type { TideLang } from './i18n';
 
-export type TideAuthMode = 'signin' | 'signup';
+export type TideAuthMode = 'signin' | 'signup' | 'forgot' | 'recovery';
 
 const RETURN_TO_STORAGE_KEY = 'tide_auth_return_to';
 const OAUTH_QUERY_KEYS = new Set([
@@ -11,6 +11,7 @@ const OAUTH_QUERY_KEYS = new Set([
   'error_description',
   'sb',
   'type',
+  'recovery',
 ]);
 
 const VALID_WORKSPACE_PREFIXES = new Set([
@@ -201,17 +202,24 @@ export function validateAuthForm(
   const email = values.email.trim();
   const password = values.password;
 
-  if (!email) {
-    return pick('Vui lòng nhập địa chỉ email.', 'Please enter your email address.');
+  if (mode !== 'recovery') {
+    if (!email) {
+      return pick('Vui lòng nhập địa chỉ email.', 'Please enter your email address.');
+    }
+    if (!SIMPLE_EMAIL_RE.test(email)) {
+      return pick('Địa chỉ email chưa đúng định dạng.', 'Please enter a valid email address.');
+    }
   }
-  if (!SIMPLE_EMAIL_RE.test(email)) {
-    return pick('Địa chỉ email chưa đúng định dạng.', 'Please enter a valid email address.');
+
+  if (mode === 'forgot') {
+    return null;
   }
+
   if (!password) {
     return pick('Vui lòng nhập mật khẩu.', 'Please enter your password.');
   }
 
-  if (mode === 'signup') {
+  if (mode === 'signup' || mode === 'recovery') {
     if (password.length < 6) {
       return pick(
         'Mật khẩu cần tối thiểu 6 ký tự.',
@@ -303,6 +311,19 @@ export function mapSupabaseAuthError(err: unknown, mode: TideAuthMode, lang: Tid
 
   if (raw.trim()) {
     return raw;
+  }
+
+  if (mode === 'forgot') {
+    return pick(
+      'Không thể gửi email đặt lại mật khẩu lúc này. Vui lòng thử lại.',
+      'Could not send password reset email right now. Please try again.'
+    );
+  }
+  if (mode === 'recovery') {
+    return pick(
+      'Không thể cập nhật mật khẩu mới lúc này. Liên kết có thể đã hết hạn.',
+      'Could not update password right now. Your reset link may have expired.'
+    );
   }
 
   return mode === 'signup'

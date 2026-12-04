@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, Camera, Download, FileSpreadsheet, ImagePlus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Camera, Download, FileSpreadsheet, HardDrive, ImagePlus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import {
   analyzeBackupImport,
@@ -9,6 +9,12 @@ import {
   exportBackupJson,
   type BackupImportPreview,
 } from '../../domain/backup';
+import {
+  exportGuestLocalBackupJson,
+  importGuestPlannerToAccount,
+  inspectGuestPlannerData,
+  type GuestPlannerSummary,
+} from '../../lib/guestImport';
 import { removeLocalAvatar, removeLocalWallpaper, saveLocalAvatar, saveLocalWallpaper } from '../../lib/wallpaperStore';
 import { handleTabListKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
@@ -34,8 +40,10 @@ interface SettingsModalProps {
   db: TideDatabase;
   preferences: AccountPreferences;
   deviceSettings: DeviceSettings;
+  userId?: string | null;
   userEmail: string | null;
   userAvatarUrl: string | null;
+  onGuestDataImported?: () => Promise<void> | void;
   taskGroups: TaskGroup[];
   workItems: WorkItem[];
   noteGroups: NoteGroup[];
@@ -60,8 +68,10 @@ export function SettingsModal({
   db,
   preferences,
   deviceSettings,
+  userId = null,
   userEmail,
   userAvatarUrl,
+  onGuestDataImported,
   taskGroups,
   workItems,
   noteGroups,
@@ -80,6 +90,72 @@ export function SettingsModal({
   const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [legacyLocalSummary, setLegacyLocalSummary] = useState<GuestPlannerSummary | null>(null);
+  const [legacyBusy, setLegacyBusy] = useState(false);
+
+  useEffect(() => {
+    if (!settingsOpen || !userId) return;
+    let active = true;
+    void inspectGuestPlannerData().then((summary) => {
+      if (active) setLegacyLocalSummary(summary.hasData ? summary : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settingsOpen, userId]);
+
+  const handleImportLegacyGuest = async () => {
+    if (!userId || legacyBusy) return;
+    setLegacyBusy(true);
+    try {
+      const res = await importGuestPlannerToAccount(db, userId);
+      const total =
+        res.importedItems + res.importedNotes + res.importedProjects + res.importedFinanceTx;
+      showNotice(
+        'success',
+        total > 0 || res.importedGroups > 0
+          ? pick(
+              `Đã nhập ${total} mục và ${res.importedGroups} nhóm từ dữ liệu cục bộ cũ vào tài khoản.`,
+              `Imported ${total} item(s) and ${res.importedGroups} group(s) from legacy browser data.`
+            )
+          : pick(
+              'Toàn bộ dữ liệu cục bộ cũ đã có sẵn trong tài khoản của bạn.',
+              'All legacy local browser records are already imported into your account.'
+            )
+      );
+      await onGuestDataImported?.();
+    } catch (err) {
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : pick('Không thể nhập dữ liệu cục bộ cũ.', 'Failed to import legacy local data.')
+      );
+    } finally {
+      setLegacyBusy(false);
+    }
+  };
+
+  const handleExportLegacyGuest = async () => {
+    if (legacyBusy) return;
+    setLegacyBusy(true);
+    try {
+      const json = await exportGuestLocalBackupJson();
+      downloadTextFile(
+        json,
+        `tide-legacy-local-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json;charset=utf-8'
+      );
+      showNotice(
+        'success',
+        pick('Đã xuất bản sao lưu dữ liệu cục bộ cũ (.json).', 'Exported legacy local backup (.json).')
+      );
+    } catch {
+      showNotice('error', pick('Không thể xuất dữ liệu cục bộ cũ.', 'Could not export legacy local data.'));
+    } finally {
+      setLegacyBusy(false);
+    }
+  };
 
   // CSV export filter state
   const [csvIncludeTasks, setCsvIncludeTasks] = useState(true);
@@ -790,6 +866,53 @@ export function SettingsModal({
         </div>
       ) : (
         <div key="settings-backup" className="space-y-4 tide-view-enter">
+          {/* Legacy Local Browser Data Import (always accessible if tide_db_guest has data) */}
+          {userId && legacyLocalSummary?.hasData && (
+            <div
+              className="p-4 rounded-2xl border space-y-2.5"
+              style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+            >
+              <div className="flex items-start gap-2.5">
+                <HardDrive className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold text-[14px]">
+                    {pick('Dữ liệu cục bộ cũ trên trình duyệt này', 'Legacy Local Data in This Browser')}
+                  </div>
+                  <p className="text-[12.5px] mt-0.5 leading-relaxed" style={{ color: 'var(--muted)' }}>
+                    {pick(
+                      `Đang lưu ${legacyLocalSummary.workItemCount} việc/nhắc, ${legacyLocalSummary.noteCount} ghi chú, ${legacyLocalSummary.projectCount} dự án và ${legacyLocalSummary.financeTxCount} giao dịch từ chế độ chưa đăng nhập. Bạn có thể nhập vào tài khoản bất kỳ lúc nào (an toàn, không tạo trùng).`,
+                      `Found ${legacyLocalSummary.workItemCount} tasks/reminders, ${legacyLocalSummary.noteCount} notes, ${legacyLocalSummary.projectCount} projects, and ${legacyLocalSummary.financeTxCount} finance records saved before sign-in. You can import them safely anytime without duplicates.`
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={legacyBusy}
+                  onClick={() => void handleImportLegacyGuest()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                  style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                >
+                  <Upload className="w-4 h-4" />
+                  {legacyBusy
+                    ? pick('Đang nhập...', 'Importing...')
+                    : pick('Nhập vào tài khoản', 'Import into account')}
+                </button>
+                <button
+                  type="button"
+                  disabled={legacyBusy}
+                  onClick={() => void handleExportLegacyGuest()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
+                  style={{ borderColor: 'var(--line-strong)' }}
+                >
+                  <Download className="w-4 h-4" />
+                  {pick('Tải sao lưu cục bộ (.json)', 'Download local backup (.json)')}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Clear JSON vs CSV Difference Guide */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[0.8125rem]">
             <div className="p-3.5 rounded-2xl border space-y-1" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
