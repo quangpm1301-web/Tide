@@ -1,69 +1,427 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+} from 'react';
 import { useI18n } from '../../lib/i18n';
+import {
+  buildMorphParticles,
+  canAdvanceFromWait,
+  clamp01,
+  easeInOutSine,
+  easeOutCubic,
+  evaluateKineticCycle,
+  evaluateParticleFrame,
+  KINETIC_CYCLE_MS,
+  LOGO_HOLD_MS,
+  MORPH_LOCKIN_START_RATIO,
+  MORPH_SWEEP_MS,
+  REDUCED_HOLD_MS,
+  REVEAL_FALLBACK_MS,
+  type KineticGeometry,
+  type LoadingStage,
+  type MorphParticle,
+  type SampledPoint,
+} from '../../lib/loadingSequence';
+import { TideLogo } from './TideLogo';
+
+const PRIMARY_INK = '#f2f8fc';
+const CAPTION_INK = '#b8d4e6';
+const DEFAULT_GEOM: KineticGeometry = {
+  xL: 16,
+  yL: 10,
+  xI: 152,
+  yI: 12,
+  dotSize: 7.4,
+  arcHeight: 34,
+};
+
+function prefersReducedMotionNow(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.getAttribute('data-motion') === 'reduced'
+  );
+}
+
+function computeCanvasBaseline(
+  ctx: CanvasRenderingContext2D,
+  font: string,
+  sampleChar: string,
+  domHeight: number
+): number {
+  ctx.font = font;
+  ctx.textBaseline = 'alphabetic';
+  const metrics = ctx.measureText(sampleChar);
+  const pxFallback = Number.parseFloat(font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? '48');
+  const ascent = metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || pxFallback * 0.8;
+  const descent = metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || pxFallback * 0.2;
+  const halfLeading = (domHeight - (ascent + descent)) / 2;
+  return halfLeading + ascent;
+}
+
+/**
+ * Pixel-scans the real rendered font ('i', 'ı', 'L') on a scratch canvas and combines
+ * with live DOM span rectangles to locate the exact native tittle of 'i' and stem top of 'L'.
+ */
+function measureCalibratedGeometry(
+  wordEl: HTMLElement,
+  lEl: HTMLElement,
+  iEl: HTMLElement
+): KineticGeometry | null {
+  const wordRect = wordEl.getBoundingClientRect();
+  const lRect = lEl.getBoundingClientRect();
+  const iRect = iEl.getBoundingClientRect();
+  if (wordRect.width <= 0 || lRect.width <= 0 || iRect.width <= 0) return null;
+
+  const cs = window.getComputedStyle(wordEl);
+  const fontSize = Number.parseFloat(cs.fontSize) || 52;
+  const font = `${cs.fontWeight || '600'} ${fontSize}px ${cs.fontFamily || "'Plus Jakarta Sans', sans-serif"}`;
+
+  const lLeft = lRect.left - wordRect.left;
+  const lTop = lRect.top - wordRect.top;
+  const iLeft = iRect.left - wordRect.left;
+  const iTop = iRect.top - wordRect.top;
+
+  // Fallback geometric estimates in case canvas 2D is unavailable (e.g. headless stub)
+  let xL = lLeft + lRect.width * 0.24;
+  let yL = lTop + lRect.height * 0.08;
+  let xI = iLeft + iRect.width * 0.5;
+  let yI = iTop + iRect.height * 0.14;
+  let dotSize = Math.max(5.5, Math.min(9.5, fontSize * 0.135));
+
+  const scratch = document.createElement('canvas');
+  const box = Math.max(96, Math.ceil(fontSize * 2.2));
+  scratch.width = box;
+  scratch.height = box;
+  const ctx = scratch.getContext('2d', { willReadFrequently: true });
+
+  if (ctx) {
+    const padX = Math.round(fontSize * 0.45);
+    const baseY = Math.round(box * 0.72);
+    const lBaseline = computeCanvasBaseline(ctx, font, 'L', lRect.height);
+    const iBaseline = computeCanvasBaseline(ctx, font, 'i', iRect.height);
+
+    ctx.font = font;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffffff';
+
+    // 1. Scan real 'i' to locate its native tittle (top disconnected ink cluster)
+    ctx.clearRect(0, 0, box, box);
+    ctx.fillText('i', padX, baseY);
+    const iImg = ctx.getImageData(0, 0, box, box).data;
+
+    let bandStart = -1;
+    let bandEnd = -1;
+    let hasStemBelow = false;
+
+    for (let y = 0; y < box; y++) {
+      let rowHasInk = false;
+      for (let x = 0; x < box; x++) {
+        if (iImg[(y * box + x) * 4 + 3]! >= 48) {
+          rowHasInk = true;
+          break;
+        }
+      }
+      if (bandStart === -1) {
+        if (rowHasInk) bandStart = y;
+      } else if (bandEnd === -1) {
+        if (!rowHasInk) bandEnd = y;
+      } else if (rowHasInk) {
+        hasStemBelow = true;
+        break;
+      }
+    }
+
+    let tittleAboveBaseline = fontSize * 0.69;
+    if (bandStart !== -1 && bandEnd !== -1 && hasStemBelow) {
+      let sumY = 0;
+      let sumW = 0;
+      let minX = box;
+      let maxX = 0;
+      for (let y = bandStart; y < bandEnd; y++) {
+        for (let x = 0; x < box; x++) {
+          const a = iImg[(y * box + x) * 4 + 3]!;
+          if (a >= 48) {
+            sumY += y * a;
+            sumW += a;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+      }
+      if (sumW > 0) {
+        const tittleCenterY = sumY / sumW;
+        tittleAboveBaseline = baseY - tittleCenterY;
+        const tittleW = maxX - minX + 1;
+        const tittleH = bandEnd - bandStart;
+        dotSize = Math.max(5.4, Math.min(10, ((tittleW + tittleH) * 0.5) * 0.96));
+      }
+    }
+
+    // 2. Scan dotless 'ı' to center dead-on its vertical stem
+    ctx.clearRect(0, 0, box, box);
+    ctx.fillText('ı', padX, baseY);
+    const dotlessImg = ctx.getImageData(0, 0, box, box).data;
+    let iSumX = 0;
+    let iSumW = 0;
+    for (let y = 0; y < box; y++) {
+      for (let x = 0; x < box; x++) {
+        const a = dotlessImg[(y * box + x) * 4 + 3]!;
+        if (a >= 48) {
+          iSumX += x * a;
+          iSumW += a;
+        }
+      }
+    }
+    if (iSumW > 0) {
+      const stemOffsetX = iSumX / iSumW - padX;
+      xI = iLeft + stemOffsetX;
+    }
+    yI = iTop + iBaseline - tittleAboveBaseline;
+
+    // 3. Scan upper 45% of 'L' to locate its exact vertical stem center & cap top
+    ctx.clearRect(0, 0, box, box);
+    ctx.fillText('L', padX, baseY);
+    const lImg = ctx.getImageData(0, 0, box, box).data;
+    let lMinY = box;
+    let lMaxY = 0;
+    for (let y = 0; y < box; y++) {
+      for (let x = 0; x < box; x++) {
+        if (lImg[(y * box + x) * 4 + 3]! >= 48) {
+          if (y < lMinY) lMinY = y;
+          if (y > lMaxY) lMaxY = y;
+        }
+      }
+    }
+    if (lMinY < lMaxY) {
+      const upperCutoff = lMinY + Math.max(4, Math.floor((lMaxY - lMinY) * 0.45));
+      let lSumX = 0;
+      let lSumW = 0;
+      for (let y = lMinY; y <= upperCutoff; y++) {
+        for (let x = 0; x < box; x++) {
+          const a = lImg[(y * box + x) * 4 + 3]!;
+          if (a >= 48) {
+            lSumX += x * a;
+            lSumW += a;
+          }
+        }
+      }
+      if (lSumW > 0) {
+        xL = lLeft + (lSumX / lSumW - padX);
+      }
+      const lCapAboveBaseline = baseY - lMinY;
+      // Dot bottom kisses the exact top of L's vertical stem
+      yL = lTop + lBaseline - lCapAboveBaseline - dotSize * 0.56;
+    }
+  }
+
+  const horizontalSpan = Math.abs(xI - xL);
+  const arcHeight = Math.max(24, Math.min(44, horizontalSpan * 0.24));
+
+  return {
+    xL: Number(xL.toFixed(2)),
+    yL: Number(yL.toFixed(2)),
+    xI: Number(xI.toFixed(2)),
+    yI: Number(yI.toFixed(2)),
+    dotSize: Number(dotSize.toFixed(2)),
+    arcHeight: Number(arcHeight.toFixed(2)),
+  };
+}
+
+/**
+ * Draws the exact existing TideLogo <svg> DOM element directly onto a 2D canvas
+ * (using a preloaded SVG Image when decoded, or exact DOM primitive fallback so it is 0ms deterministic).
+ */
+function drawRealLogoSvgToCanvas(
+  ctx: CanvasRenderingContext2D,
+  svgEl: SVGSVGElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  preloadedImg: HTMLImageElement | null
+) {
+  if (preloadedImg && preloadedImg.complete && preloadedImg.naturalWidth > 0) {
+    ctx.drawImage(preloadedImg, dx, dy, dw, dh);
+    return;
+  }
+
+  const vb = (svgEl.getAttribute('viewBox') ?? '0 0 26 26').split(/\s+/).map(Number);
+  const vbW = vb[2] || 26;
+  const vbH = vb[3] || 26;
+
+  ctx.save();
+  ctx.translate(dx, dy);
+  ctx.scale(dw / vbW, dh / vbH);
+  ctx.fillStyle = PRIMARY_INK;
+
+  for (const child of Array.from(svgEl.children)) {
+    const tag = child.tagName.toLowerCase();
+    const opacity = Number.parseFloat(child.getAttribute('opacity') ?? '1');
+    ctx.globalAlpha = Number.isFinite(opacity) ? opacity : 1;
+
+    if (tag === 'rect') {
+      const x = Number.parseFloat(child.getAttribute('x') ?? '0');
+      const y = Number.parseFloat(child.getAttribute('y') ?? '0');
+      const w = Number.parseFloat(child.getAttribute('width') ?? '0');
+      const h = Number.parseFloat(child.getAttribute('height') ?? '0');
+      const rx = Number.parseFloat(child.getAttribute('rx') ?? '0');
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, rx);
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+      ctx.fill();
+    } else if (tag === 'circle') {
+      const cx = Number.parseFloat(child.getAttribute('cx') ?? '0');
+      const cy = Number.parseFloat(child.getAttribute('cy') ?? '0');
+      const r = Number.parseFloat(child.getAttribute('r') ?? '0');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tag === 'path') {
+      const d = child.getAttribute('d');
+      if (d && typeof Path2D !== 'undefined') {
+        ctx.fill(new Path2D(d));
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+function sampleCanvasPixels(
+  canvas: HTMLCanvasElement,
+  step: number,
+  alphaThreshold = 72
+): SampledPoint[] {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [];
+  const { width, height } = canvas;
+  if (width <= 0 || height <= 0) return [];
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const pts: SampledPoint[] = [];
+
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const idx = (y * width + x) * 4;
+      const a = data[idx + 3]!;
+      if (a >= alphaThreshold) {
+        pts.push({
+          x,
+          y,
+          r: data[idx]!,
+          g: data[idx + 1]!,
+          b: data[idx + 2]!,
+          a: a / 255,
+        });
+      }
+    }
+  }
+  return pts;
+}
 
 export interface KineticTextLoaderProps extends HTMLAttributes<HTMLDivElement> {
   text?: string;
   caption?: string;
+  reducedMotion?: boolean;
 }
 
 /**
- * Vengeance UI Kinetic Text Loader adapted for Tide:
- * - Pure CSS @keyframes (zero external animation library, offline PWA safe).
- * - Dynamically measures the exact horizontal span between 'L' and 'ı' so the
- *   bouncing dot lands dead-on in Tide's Plus Jakarta Sans typography.
- * - Accessible indeterminate <progress> + role="status" and full reduced-motion safety.
+ * Standalone kinetic loader with calibrated typography and sub-pixel dot arc.
  */
 export function KineticTextLoader({
   className = '',
   text = 'Loading',
   caption,
+  reducedMotion: reducedProp,
   ...props
 }: KineticTextLoaderProps) {
   const letters = text.split('');
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const wordRef = useRef<HTMLParagraphElement>(null);
   const firstLetterRef = useRef<HTMLSpanElement>(null);
   const iLetterRef = useRef<HTMLSpanElement>(null);
-  const [geom, setGeom] = useState({ pivotX: 85, pivotY: 40, radius: 80 });
+  const dotRef = useRef<HTMLDivElement>(null);
+  const geomRef = useRef<KineticGeometry>(DEFAULT_GEOM);
+  const [dotSize, setDotSize] = useState(DEFAULT_GEOM.dotSize);
+
+  const reduced = reducedProp ?? prefersReducedMotionNow();
 
   useLayoutEffect(() => {
-    const measure = () => {
-      const wrap = wrapRef.current;
-      const lEl = firstLetterRef.current;
-      const iEl = iLetterRef.current;
-      if (!wrap || !lEl || !iEl) return;
-
-      const wrapRect = wrap.getBoundingClientRect();
-      const lRect = lEl.getBoundingClientRect();
-      const iRect = iEl.getBoundingClientRect();
-      if (wrapRect.width === 0 || lRect.width === 0 || iRect.width === 0) return;
-
-      // Measure inside unscaled coordinate space by normalizing against wrap scale if needed
-      const scale = wrap.offsetWidth > 0 ? wrapRect.width / wrap.offsetWidth : 1;
-      const xL = (lRect.left - wrapRect.left) / scale + (lRect.width / scale) * 0.22;
-      const xI = (iRect.left - wrapRect.left) / scale + (iRect.width / scale) * 0.42;
-      const yMid = (iRect.top - wrapRect.top) / scale + (iRect.height / scale) * 0.43;
-
-      const nextRadius = Math.max(24, (xI - xL) / 2);
-      const nextPivotX = (xL + xI) / 2;
-
-      setGeom({
-        pivotX: Number(nextPivotX.toFixed(1)),
-        pivotY: Number(yMid.toFixed(1)),
-        radius: Number(nextRadius.toFixed(1)),
-      });
+    const syncMeasure = () => {
+      if (!wordRef.current || !firstLetterRef.current || !iLetterRef.current) return;
+      const measured = measureCalibratedGeometry(
+        wordRef.current,
+        firstLetterRef.current,
+        iLetterRef.current
+      );
+      if (measured) {
+        geomRef.current = measured;
+        setDotSize(measured.dotSize);
+        if (dotRef.current) {
+          dotRef.current.style.transform = `translate3d(${(measured.xI - measured.dotSize / 2).toFixed(2)}px, ${(
+            measured.yI -
+            measured.dotSize / 2
+          ).toFixed(2)}px, 0)`;
+        }
+      }
     };
 
-    measure();
+    syncMeasure();
     let cancelled = false;
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
+    if (document.fonts?.ready) {
       void document.fonts.ready.then(() => {
-        if (!cancelled) measure();
+        if (!cancelled) syncMeasure();
       });
     }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncMeasure) : null;
+    if (ro && wordRef.current) ro.observe(wordRef.current);
+
     return () => {
       cancelled = true;
+      ro?.disconnect();
     };
   }, [text]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const start = performance.now();
+
+    const applyPose = (cycleT: number) => {
+      const g = geomRef.current;
+      const pose = evaluateKineticCycle(cycleT, g);
+      if (dotRef.current) {
+        dotRef.current.style.transform = `translate3d(${(pose.dotX - g.dotSize / 2).toFixed(2)}px, ${(
+          pose.dotY -
+          g.dotSize / 2
+        ).toFixed(2)}px, 0) scale(${pose.dotScaleX.toFixed(3)}, ${pose.dotScaleY.toFixed(3)})`;
+      }
+      if (firstLetterRef.current) {
+        firstLetterRef.current.style.transform = `scaleY(${pose.lScaleY.toFixed(3)})`;
+      }
+      if (iLetterRef.current) {
+        iLetterRef.current.style.transform = `scaleY(${pose.iScaleY.toFixed(3)})`;
+      }
+    };
+
+    if (reduced) {
+      applyPose(1);
+      return;
+    }
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const cycleT = (elapsed % KINETIC_CYCLE_MS) / KINETIC_CYCLE_MS;
+      applyPose(cycleT);
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [reduced, dotSize]);
 
   return (
     <div
@@ -74,112 +432,700 @@ export function KineticTextLoader({
     >
       <progress aria-label={caption ?? text} className="sr-only" />
 
-      <div className="scale-75 sm:scale-90 lg:scale-100">
-        <div
-          ref={wrapRef}
+      <div className="relative inline-flex flex-col items-center">
+        <p
+          ref={wordRef}
           aria-hidden="true"
-          className="relative inline-block"
-          style={{ '--ktl-radius': `${geom.radius}px` } as CSSProperties}
+          className="relative m-0 inline-flex items-baseline whitespace-nowrap font-title font-semibold text-[clamp(2.55rem,5.4vw,3.625rem)] leading-[1.06] gap-[0.055em]"
+          style={{ color: PRIMARY_INK }}
         >
-          {/* The arcing dot */}
-          <div
-            className="tide-ktl-dot absolute z-10 w-[6.5px] h-[6.5px] rounded-full"
+          <span
+            ref={dotRef}
+            className="pointer-events-none absolute top-0 left-0 z-10 rounded-full will-change-transform"
             style={{
-              left: `${geom.pivotX - 3.25}px`,
-              top: `${geom.pivotY - 3.25}px`,
-              backgroundColor: 'currentColor',
-              boxShadow: '0 0 10px color-mix(in srgb, var(--accent-teal) 55%, transparent)',
+              width: `${dotSize}px`,
+              height: `${dotSize}px`,
+              backgroundColor: PRIMARY_INK,
+              boxShadow: '0 0 8px rgba(125, 211, 252, 0.32)',
+              transform: `translate3d(${(geomRef.current.xI - dotSize / 2).toFixed(2)}px, ${(
+                geomRef.current.yI -
+                dotSize / 2
+              ).toFixed(2)}px, 0)`,
             }}
           />
 
-          <p className="relative m-0 whitespace-nowrap font-light text-[3.5rem] sm:text-[3.75rem] leading-[1.2] tracking-[7px] text-current">
-            {letters.map((char, index) => {
-              if (index === 0 && char.toUpperCase() === 'L') {
-                return (
-                  <span
-                    key={index}
-                    ref={firstLetterRef}
-                    className="tide-ktl-l inline-block relative"
-                  >
-                    {char}
-                  </span>
-                );
-              }
-
-              if (index === 4 && char.toLowerCase() === 'i') {
-                return (
-                  <span
-                    key={index}
-                    ref={iLetterRef}
-                    className="tide-ktl-i inline-block relative"
-                  >
-                    {char === 'i' ? 'ı' : char}
-                  </span>
-                );
-              }
-
+          {letters.map((char, index) => {
+            if (index === 0 && char.toUpperCase() === 'L') {
               return (
-                <span key={index} className="inline-block relative">
+                <span
+                  key={index}
+                  ref={firstLetterRef}
+                  className="inline-block relative will-change-transform"
+                  style={{ transformOrigin: '50% 82%' }}
+                >
                   {char}
                 </span>
               );
-            })}
-          </p>
-        </div>
-      </div>
+            }
+            if (index === 4 && char.toLowerCase() === 'i') {
+              return (
+                <span
+                  key={index}
+                  ref={iLetterRef}
+                  className="inline-block relative will-change-transform"
+                  style={{ transformOrigin: '50% 82%' }}
+                >
+                  {char === 'i' ? 'ı' : char}
+                </span>
+              );
+            }
+            return (
+              <span key={index} className="inline-block relative">
+                {char}
+              </span>
+            );
+          })}
+        </p>
 
-      {caption && (
-        <div
-          className="mt-3 text-[0.875rem] font-medium tracking-[0.02em]"
-          style={{ color: 'var(--muted)' }}
-        >
-          {caption}
-        </div>
-      )}
+        {caption && (
+          <div
+            className="mt-3.5 font-title font-medium text-[clamp(0.875rem,1.35vw,0.975rem)] tracking-[0.025em]"
+            style={{ color: CAPTION_INK }}
+          >
+            {caption}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
+export interface TideOpeningScreenProps {
+  /** True once the target workspace chunk + DB/auth state has finished loading and painted behind this overlay */
+  appReady?: boolean;
+  /** Render as fixed top-layer splash over the mounting app */
+  overlay?: boolean;
+  /** Fired strictly AFTER both `appReady` and the complete Loading -> Particles -> TideLogo -> Reveal sequence finish */
+  onComplete?: () => void;
+}
+
 /**
- * Full-viewport theme-matched opening screen displaying KineticTextLoader
- * while Tide boots or transitions from /welcome -> /.
+ * Full-viewport deep-ocean minimalist opening screen:
+ * 1. Kinetic "Loading" + "Đang mở Tide..." with pixel-calibrated dot trajectory (loops calmly until appReady).
+ * 2. True stroke-to-particle dissolve (both lines break directly from their letterforms) converging coherently
+ *    into the REAL `<TideLogo size="hero" />` asset.
+ * 3. Composed hold beat on the razor-sharp Tide logo, then smooth reveal into the ready app with zero flash.
  */
 export function TideOpeningScreen({
-  fadingOut = false,
-  overlay = false,
-}: {
-  fadingOut?: boolean;
-  overlay?: boolean;
-}) {
+  appReady = false,
+  overlay = true,
+  onComplete,
+}: TideOpeningScreenProps) {
   const { pick } = useI18n();
-  const [isNight, setIsNight] = useState<boolean>(() =>
-    typeof document !== 'undefined'
-      ? document.documentElement.getAttribute('data-theme') === 'night'
-      : false
-  );
+  const captionText = pick('Đang mở Tide...', 'Opening Tide...');
+  const headlineText = 'Loading';
+  const letters = headlineText.split('');
 
+  const [stage, setStage] = useState<LoadingStage>('kinetic_wait');
+  const [dotSize, setDotSize] = useState(DEFAULT_GEOM.dotSize);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
+
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
+  const wordRef = useRef<HTMLParagraphElement>(null);
+  const letterSpanRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const captionRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<HTMLSpanElement>(null);
+  const logoLayerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const geomRef = useRef<KineticGeometry>(DEFAULT_GEOM);
+  const appReadyRef = useRef<boolean>(appReady);
+  const onCompleteRef = useRef(onComplete);
+  const fontsReadyRef = useRef<boolean>(false);
+  const logoSvgImgRef = useRef<HTMLImageElement | null>(null);
+  const finishedRef = useRef<boolean>(false);
+
+  appReadyRef.current = appReady;
+  onCompleteRef.current = onComplete;
+
+  // Listen to live reduced-motion media changes
   useEffect(() => {
-    setIsNight(document.documentElement.getAttribute('data-theme') === 'night');
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!mq) return;
+    const onChange = () => setReducedMotion(prefersReducedMotionNow());
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  // Preload exact serialized <TideLogo /> SVG image & wait for fonts once on mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const preloadSvg = () => {
+      const svgEl = logoLayerRef.current?.querySelector('svg');
+      if (!svgEl) return;
+      const clone = svgEl.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      const rect = svgEl.getBoundingClientRect();
+      clone.setAttribute('width', String(Math.round(rect.width || 54)));
+      clone.setAttribute('height', String(Math.round(rect.height || 54)));
+      const serialized = new XMLSerializer()
+        .serializeToString(clone)
+        .replace(/currentColor/g, PRIMARY_INK);
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (!cancelled) logoSvgImgRef.current = img;
+      };
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`;
+    };
+
+    preloadSvg();
+
+    const fallbackTimer = window.setTimeout(() => {
+      fontsReadyRef.current = true;
+    }, 650);
+
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) {
+          fontsReadyRef.current = true;
+          window.clearTimeout(fallbackTimer);
+        }
+      });
+    } else {
+      fontsReadyRef.current = true;
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+    };
+  }, []);
+
+  // Calibrate dot coordinates from exact rendered glyphs + live ResizeObserver
+  useLayoutEffect(() => {
+    const syncMeasure = () => {
+      const wordEl = wordRef.current;
+      const lEl = letterSpanRefs.current[0];
+      const iEl = letterSpanRefs.current[4];
+      if (!wordEl || !lEl || !iEl) return;
+      const measured = measureCalibratedGeometry(wordEl, lEl, iEl);
+      if (measured) {
+        geomRef.current = measured;
+        setDotSize(measured.dotSize);
+        if (dotRef.current) {
+          dotRef.current.style.transform = `translate3d(${(measured.xI - measured.dotSize / 2).toFixed(2)}px, ${(
+            measured.yI -
+            measured.dotSize / 2
+          ).toFixed(2)}px, 0)`;
+        }
+      }
+    };
+
+    syncMeasure();
+    let cancelled = false;
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) syncMeasure();
+      });
+    }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncMeasure) : null;
+    if (ro && stageRef.current) ro.observe(stageRef.current);
+    if (ro && wordRef.current) ro.observe(wordRef.current);
+
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+    };
+  }, [captionText]);
+
+  // Unified rAF choreography engine: kinetic_wait -> particle_morph -> logo_hold -> revealing
+  useEffect(() => {
+    if (stage === 'revealing' || stage === 'done') return;
+
+    let rafId = 0;
+    let activeStage: LoadingStage = 'kinetic_wait';
+    let lastNow = performance.now();
+    let waitElapsedMs = 0;
+    let cycleElapsedMs = 0;
+    let completedCycles = 0;
+
+    // Particle morph state (allocated right at morph launch from exact DOM pixel coordinates)
+    let morphElapsedMs = 0;
+    let morphTotalMs = 1050;
+    let morphMinX = 0;
+    let morphMaxX = 1;
+    let morphParticles: MorphParticle[] = [];
+    let sourceSnapshot: HTMLCanvasElement | null = null;
+    let holdElapsedMs = 0;
+    let stageW = 0;
+    let stageH = 0;
+    let canvasCtx: CanvasRenderingContext2D | null = null;
+
+    const applyKineticPose = (cycleT: number) => {
+      const g = geomRef.current;
+      const pose = evaluateKineticCycle(cycleT, g);
+      if (dotRef.current) {
+        dotRef.current.style.transform = `translate3d(${(pose.dotX - g.dotSize / 2).toFixed(2)}px, ${(
+          pose.dotY -
+          g.dotSize / 2
+        ).toFixed(2)}px, 0) scale(${pose.dotScaleX.toFixed(3)}, ${pose.dotScaleY.toFixed(3)})`;
+      }
+      const lEl = letterSpanRefs.current[0];
+      const iEl = letterSpanRefs.current[4];
+      if (lEl) lEl.style.transform = `scaleY(${pose.lScaleY.toFixed(3)})`;
+      if (iEl) iEl.style.transform = `scaleY(${pose.iScaleY.toFixed(3)})`;
+    };
+
+    /**
+     * Captures the exact pixel ink of BOTH lines ("Loading" + "Đang mở Tide...")
+     * and the exact pixel ink of the mounted `<TideLogo size="hero" />`, then builds
+     * spatially coherent morph particles directly from stroke edges to logo edges.
+     */
+    const beginParticleMorph = (): boolean => {
+      const stageEl = stageRef.current;
+      const wordEl = wordRef.current;
+      const capEl = captionRef.current;
+      const logoLayer = logoLayerRef.current;
+      const canvas = canvasRef.current;
+      if (!stageEl || !wordEl || !capEl || !logoLayer || !canvas) return false;
+
+      const stageRect = stageEl.getBoundingClientRect();
+      stageW = Math.max(1, Math.round(stageRect.width));
+      stageH = Math.max(1, Math.round(stageRect.height));
+      if (stageW < 40 || stageH < 40) return false;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(stageW * dpr);
+      canvas.height = Math.round(stageH * dpr);
+      canvasCtx = canvas.getContext('2d');
+      if (!canvasCtx) return false;
+      canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Build logical-pixel offscreen snapshot of exact DOM typography (Loading + dot + caption)
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = stageW;
+      srcCanvas.height = stageH;
+      const sCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      if (!sCtx) return false;
+
+      // 1. Draw each letter of "Loading" at its exact DOM span rectangle
+      const wordCs = window.getComputedStyle(wordEl);
+      const wordFontSize = Number.parseFloat(wordCs.fontSize) || 52;
+      const wordFont = `${wordCs.fontWeight || '600'} ${wordFontSize}px ${wordCs.fontFamily}`;
+      const wordRect = wordEl.getBoundingClientRect();
+      const firstSpan = letterSpanRefs.current[0];
+      const wordBaseline = computeCanvasBaseline(
+        sCtx,
+        wordFont,
+        'L',
+        firstSpan?.getBoundingClientRect().height || wordRect.height
+      );
+
+      sCtx.font = wordFont;
+      sCtx.textBaseline = 'alphabetic';
+      sCtx.textAlign = 'left';
+      sCtx.fillStyle = PRIMARY_INK;
+
+      letters.forEach((char, idx) => {
+        const span = letterSpanRefs.current[idx];
+        if (!span) return;
+        const r = span.getBoundingClientRect();
+        const glyph = idx === 4 && char === 'i' ? 'ı' : char;
+        sCtx.fillText(glyph, r.left - stageRect.left, r.top - stageRect.top + wordBaseline);
+      });
+
+      // Draw the dot resting at its exact calibrated native 'i' tittle position
+      const g = geomRef.current;
+      const dotCenterX = wordRect.left - stageRect.left + g.xI;
+      const dotCenterY = wordRect.top - stageRect.top + g.yI;
+      sCtx.beginPath();
+      sCtx.arc(dotCenterX, dotCenterY, g.dotSize / 2, 0, Math.PI * 2);
+      sCtx.fill();
+
+      // 2. Draw caption ("Đang mở Tide...") at its exact DOM bounding rectangle
+      const capCs = window.getComputedStyle(capEl);
+      const capRect = capEl.getBoundingClientRect();
+      const capFontSize = Number.parseFloat(capCs.fontSize) || 15;
+      const capFont = `${capCs.fontWeight || '500'} ${capFontSize}px ${capCs.fontFamily}`;
+      const capBaseline = computeCanvasBaseline(sCtx, capFont, 'Đ', capRect.height);
+
+      sCtx.save();
+      sCtx.font = capFont;
+      sCtx.textBaseline = 'alphabetic';
+      sCtx.textAlign = 'center';
+      sCtx.fillStyle = CAPTION_INK;
+      if ('letterSpacing' in sCtx && capCs.letterSpacing && capCs.letterSpacing !== 'normal') {
+        (sCtx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = capCs.letterSpacing;
+      }
+      sCtx.fillText(
+        captionText,
+        capRect.left - stageRect.left + capRect.width / 2,
+        capRect.top - stageRect.top + capBaseline
+      );
+      sCtx.restore();
+
+      // 3. Build logical-pixel offscreen snapshot of the REAL mounted <TideLogo size="hero" />
+      const tgtCanvas = document.createElement('canvas');
+      tgtCanvas.width = stageW;
+      tgtCanvas.height = stageH;
+      const tCtx = tgtCanvas.getContext('2d', { willReadFrequently: true });
+      if (!tCtx) return false;
+
+      const svgEl = logoLayer.querySelector('svg');
+      const wordmarkEl = logoLayer.querySelector<HTMLElement>('[data-tide-wordmark="true"]');
+      if (!svgEl || !wordmarkEl) return false;
+
+      const svgRect = svgEl.getBoundingClientRect();
+      drawRealLogoSvgToCanvas(
+        tCtx,
+        svgEl,
+        svgRect.left - stageRect.left,
+        svgRect.top - stageRect.top,
+        svgRect.width,
+        svgRect.height,
+        logoSvgImgRef.current
+      );
+
+      const wmCs = window.getComputedStyle(wordmarkEl);
+      const wmRect = wordmarkEl.getBoundingClientRect();
+      const wmFontSize = Number.parseFloat(wmCs.fontSize) || 52;
+      const wmFont = `${wmCs.fontWeight || '800'} ${wmFontSize}px ${wmCs.fontFamily}`;
+      const wmBaseline = computeCanvasBaseline(tCtx, wmFont, 'T', wmRect.height);
+
+      tCtx.save();
+      tCtx.font = wmFont;
+      tCtx.textBaseline = 'alphabetic';
+      tCtx.textAlign = 'center';
+      tCtx.fillStyle = PRIMARY_INK;
+      if ('letterSpacing' in tCtx && wmCs.letterSpacing && wmCs.letterSpacing !== 'normal') {
+        (tCtx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = wmCs.letterSpacing;
+      }
+      tCtx.fillText(
+        'Tide',
+        wmRect.left - stageRect.left + wmRect.width / 2,
+        wmRect.top - stageRect.top + wmBaseline
+      );
+      tCtx.restore();
+
+      // Sample both snapshots cleanly on a fine 2px grid
+      const sampleStep = 2;
+      const sources = sampleCanvasPixels(srcCanvas, sampleStep, 68);
+      const targets = sampleCanvasPixels(tgtCanvas, sampleStep, 68);
+      if (sources.length < 30 || targets.length < 30) return false;
+
+      const isCompactViewport = stageW < 520;
+      const built = buildMorphParticles(sources, targets, {
+        maxParticles: isCompactViewport ? 900 : 1280,
+        baseRadius: isCompactViewport ? 1.28 : 1.44,
+      });
+      if (built.particles.length === 0) return false;
+
+      sourceSnapshot = srcCanvas;
+      morphParticles = built.particles;
+      morphTotalMs = built.totalDurationMs;
+      morphMinX = built.minSourceX;
+      morphMaxX = built.maxSourceX;
+      morphElapsedMs = 0;
+
+      // Pixel-exact handoff: DOM text hides on the exact same frame sourceSnapshot paints to canvas
+      if (textLayerRef.current) textLayerRef.current.style.opacity = '0';
+      if (logoLayerRef.current) logoLayerRef.current.style.opacity = '0';
+      return true;
+    };
+
+    // Place dot at exact initial rest pose immediately
+    applyKineticPose(reducedMotion ? 1 : 0);
+
+    const tick = (now: number) => {
+      // Clamp frame delta cleanly so backgrounded tabs never cause sudden jumps
+      const dt = Math.min(48, Math.max(0, now - lastNow));
+      lastNow = now;
+
+      if (activeStage === 'kinetic_wait') {
+        waitElapsedMs += dt;
+
+        if (reducedMotion) {
+          applyKineticPose(1);
+          if (
+            canAdvanceFromWait({
+              appReady: appReadyRef.current,
+              completedCycles: 1,
+              elapsedWaitMs: waitElapsedMs,
+              reducedMotion: true,
+            })
+          ) {
+            activeStage = 'logo_hold';
+            holdElapsedMs = 0;
+            if (textLayerRef.current) textLayerRef.current.style.opacity = '0';
+            if (logoLayerRef.current) logoLayerRef.current.style.opacity = '1';
+            setStage('logo_hold');
+          }
+        } else {
+          cycleElapsedMs += dt;
+          if (cycleElapsedMs >= KINETIC_CYCLE_MS) {
+            completedCycles += 1;
+            const canAdvance =
+              fontsReadyRef.current &&
+              canAdvanceFromWait({
+                appReady: appReadyRef.current,
+                completedCycles,
+                elapsedWaitMs: waitElapsedMs,
+                reducedMotion: false,
+              });
+
+            if (canAdvance) {
+              // Snap pose strictly to t=1.0 (dot dead-on native 'i' tittle, letters calm at scaleY=1)
+              applyKineticPose(1);
+              const started = beginParticleMorph();
+              if (started) {
+                activeStage = 'particle_morph';
+                setStage('particle_morph');
+              } else {
+                // Safe non-canvas fallback
+                activeStage = 'logo_hold';
+                holdElapsedMs = 0;
+                if (textLayerRef.current) textLayerRef.current.style.opacity = '0';
+                if (logoLayerRef.current) logoLayerRef.current.style.opacity = '1';
+                setStage('logo_hold');
+              }
+            } else {
+              cycleElapsedMs %= KINETIC_CYCLE_MS;
+              applyKineticPose(cycleElapsedMs / KINETIC_CYCLE_MS);
+            }
+          } else {
+            applyKineticPose(cycleElapsedMs / KINETIC_CYCLE_MS);
+          }
+        }
+      } else if (activeStage === 'particle_morph') {
+        morphElapsedMs += dt;
+        const ctx = canvasCtx;
+        if (ctx) {
+          ctx.clearRect(0, 0, stageW, stageH);
+
+          // 1. Progressive tidal wave sweep: keep untouched strokes crisp to the right of sweepX
+          const sweepProgress = clamp01(morphElapsedMs / MORPH_SWEEP_MS);
+          if (sourceSnapshot && sweepProgress < 1) {
+            const sweepX =
+              morphMinX - 14 + (morphMaxX - morphMinX + 36) * easeInOutSine(sweepProgress);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(sweepX, 0, Math.max(0, stageW - sweepX), stageH);
+            ctx.clip();
+            ctx.drawImage(sourceSnapshot, 0, 0, stageW, stageH);
+            ctx.restore();
+          }
+
+          // 2. Smooth vector logo lock-in during the final 18% of morph
+          const lockStartMs = morphTotalMs * MORPH_LOCKIN_START_RATIO;
+          const lockT =
+            morphElapsedMs >= lockStartMs
+              ? easeOutCubic((morphElapsedMs - lockStartMs) / Math.max(1, morphTotalMs - lockStartMs))
+              : 0;
+
+          if (logoLayerRef.current) {
+            logoLayerRef.current.style.opacity = lockT.toFixed(3);
+          }
+
+          const particleFadeOut = 1 - lockT * 0.94;
+          if (particleFadeOut > 0.01) {
+            for (let i = 0; i < morphParticles.length; i++) {
+              const p = morphParticles[i]!;
+              const frame = evaluateParticleFrame(p, morphElapsedMs);
+              if (!frame.detached) continue;
+
+              const finalAlpha = frame.alpha * particleFadeOut;
+              if (finalAlpha <= 0.01) continue;
+
+              ctx.fillStyle = `rgba(${frame.r},${frame.g},${frame.b},${finalAlpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(frame.x, frame.y, frame.radius, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        if (morphElapsedMs >= morphTotalMs) {
+          if (canvasCtx) canvasCtx.clearRect(0, 0, stageW, stageH);
+          if (logoLayerRef.current) logoLayerRef.current.style.opacity = '1';
+          sourceSnapshot = null;
+          activeStage = 'logo_hold';
+          holdElapsedMs = 0;
+          setStage('logo_hold');
+        }
+      } else if (activeStage === 'logo_hold') {
+        holdElapsedMs += dt;
+        const holdTarget = reducedMotion ? REDUCED_HOLD_MS : LOGO_HOLD_MS;
+        if (holdElapsedMs >= holdTarget) {
+          activeStage = 'revealing';
+          setStage('revealing');
+          return;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [reducedMotion, captionText]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Drive final exit completion strictly from the real CSS opacity transitionend (with failsafe guard)
+  useEffect(() => {
+    if (stage !== 'revealing') return;
+    const el = overlayRef.current;
+
+    const finish = () => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+      setStage('done');
+      onCompleteRef.current?.();
+    };
+
+    if (!el) {
+      finish();
+      return;
+    }
+
+    const onTransitionEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === 'opacity') {
+        finish();
+      }
+    };
+    el.addEventListener('transitionend', onTransitionEnd);
+
+    // Failsafe in case transition is skipped/cancelled by reduced-motion or hidden tab
+    const failsafe = window.setTimeout(
+      finish,
+      reducedMotion ? 220 : REVEAL_FALLBACK_MS
+    );
+
+    return () => {
+      el.removeEventListener('transitionend', onTransitionEnd);
+      window.clearTimeout(failsafe);
+    };
+  }, [stage, reducedMotion]);
+
+  if (stage === 'done') return null;
+
+  const isRevealing = stage === 'revealing';
+  const isLogoVisible = stage === 'logo_hold' || stage === 'revealing';
 
   return (
     <div
+      ref={overlayRef}
+      role="status"
+      aria-live="polite"
+      data-tide-opening-screen="true"
+      data-loading-stage={stage}
+      data-app-ready={appReady ? 'true' : 'false'}
       className={`${
-        overlay ? 'fixed inset-0 z-[90]' : 'min-h-dvh'
-      } flex items-center justify-center transition-opacity duration-300 ${
-        fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        overlay ? 'fixed inset-0 z-[90]' : 'min-h-dvh w-full'
+      } flex items-center justify-center overflow-hidden select-none transition-[opacity,transform] ${
+        reducedMotion ? 'duration-150' : 'duration-[380ms]'
+      } ${
+        isRevealing
+          ? reducedMotion
+            ? 'opacity-0 pointer-events-none'
+            : 'opacity-0 scale-[1.016] pointer-events-none'
+          : 'opacity-100 scale-100'
       }`}
       style={{
-        background: isNight
-          ? 'radial-gradient(circle at 50% 42%, #122a42 0%, #0b1929 72%)'
-          : 'radial-gradient(circle at 50% 42%, #eef7fa 0%, #d8ebf0 72%)',
-        color: isNight ? '#f2f7fa' : '#0f1d24',
+        background: 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)',
+        color: PRIMARY_INK,
+        transitionTimingFunction: 'var(--ease-tide)',
       }}
     >
-      <KineticTextLoader
-        text="Loading"
-        caption={pick('Đang mở Tide...', 'Opening Tide...')}
-      />
+      <progress aria-label={captionText} className="sr-only" />
+
+      {/* Centered animation stage */}
+      <div
+        ref={stageRef}
+        className="relative w-full max-w-[680px] h-[280px] sm:h-[320px] flex items-center justify-center px-6"
+      >
+        {/* High-DPI particle canvas (takes over seamlessly from DOM text on morph frame 0) */}
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full z-20"
+        />
+
+        {/* Layer 1: Calibrated Kinetic "Loading" + "Đang mở Tide..." */}
+        <div
+          ref={textLayerRef}
+          className={`relative z-10 flex flex-col items-center justify-center ${
+            reducedMotion ? 'transition-opacity duration-100' : ''
+          }`}
+          style={{
+            opacity: stage === 'kinetic_wait' ? 1 : 0,
+          }}
+        >
+          <p
+            ref={wordRef}
+            aria-hidden="true"
+            className="relative m-0 inline-flex items-baseline whitespace-nowrap font-title font-semibold text-[clamp(2.55rem,5.4vw,3.625rem)] leading-[1.06] gap-[0.055em]"
+            style={{ color: PRIMARY_INK }}
+          >
+            {/* Precision-calibrated kinetic dot */}
+            <span
+              ref={dotRef}
+              data-kinetic-dot="true"
+              className="pointer-events-none absolute top-0 left-0 z-10 rounded-full will-change-transform"
+              style={{
+                width: `${dotSize}px`,
+                height: `${dotSize}px`,
+                backgroundColor: PRIMARY_INK,
+                boxShadow: '0 0 8px rgba(125, 211, 252, 0.34)',
+              }}
+            />
+
+            {letters.map((char, index) => {
+              const isL = index === 0;
+              const isI = index === 4;
+              return (
+                <span
+                  key={index}
+                  ref={(el) => {
+                    letterSpanRefs.current[index] = el;
+                  }}
+                  data-kinetic-letter={char}
+                  className={`inline-block relative ${isL || isI ? 'will-change-transform' : ''}`}
+                  style={isL || isI ? { transformOrigin: '50% 82%' } : undefined}
+                >
+                  {isI ? 'ı' : char}
+                </span>
+              );
+            })}
+          </p>
+
+          <div
+            ref={captionRef}
+            className="mt-3.5 font-title font-medium text-[clamp(0.875rem,1.35vw,0.975rem)] tracking-[0.025em]"
+            style={{ color: CAPTION_INK }}
+          >
+            {captionText}
+          </div>
+        </div>
+
+        {/* Layer 2: Real Tide Logo Asset (exact TideLogo component — pixel-matched target for particle lock-in) */}
+        <div
+          ref={logoLayerRef}
+          data-tide-opening-logo="true"
+          aria-hidden={!isLogoVisible}
+          className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center ${
+            reducedMotion ? 'transition-opacity duration-150 delay-100' : ''
+          }`}
+          style={{
+            ...(stage === 'particle_morph' ? {} : { opacity: isLogoVisible ? 1 : 0 }),
+            color: PRIMARY_INK,
+          }}
+        >
+          <TideLogo size="hero" />
+        </div>
+      </div>
     </div>
   );
 }

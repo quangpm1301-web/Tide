@@ -11,104 +11,112 @@ function isWelcomePath(pathname: string): boolean {
   return normalized === '/welcome';
 }
 
-function prefersReducedMotionNow(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
-    document.documentElement.getAttribute('data-motion') === 'reduced'
-  );
-}
-
 export function RootApp() {
   const [showWelcome, setShowWelcome] = useState<boolean>(() =>
     typeof window !== 'undefined' ? isWelcomePath(window.location.pathname) : false
   );
-  // Brief kinetic launch splash when opening Tide (skipped automatically under reduced motion)
-  const [launchSplash, setLaunchSplash] = useState<'hidden' | 'visible' | 'fading'>(() => {
-    if (typeof window === 'undefined') return 'hidden';
-    if (isWelcomePath(window.location.pathname)) return 'hidden';
-    return prefersReducedMotionNow() ? 'hidden' : 'visible';
-  });
-  const splashTimersRef = useRef<number[]>([]);
+  const showWelcomeRef = useRef<boolean>(showWelcome);
+  showWelcomeRef.current = showWelcome;
 
-  const clearSplashTimers = useCallback(() => {
-    for (const id of splashTimersRef.current) {
-      window.clearTimeout(id);
-    }
-    splashTimersRef.current = [];
+  // Decoupled launch states:
+  // 1. `workspaceReady`: true ONLY after LazyWorkspaceApp chunk + auth + Dexie + first paint finish.
+  // 2. `splashSession`: stays mounted until TideOpeningScreen fires `onComplete` after finishing
+  //    the complete Loading -> Particle Morph -> Real TideLogo -> Smooth Reveal sequence.
+  const [splashSession, setSplashSession] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return isWelcomePath(window.location.pathname) ? null : 1;
+  });
+  const [workspaceReady, setWorkspaceReady] = useState<boolean>(false);
+
+  const startWorkspaceLaunch = useCallback(() => {
+    setWorkspaceReady(false);
+    setSplashSession((prev) => (prev ?? 0) + 1);
+    setShowWelcome(false);
   }, []);
 
-  const triggerLaunchSplash = useCallback(
-    (holdMs: number) => {
-      clearSplashTimers();
-      if (prefersReducedMotionNow()) {
-        setLaunchSplash('hidden');
+  const handleWorkspaceReady = useCallback(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      const delayMs = Number(new URLSearchParams(window.location.search).get('slowLoad') || '0');
+      if (Number.isFinite(delayMs) && delayMs > 0) {
+        window.setTimeout(() => setWorkspaceReady(true), Math.min(delayMs, 10_000));
         return;
       }
-      setLaunchSplash('visible');
-      const fadeTimer = window.setTimeout(() => {
-        setLaunchSplash('fading');
-      }, holdMs);
-      const hideTimer = window.setTimeout(() => {
-        setLaunchSplash('hidden');
-      }, holdMs + 300);
-      splashTimersRef.current = [fadeTimer, hideTimer];
-    },
-    [clearSplashTimers]
-  );
-
-  // Auto-clear initial cold-boot splash smoothly after 1.15s
-  useEffect(() => {
-    if (launchSplash === 'visible' && !showWelcome && splashTimersRef.current.length === 0) {
-      triggerLaunchSplash(1150);
     }
-    return clearSplashTimers;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    setWorkspaceReady(true);
+  }, []);
+
+  const handleSplashComplete = useCallback(() => {
+    setSplashSession(null);
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
       const nextWelcome = isWelcomePath(window.location.pathname);
-      setShowWelcome(nextWelcome);
       if (nextWelcome) {
-        clearSplashTimers();
-        setLaunchSplash('hidden');
+        if (!showWelcomeRef.current) {
+          setSplashSession(null);
+          setWorkspaceReady(false);
+          setShowWelcome(true);
+        }
+      } else if (showWelcomeRef.current) {
+        // Only replay launch sequence when entering Workspace from /welcome
+        startWorkspaceLaunch();
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [clearSplashTimers]);
+  }, [startWorkspaceLaunch]);
 
   const handleOpenApp = useCallback(() => {
     if (window.location.pathname !== '/') {
       window.history.pushState({}, '', '/');
     }
-    setShowWelcome(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
-    triggerLaunchSplash(1250);
-  }, [triggerLaunchSplash]);
+    startWorkspaceLaunch();
+  }, [startWorkspaceLaunch]);
 
   const handleOpenWelcome = useCallback(() => {
-    clearSplashTimers();
-    setLaunchSplash('hidden');
+    setSplashSession(null);
+    setWorkspaceReady(false);
     if (window.location.pathname !== '/welcome') {
       window.history.pushState({}, '', '/welcome');
     }
     setShowWelcome(true);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [clearSplashTimers]);
+  }, []);
+
+  const splashActive = !showWelcome && splashSession !== null;
 
   return (
     <>
-      <Suspense fallback={<TideOpeningScreen />}>
+      <Suspense
+        fallback={
+          showWelcome ? (
+            <div
+              className="min-h-dvh w-full"
+              style={{ background: 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)' }}
+            />
+          ) : null
+        }
+      >
         {showWelcome ? (
           <LazyWelcomeLandingPage onOpenApp={handleOpenApp} />
         ) : (
-          <LazyWorkspaceApp onOpenWelcome={handleOpenWelcome} />
+          <LazyWorkspaceApp
+            onOpenWelcome={handleOpenWelcome}
+            onWorkspaceReady={handleWorkspaceReady}
+            splashManaged={splashActive}
+          />
         )}
       </Suspense>
 
-      {launchSplash !== 'hidden' && (
-        <TideOpeningScreen overlay fadingOut={launchSplash === 'fading'} />
+      {splashActive && (
+        <TideOpeningScreen
+          key={splashSession}
+          overlay
+          appReady={workspaceReady}
+          onComplete={handleSplashComplete}
+        />
       )}
     </>
   );

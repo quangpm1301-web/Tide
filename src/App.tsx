@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { X } from 'lucide-react';
 import { ensureWorkspaceDefaults, getActiveDb } from './db/dexie';
@@ -31,9 +31,15 @@ import { SettingsModal } from './features/settings/SettingsModal';
 
 export interface AppProps {
   onOpenWelcome?: () => void;
+  onWorkspaceReady?: () => void;
+  splashManaged?: boolean;
 }
 
-export function App({ onOpenWelcome }: AppProps = {}) {
+export function App({
+  onOpenWelcome,
+  onWorkspaceReady,
+  splashManaged = false,
+}: AppProps = {}) {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
@@ -323,8 +329,28 @@ export function App({ onOpenWelcome }: AppProps = {}) {
     financeTransactions.filter((t) => t.deletedAt !== null).length;
   const openConflictCount = syncConflicts.filter((c) => c.status === 'open').length;
 
-  if (!ready || !authChecked || !metaLoaded) {
-    return <TideOpeningScreen />;
+  const workspaceDataReady = ready && authChecked && metaLoaded;
+  const readyNotifiedRef = useRef(false);
+
+  // Signal RootApp strictly after the workspace has mounted and committed its first paint frame
+  useEffect(() => {
+    if (!workspaceDataReady || readyNotifiedRef.current) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        readyNotifiedRef.current = true;
+        onWorkspaceReady?.();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [workspaceDataReady, onWorkspaceReady]);
+
+  if (!workspaceDataReady) {
+    return splashManaged ? null : <TideOpeningScreen appReady={false} overlay={false} />;
   }
 
   return (

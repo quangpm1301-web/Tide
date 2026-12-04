@@ -1,18 +1,33 @@
 import { useI18n } from '../../lib/i18n';
 
-export function TideLogo({ compact = false }: { compact?: boolean }) {
+export interface TideLogoProps {
+  compact?: boolean;
+  size?: 'default' | 'hero';
+}
+
+export function TideLogo({ compact = false, size = 'default' }: TideLogoProps) {
   const { pick } = useI18n();
+  const isHero = size === 'hero';
+
   return (
-    <div className="flex items-center gap-2 sm:gap-3 select-none">
+    <div
+      className={`flex items-center select-none ${
+        isHero ? 'gap-3.5 sm:gap-4' : 'gap-2 sm:gap-3'
+      }`}
+    >
       {/* Geometric 2x2 Ocean Glyph: wave, sun, sail, droplet */}
       <svg
-        width="26"
-        height="26"
+        width={isHero ? 52 : 26}
+        height={isHero ? 52 : 26}
         viewBox="0 0 26 26"
         fill="none"
         role="img"
         aria-label={pick('Biểu tượng Tide', 'Tide logo')}
-        className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
+        className={
+          isHero
+            ? 'w-[44px] h-[44px] sm:w-[54px] sm:h-[54px] shrink-0'
+            : 'w-6 h-6 sm:w-7 sm:h-7 shrink-0'
+        }
       >
         <title>Tide</title>
         <rect x="2" y="2" width="10" height="10" rx="3" fill="currentColor" />
@@ -24,7 +39,14 @@ export function TideLogo({ compact = false }: { compact?: boolean }) {
         />
       </svg>
       {!compact && (
-        <span className="font-title font-extrabold text-[1.35rem] sm:text-[1.75rem] tracking-[-0.04em] leading-none">
+        <span
+          data-tide-wordmark="true"
+          className={`font-title font-extrabold tracking-[-0.04em] leading-none ${
+            isHero
+              ? 'text-[2.65rem] sm:text-[3.35rem]'
+              : 'text-[1.35rem] sm:text-[1.75rem]'
+          }`}
+        >
           Tide
         </span>
       )}

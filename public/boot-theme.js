@@ -19,5 +19,9 @@
     if (lang === 'en' || lang === 'vi') {
       root.lang = lang;
     }
+    var motion = localStorage.getItem('tide_motion');
+    if (motion === 'reduced' || motion === 'full') {
+      root.setAttribute('data-motion', motion);
+    }
   } catch (e) {}
 })();

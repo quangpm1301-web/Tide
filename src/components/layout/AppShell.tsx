@@ -92,6 +92,7 @@ export function AppShell({
     try {
       window.localStorage.setItem('tide_theme', preferences.oceanNight ? 'night' : 'light');
       window.localStorage.setItem('tide_glass_style', glassStyle);
+      window.localStorage.setItem('tide_motion', deviceSettings.motionEnabled ? 'full' : 'reduced');
     } catch {
       // ignore storage issues
     }
