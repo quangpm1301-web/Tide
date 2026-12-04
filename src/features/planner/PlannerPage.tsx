@@ -23,6 +23,7 @@ import {
 import { useUiStore } from '../../store/uiStore';
 import { maybeEnqueueException, maybeEnqueueWorkItem } from '../../lib/plannerOutboxHook';
 import { handleTabListKeyDown } from '../../lib/a11y';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import {
   formatDayHeading,
   formatMonthChip,
@@ -86,6 +87,8 @@ export function PlannerPage({
 
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
+  const monthPickerPresence = useAnimatedPresence(monthPickerOpen, 160);
+  const displayMenuPresence = useAnimatedPresence(displayMenuOpen, 160);
   const [showFullMonthTimeline, setShowFullMonthTimeline] = useState(false);
   const [hideEmptyDays, setHideEmptyDays] = useState(false);
   const [selectedMobileDate, setSelectedMobileDate] = useState<string>(today);
@@ -525,8 +528,11 @@ export function PlannerPage({
                 </button>
               </div>
 
-              {monthPickerOpen && (
-                <div className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-popover z-50 tide-pop-in">
+              {monthPickerPresence.mounted && (
+                <div
+                  data-closing={monthPickerPresence.closing ? 'true' : undefined}
+                  className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-popover z-50 tide-pop-in"
+                >
                   <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
@@ -647,8 +653,11 @@ export function PlannerPage({
                   <span>{pick('Đã xong', 'Done')} ({completedInMonthCount})</span>
                 </button>
 
-                {displayMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-popover z-50 space-y-1 tide-pop-in">
+                {displayMenuPresence.mounted && (
+                  <div
+                    data-closing={displayMenuPresence.closing ? 'true' : undefined}
+                    className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-popover z-50 space-y-1 tide-pop-in"
+                  >
                     <button
                       type="button"
                       onClick={toggleShowCompleted}
@@ -694,11 +703,11 @@ export function PlannerPage({
 
           {/* View 1: Editorial Timeline */}
           {calendarMode === 'timeline' ? (
-            <div key="view-timeline" className="tide-view-enter">
+            <div key={`view-timeline-${viewYear}-${viewMonth}`} className="tide-fade-soft">
               {/* Guiding Empty State Prompt when current filter/month has 0 items */}
               {totalVisibleMonthItems === 0 && (
                 <div
-                  className="mt-4 mb-2 rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="mt-4 mb-2 rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 tide-expand-panel"
                   style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
                 >
                   <div className="space-y-1">
@@ -739,7 +748,11 @@ export function PlannerPage({
                 </div>
               )}
 
-              <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
+              <div
+                key={`days-${hideEmptyDays}-${showFullMonthTimeline}`}
+                className="divide-y tide-fade-soft"
+                style={{ borderColor: 'var(--line)' }}
+              >
               {timelineDates.map((dateStr) => {
                 const dayItems = occurrencesByDate.get(dateStr) ?? [];
                 const dayNum = Number(dateStr.slice(8, 10));
@@ -872,7 +885,7 @@ export function PlannerPage({
             </div>
           ) : (
             /* View 2: 7-Column Month Grid */
-            <div key="view-month" className="mt-4 tide-view-enter">
+            <div key={`view-month-${viewYear}-${viewMonth}`} className="mt-4 tide-fade-soft">
               <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-2">
                 {(lang === 'en' ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_VI).map((wd) => (
                   <div
@@ -1016,7 +1029,8 @@ export function PlannerPage({
 
               {/* Mobile Selected Day Detail Panel (< 640px) */}
               <div
-                className="sm:hidden mt-4 p-4 rounded-2xl border space-y-3 bg-white/85 dark:bg-slate-900/80"
+                key={selectedMobileDate}
+                className="sm:hidden mt-4 p-4 rounded-2xl border space-y-3 bg-white/85 dark:bg-slate-900/80 tide-fade-soft"
                 style={{ borderColor: 'var(--line-strong)' }}
               >
                 <div className="flex items-center justify-between gap-2">

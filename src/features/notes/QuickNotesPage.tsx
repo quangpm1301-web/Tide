@@ -306,7 +306,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       </div>
 
       {addingColumn && (
-        <div className="mb-4 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 max-w-md tide-view-enter">
+        <div className="mb-4 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 max-w-md tide-expand-panel">
           <input
             type="text"
             value={newColName}
@@ -346,7 +346,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
 
       {/* First-Time Empty State Guidance Banner */}
       {totalSavedNotes === 0 && !query.trim() && (
-        <div className="mb-5 rounded-[22px] p-4 sm:p-5 glass-panel-strong flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mb-5 rounded-[22px] p-4 sm:p-5 glass-panel-strong flex flex-col sm:flex-row sm:items-center justify-between gap-4 tide-fade-soft">
           <div className="space-y-1">
             <div className="font-title font-bold text-[1.0625rem]">
               {pick('Bắt đầu lưu ý tưởng theo từng cột chủ đề', 'Start organizing notes by topic columns')}
@@ -517,7 +517,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
               {/* Inline Composer */}
               {isComposing ? (
                 <div
-                  className="p-3 rounded-2xl border space-y-2 bg-white/85 dark:bg-slate-900/80 tide-focus-shell"
+                  className="p-3 rounded-2xl border space-y-2 bg-white/85 dark:bg-slate-900/80 tide-focus-shell tide-expand-panel"
                   style={{ borderColor: 'var(--line-strong)' }}
                 >
                   <textarea
@@ -532,7 +532,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                         setComposerColId(null);
                       }
                     }}
-                    placeholder={pick('Ghi chú nhanh... (Enter để lưu)', 'Quick note... (Press Enter to save)')}
+                    placeholder={pick('Viết ghi chú... (Enter để lưu)', 'Write a note... (Press Enter to save)')}
                     autoFocus
                     className="w-full text-[1rem] bg-transparent outline-none resize-none tide-bare-input leading-relaxed"
                   />
@@ -612,7 +612,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                         )}
 
                         {isEditing ? (
-                          <div className="flex-1 space-y-2">
+                          <div className="flex-1 space-y-2 tide-fade-soft">
                             <textarea
                               rows={3}
                               value={editingNoteText}

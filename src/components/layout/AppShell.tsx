@@ -16,6 +16,7 @@ import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { removeLocalAvatar, saveLocalAvatar } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
@@ -63,6 +64,7 @@ export function AppShell({
   const { pick } = useI18n();
   const { localAvatarUrl } = useLocalAvatar(db);
   const [accountOpen, setAccountOpen] = useState(false);
+  const accountPopover = useAnimatedPresence(accountOpen, 160);
   const popoverRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -350,11 +352,12 @@ export function AppShell({
               />
             </button>
 
-            {accountOpen && (
+            {accountPopover.mounted && (
               <div
                 role="menu"
                 aria-label={pick('Tài khoản và sao lưu', 'Account and backup')}
                 onKeyDown={handleMenuKeyDown}
+                data-closing={accountPopover.closing ? 'true' : undefined}
                 className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-popover z-50 tide-pop-in"
               >
                 <div className="px-3 py-2.5 border-b mb-1 flex items-center gap-3" style={{ borderColor: 'var(--line)' }}>

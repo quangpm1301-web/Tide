@@ -3,7 +3,9 @@ import { RotateCcw, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { executeUndo } from '../../domain/trash';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
+import type { UndoSnapshot } from '../../types/models';
 
 interface UndoToastProps {
   db: TideDatabase;
@@ -13,6 +15,14 @@ export function UndoToast({ db }: UndoToastProps) {
   const { activeUndo, setActiveUndo, showNotice } = useUiStore();
   const { pick } = useI18n();
   const [remainingSec, setRemainingSec] = useState(8);
+  const [displayUndo, setDisplayUndo] = useState<UndoSnapshot | null>(activeUndo);
+  const toastPresence = useAnimatedPresence(Boolean(activeUndo), 160);
+
+  useEffect(() => {
+    if (activeUndo) {
+      setDisplayUndo(activeUndo);
+    }
+  }, [activeUndo]);
 
   useEffect(() => {
     if (!activeUndo) return;
@@ -29,10 +39,10 @@ export function UndoToast({ db }: UndoToastProps) {
     return () => window.clearInterval(timer);
   }, [activeUndo, setActiveUndo]);
 
-  if (!activeUndo) return null;
+  if (!toastPresence.mounted || !displayUndo) return null;
 
   const handleUndo = async () => {
-    const snap = activeUndo;
+    const snap = activeUndo ?? displayUndo;
     setActiveUndo(null);
     const res = await executeUndo(db, snap);
     if (res.expired) {
@@ -60,9 +70,10 @@ export function UndoToast({ db }: UndoToastProps) {
     <div
       role="status"
       aria-live="polite"
+      data-closing={toastPresence.closing ? 'true' : undefined}
       className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-full glass-popover shadow-lg max-w-[calc(100vw-24px)] tide-toast-enter"
     >
-      <span className="text-[0.9375rem] font-medium truncate">{activeUndo.label}</span>
+      <span className="text-[0.9375rem] font-medium truncate">{displayUndo.label}</span>
       <button
         type="button"
         onClick={() => void handleUndo()}

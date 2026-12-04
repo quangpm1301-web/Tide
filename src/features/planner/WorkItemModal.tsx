@@ -10,6 +10,7 @@ import {
   upsertOccurrenceException,
 } from '../../domain/recurrence';
 import { softDeleteWorkItemWithUndo } from '../../domain/trash';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import { localizeDefaultName, useI18n } from '../../lib/i18n';
 import { maybeEnqueueException, maybeEnqueueWorkItem } from '../../lib/plannerOutboxHook';
 import { useUiStore } from '../../store/uiStore';
@@ -524,11 +525,22 @@ export function WorkItemModal({
       {/* Mode Switch: Công việc vs Lời nhắc */}
       {!isEditingRecurringInstance && (
         <div
+          role="tablist"
+          aria-label={pick('Loại mục Kế hoạch', 'Planner item type')}
+          onKeyDown={(e) =>
+            handleTabListKeyDown(e, ['task', 'reminder'] as const, kind, (next) => {
+              setKind(next);
+              if (next === 'reminder' && !dueDate) setDueDate(today);
+            })
+          }
           className="grid grid-cols-2 p-1 rounded-full border mb-4"
           style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
         >
           <button
             type="button"
+            role="tab"
+            aria-selected={kind === 'task'}
+            tabIndex={kind === 'task' ? 0 : -1}
             onClick={() => setKind('task')}
             className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
             style={
@@ -541,6 +553,9 @@ export function WorkItemModal({
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={kind === 'reminder'}
+            tabIndex={kind === 'reminder' ? 0 : -1}
             onClick={() => {
               setKind('reminder');
               if (!dueDate) setDueDate(today);
@@ -585,7 +600,7 @@ export function WorkItemModal({
         </div>
 
         {kind === 'task' && (!isEditingRecurringInstance || editScope === 'following') && (
-          <div>
+          <div className="tide-expand-panel">
             <label htmlFor="wi-group" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
               {pick('Nhóm công việc', 'Task Group')}
             </label>
@@ -711,7 +726,7 @@ export function WorkItemModal({
           </button>
 
           {advancedOpen && (
-            <div id="wi-advanced-options" className="px-4 pb-4 pt-3 space-y-4 border-t" style={{ borderColor: 'var(--line)' }}>
+            <div id="wi-advanced-options" className="px-4 pb-4 pt-3 space-y-4 border-t tide-expand-panel" style={{ borderColor: 'var(--line)' }}>
               {/* Due Time */}
               <div>
                 <label htmlFor="wi-time" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
@@ -756,7 +771,7 @@ export function WorkItemModal({
                     </div>
 
                     {freq !== 'none' && (
-                      <div>
+                      <div className="tide-expand-panel">
                         <label htmlFor="wi-interval" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
                           {pick('Lặp mỗi (kỳ)', 'Repeat every')}
                         </label>
@@ -775,7 +790,7 @@ export function WorkItemModal({
                   </div>
 
                   {freq === 'monthly' && (
-                    <p className="text-[0.8125rem]" style={{ color: 'var(--muted)' }}>
+                    <p className="text-[0.8125rem] tide-expand-panel" style={{ color: 'var(--muted)' }}>
                       {pick(
                         'Ví dụ: nếu chọn ngày 31 hằng tháng, những tháng ít ngày hơn sẽ tự lấy ngày cuối tháng (28, 29 hoặc 30).',
                         'Example: a 31st monthly schedule automatically lands on the last day of shorter months (28/29/30).'
@@ -784,7 +799,7 @@ export function WorkItemModal({
                   )}
 
                   {freq === 'weekly' && (
-                    <div>
+                    <div className="tide-expand-panel">
                       <div className="text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
                         {pick('Các thứ trong tuần', 'Days of Week')}
                       </div>
@@ -813,7 +828,7 @@ export function WorkItemModal({
                   )}
 
                   {freq !== 'none' && (
-                    <div>
+                    <div className="tide-expand-panel">
                       <label htmlFor="wi-end-date" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
                         {pick('Ngày kết thúc lặp (tùy chọn)', 'End repeat date (optional)')}
                       </label>
@@ -913,7 +928,7 @@ export function WorkItemModal({
         {error && (
           <div
             role="alert"
-            className="rounded-xl px-3.5 py-2.5 text-[0.875rem] font-medium"
+            className="rounded-xl px-3.5 py-2.5 text-[0.875rem] font-medium tide-expand-panel"
             style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
           >
             {error}

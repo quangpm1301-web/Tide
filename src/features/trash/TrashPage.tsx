@@ -513,8 +513,8 @@ export function TrashPage({
           <div className="font-semibold text-[1.0625rem]">{pick('Thùng rác đang trống', 'Trash is empty')}</div>
           <div className="text-[0.9375rem] mt-1" style={{ color: 'var(--muted)' }}>
             {pick(
-              'Các mục bạn xóa từ Kế hoạch, Ghi chú nhanh, Dự án và Tài chính sẽ xuất hiện tại đây.',
-              'Items deleted from Planner, Quick Note, Projects, and Finance will appear here.'
+              'Các mục bạn xóa từ Kế hoạch, Ghi chú, Dự án và Tài chính sẽ xuất hiện tại đây.',
+              'Items deleted from Planner, Notes, Projects, and Finance will appear here.'
             )}
           </div>
         </div>

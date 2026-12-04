@@ -10,6 +10,7 @@ import {
   type BackupImportPreview,
 } from '../../domain/backup';
 import { removeLocalAvatar, removeLocalWallpaper, saveLocalAvatar, saveLocalWallpaper } from '../../lib/wallpaperStore';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
@@ -334,11 +335,19 @@ export function SettingsModal({
 
       {/* Modal Tabs */}
       <div
+        role="tablist"
+        aria-label={pick('Mục cài đặt Tide', 'Tide settings sections')}
+        onKeyDown={(e) =>
+          handleTabListKeyDown(e, ['appearance', 'backup'] as const, activeTab, setActiveTab)
+        }
         className="grid grid-cols-2 p-1 rounded-full border mb-5"
         style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
       >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'appearance'}
+          tabIndex={activeTab === 'appearance' ? 0 : -1}
           onClick={() => setActiveTab('appearance')}
           className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
           style={
@@ -351,6 +360,9 @@ export function SettingsModal({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'backup'}
+          tabIndex={activeTab === 'backup' ? 0 : -1}
           onClick={() => setActiveTab('backup')}
           className="py-2 rounded-full text-[0.9375rem] font-semibold cursor-pointer transition-colors"
           style={
@@ -533,7 +545,7 @@ export function SettingsModal({
 
             {preferences.bgMode === 'image' && (
               <div
-                className="mt-3 p-3.5 rounded-2xl border space-y-3"
+                className="mt-3 p-3.5 rounded-2xl border space-y-3 tide-expand-panel"
                 style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
               >
                 {wallpaperPreviewUrl ? (
@@ -611,7 +623,7 @@ export function SettingsModal({
             )}
 
             {preferences.bgMode === 'gradient' && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 tide-expand-panel">
                 {GRADIENT_PRESETS.map((g) => (
                   <button
                     key={g.id}
@@ -683,7 +695,7 @@ export function SettingsModal({
           {/* Live Glass Sliders */}
           <div className="space-y-3.5 p-4 rounded-2xl border" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             {preferences.glassStyle === 'liquid' && (
-              <div>
+              <div className="tide-expand-panel">
                 <div className="flex justify-between text-[13px] font-medium mb-1">
                   <label htmlFor="liquid-refraction">
                     {pick('Độ khúc xạ Liquid Glass', 'Liquid Glass Refraction')}
@@ -844,7 +856,7 @@ export function SettingsModal({
             {importError && (
               <div
                 role="alert"
-                className="rounded-xl px-3 py-2 text-[12.5px] font-medium"
+                className="rounded-xl px-3 py-2 text-[12.5px] font-medium tide-expand-panel"
                 style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
               >
                 {importError}
@@ -852,7 +864,7 @@ export function SettingsModal({
             )}
 
             {importPreview && (
-              <div className="p-3.5 rounded-2xl border space-y-3 bg-white/75 dark:bg-slate-900/75" style={{ borderColor: 'var(--line-strong)' }}>
+              <div className="p-3.5 rounded-2xl border space-y-3 bg-white/75 dark:bg-slate-900/75 tide-expand-panel" style={{ borderColor: 'var(--line-strong)' }}>
                 <div className="font-semibold text-[13.5px]">{pick('Xem trước dữ liệu sắp nhập', 'Backup Import Preview')}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px] tabular-nums">
                   <div>{pick('Nhóm:', 'Groups:')} <strong>{importPreview.counts.taskGroups}</strong></div>
@@ -979,7 +991,7 @@ export function SettingsModal({
               </button>
 
               {csvScope === 'month' && (
-                <div className="flex items-center gap-1.5 ml-1">
+                <div className="flex items-center gap-1.5 ml-1 tide-expand-panel">
                   <select
                     aria-label={pick('Chọn tháng xuất CSV', 'Choose month for CSV export')}
                     value={csvMonth}

@@ -331,7 +331,7 @@ export function OceanShelf({
             </div>
 
             {addingGroup && (
-              <div className="flex items-center gap-2 px-1 pb-2.5">
+              <div className="flex items-center gap-2 px-1 pb-2.5 tide-expand-panel">
                 <input
                   type="text"
                   value={newGroupName}

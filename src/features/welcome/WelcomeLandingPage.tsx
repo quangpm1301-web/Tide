@@ -242,7 +242,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
   const extraGallery = [
     {
       id: 'gal-notes',
-      title: pick('Ghi chú nhanh', 'Quick Note'),
+      title: pick('Ghi chú', 'Notes'),
       caption: pick('Bảng cột theo chủ đề và tìm nhanh.', 'Topic columns with instant search.'),
       image: '/landing/notes-night.png',
       scatterX: '-16px',
@@ -322,7 +322,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
     },
     {
       id: 'notes',
-      label: pick('Ghi chú nhanh', 'Quick Note'),
+      label: pick('Ghi chú', 'Notes'),
       oneLiner: pick(
         'Ghi lại ý tưởng và sắp xếp theo cột.',
         'Capture ideas and organize them in columns.'
@@ -330,7 +330,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
       icon: NotebookPen,
       spanClass: 'md:col-span-3 lg:col-span-2',
       image: '/landing/notes-night.png',
-      imageAlt: pick('Ảnh chụp giao diện Ghi chú nhanh trong Tide', 'Real Tide Quick Note screenshot'),
+      imageAlt: pick('Ảnh chụp giao diện Ghi chú trong Tide', 'Real Tide Notes screenshot'),
       details: [
         pick(
           'Ô ghi chú luôn sẵn trên thanh bên để lưu ý tưởng không ngắt mạch.',
@@ -421,10 +421,10 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
       role: pick('Ví dụ · Lên lịch học', 'Example · Study schedule'),
       title: pick('Ôn thi cuối kỳ gọn trong một tuần', 'Organize finals week in one view'),
       summary: pick(
-        'Tạo nhóm màu "Học tập" trong Kế hoạch, đặt lời nhắc lặp mỗi tối và lưu tóm tắt bài đọc vào cột Ghi chú nhanh.',
-        'Create a "Study" group in Planner, set daily evening reminders, and keep reading summaries in Quick Note columns.'
+        'Tạo nhóm màu "Học tập" trong Kế hoạch, đặt lời nhắc lặp mỗi tối và lưu tóm tắt bài đọc vào cột Ghi chú.',
+        'Create a "Study" group in Planner, set daily evening reminders, and keep reading summaries in Notes columns.'
       ),
-      modulesUsed: pick('Kế hoạch + Ghi chú nhanh + Thư giãn', 'Planner + Quick Note + Relax'),
+      modulesUsed: pick('Kế hoạch + Ghi chú + Thư giãn', 'Planner + Notes + Relax'),
     },
     {
       id: 'ex-project',
@@ -584,7 +584,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
   );
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip">
+    <div className="relative min-h-dvh overflow-x-clip tide-page-fade">
       {/* Skip Link (WCAG 2.4.1) */}
       <a
         href="#welcome-main"

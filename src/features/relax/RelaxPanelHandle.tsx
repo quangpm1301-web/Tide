@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { GripHorizontal, Move, RotateCcw } from 'lucide-react';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import type { RelaxPanelId, RelaxPanelPreset } from '../../lib/relaxPanelLayout';
 
 interface PresetOption {
@@ -57,6 +58,7 @@ export function RelaxPanelHandle({
 }: RelaxPanelHandleProps) {
   const { pick } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuPresence = useAnimatedPresence(menuOpen, 160);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -146,11 +148,12 @@ export function RelaxPanelHandle({
           <span className="hidden sm:inline">{pick('Vị trí', 'Move')}</span>
         </button>
 
-        {menuOpen && (
+        {menuPresence.mounted && (
           <div
             role="menu"
             aria-label={pick(`Vị trí đặt sẵn cho ${panelLabel}`, `Preset positions for ${panelLabel}`)}
             onKeyDown={handleMenuKeyDown}
+            data-closing={menuPresence.closing ? 'true' : undefined}
             className={`absolute right-0 w-52 max-h-[min(320px,calc(100dvh-96px))] overflow-y-auto p-1.5 rounded-2xl glass-popover z-50 space-y-0.5 tide-pop-in ${
               openMenuUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
             }`}

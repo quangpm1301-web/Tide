@@ -19,6 +19,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { formatVnd } from '../../domain/finance';
 import { todayLocalDate } from '../../domain/recurrence';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
@@ -434,13 +435,28 @@ export function CommandPalette({
         </div>
 
         {/* Scope Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="tablist"
+          aria-label={pick('Lọc phạm vi tìm kiếm', 'Filter search scope')}
+          onKeyDown={(e) =>
+            handleTabListKeyDown(
+              e,
+              ['all', 'actions', 'planner', 'notes', 'projects', 'finance'] as const,
+              scope,
+              setScope
+            )
+          }
+          className="flex flex-wrap items-center gap-1.5"
+        >
           {scopeTabs.map((t) => {
             const active = scope === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setScope(t.id)}
                 className="px-3 py-1 rounded-full text-[0.8125rem] font-semibold cursor-pointer transition-colors"
                 style={
@@ -457,10 +473,11 @@ export function CommandPalette({
 
         {/* Results List with Gliding Highlight */}
         <div
+          key={scope}
           ref={listRef}
           role="listbox"
           aria-label={pick('Kết quả tìm nhanh', 'Quick search results')}
-          className="relative max-h-[340px] overflow-y-auto pr-1 space-y-1"
+          className="relative max-h-[340px] overflow-y-auto pr-1 space-y-1 tide-fade-soft"
         >
           {glide.visible && rows.length > 0 && (
             <div
@@ -498,7 +515,7 @@ export function CommandPalette({
                     <span
                       className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                       style={{
-                        background: isSelected ? 'var(--active-pill-bg)' : 'var(--surface)',
+                        background: isSelected ? 'var(--active-pill-bg)' : 'var(--soft)',
                         color: isSelected ? 'var(--active-pill-ink)' : 'var(--ink)',
                       }}
                     >

@@ -732,12 +732,12 @@ export function SpotifyPlayerCard({
           </div>
         </div>
 
-        {/* Expanded Body — scrolls cleanly inside card when taller than usable viewport while top handle stays reachable */}
+        {/* Expanded Body — smooth opacity transition & inner scroll without EVER remounting embedHostRef */}
         <div
           className={
             expanded
-              ? 'flex-1 min-h-0 opacity-100 border-t overflow-y-auto overflow-x-hidden tide-no-scrollbar rounded-b-[24px]'
-              : 'max-h-0 opacity-0 overflow-hidden pointer-events-none'
+              ? 'flex-1 min-h-0 opacity-100 border-t overflow-y-auto overflow-x-hidden tide-no-scrollbar rounded-b-[24px] transition-opacity duration-200'
+              : 'max-h-0 opacity-0 overflow-hidden pointer-events-none transition-opacity duration-150'
           }
           style={{ borderColor: 'var(--line)' }}
         >
@@ -785,7 +785,7 @@ export function SpotifyPlayerCard({
             </div>
 
             {/* MODE 1: PLAYLIST IN TIDE */}
-            <div className={mode === 'playlist' ? 'space-y-2' : 'hidden'}>
+            <div className={mode === 'playlist' ? 'space-y-2 tide-fade-soft' : 'hidden'}>
               {selectedPlaylist ? (
                 <div className="space-y-1.5">
                   {/* Action row: Play/Pause + Open in Spotify */}
@@ -870,7 +870,7 @@ export function SpotifyPlayerCard({
 
                 {playlistFormOpen && (
                   <div
-                    className="rounded-2xl p-3 border space-y-2 tide-view-enter"
+                    className="rounded-2xl p-3 border space-y-2 tide-expand-panel"
                     style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
                   >
                     <input

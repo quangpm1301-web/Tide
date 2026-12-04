@@ -17,6 +17,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { createQuickNote } from '../../domain/notes';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { DeviceSettings } from '../../types/models';
 import { TideLogo } from '../ui/TideLogo';
@@ -69,6 +70,7 @@ export function Sidebar({
   };
 
   const collapsed = deviceSettings.sidebarCollapsed;
+  const mobileDrawer = useAnimatedPresence(mobileDrawerOpen, 220);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
@@ -381,8 +383,8 @@ export function Sidebar({
         </div>
       </aside>
 
-      {/* Mobile Sliding Off-Canvas Drawer (<= 768px) */}
-      {mobileDrawerOpen && (
+      {/* Mobile Sliding Off-Canvas Drawer (<= 768px) — smooth enter & exit slide */}
+      {mobileDrawer.mounted && (
         <div
           id="tide-mobile-drawer"
           role="dialog"
@@ -391,11 +393,15 @@ export function Sidebar({
           className="fixed inset-0 z-50 md:hidden flex"
         >
           <div
+            data-closing={mobileDrawer.closing ? 'true' : undefined}
             className="fixed inset-0 bg-black/45 backdrop-blur-[3px] tide-drawer-backdrop"
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[288px] max-w-[84vw] h-full glass-popover tide-drawer-panel shadow-2xl">
+          <aside
+            data-closing={mobileDrawer.closing ? 'true' : undefined}
+            className="relative z-10 w-[288px] max-w-[84vw] h-full glass-popover tide-drawer-panel shadow-2xl"
+          >
             {renderContent(true)}
           </aside>
         </div>

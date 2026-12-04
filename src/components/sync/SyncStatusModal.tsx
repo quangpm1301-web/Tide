@@ -115,7 +115,7 @@ export function SyncStatusModal({
   const handleSignOut = async () => {
     await signOutCloud();
     onClose();
-    showNotice('info', pick('Đã đăng xuất và chuyển về không gian Local-First cô lập.', 'Signed out and switched back to isolated Local-First mode.'));
+    showNotice('info', pick('Đã đăng xuất và chuyển về chế độ cục bộ trên thiết bị.', 'Signed out and switched back to local-only mode on this device.'));
   };
 
   return (
@@ -151,7 +151,7 @@ export function SyncStatusModal({
                 <div className="font-semibold text-[14px]">
                   {userEmail
                     ? pick(`Đang đồng bộ: ${userEmail}`, `Syncing: ${userEmail}`)
-                    : pick('Chế độ Local-First (Chưa đăng nhập)', 'Local-First Mode (Not signed in)')}
+                    : pick('Chế độ cục bộ (Chưa đăng nhập)', 'Local Mode (Not signed in)')}
                 </div>
                 <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
                   {cursorMeta?.lastSyncedAt
@@ -223,7 +223,7 @@ export function SyncStatusModal({
           {lastSyncError && !authExpired && (
             <div
               role="alert"
-              className="rounded-xl px-3 py-2 text-[12.5px] font-medium"
+              className="rounded-xl px-3 py-2 text-[12.5px] font-medium tide-expand-panel"
               style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
             >
               {pick('Lỗi đồng bộ:', 'Sync error:')} {lastSyncError}
@@ -233,7 +233,7 @@ export function SyncStatusModal({
           {authExpired && (
             <div
               role="alert"
-              className="rounded-xl px-3 py-2 text-[12.5px] font-medium flex items-center justify-between gap-2"
+              className="rounded-xl px-3 py-2 text-[12.5px] font-medium flex items-center justify-between gap-2 tide-expand-panel"
               style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
             >
               <span>

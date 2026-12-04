@@ -219,7 +219,7 @@ export function SupportModal() {
                 <div className="space-y-2.5">
                   <div
                     className="rounded-2xl px-4 py-3 border flex items-center justify-between gap-3"
-                    style={{ borderColor: 'var(--line)', background: 'var(--surface-strong)' }}
+                    style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
                   >
                     <div className="min-w-0">
                       <div className="text-[0.75rem] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>
@@ -234,7 +234,7 @@ export function SupportModal() {
 
                   <div
                     className="rounded-2xl px-4 py-3 border flex items-center justify-between gap-3"
-                    style={{ borderColor: 'var(--line)', background: 'var(--surface-strong)' }}
+                    style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
                   >
                     <div className="min-w-0">
                       <div className="text-[0.75rem] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>

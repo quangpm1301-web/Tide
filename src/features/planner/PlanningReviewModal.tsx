@@ -253,7 +253,7 @@ export function PlanningReviewModal({
 
       {/* Tab 1: Kế hoạch (Donut + Group Breakdown) */}
       {tab === 'plan' && (
-        <div key="review-plan" className="space-y-5 tide-view-enter">
+        <div key={`review-plan-${period}-${offsetSteps}`} className="space-y-5 tide-fade-soft">
           {report.overall.total === 0 ? (
             <div className="py-10 text-center">
               <div className="font-semibold text-[15px]">
@@ -337,7 +337,7 @@ export function PlanningReviewModal({
 
       {/* Tab 2: Thói quen lặp lại */}
       {tab === 'habits' && (
-        <div key="review-habits" className="space-y-3 tide-view-enter">
+        <div key={`review-habits-${period}-${offsetSteps}`} className="space-y-3 tide-fade-soft">
           {report.recurringHabits.length === 0 ? (
             <div className="py-10 text-center">
               <Repeat className="w-7 h-7 mx-auto mb-2 opacity-40" />
@@ -374,7 +374,7 @@ export function PlanningReviewModal({
                 </div>
                 <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--line)' }}>
                   <div
-                    className="h-full rounded-full"
+                    className="h-full rounded-full transition-all duration-300"
                     style={{ width: `${h.percent}%`, background: 'var(--accent-teal)' }}
                   />
                 </div>
@@ -386,7 +386,7 @@ export function PlanningReviewModal({
 
       {/* Tab 3: Chọn đầu việc được tính */}
       {tab === 'select' && (
-        <div key="review-select" className="space-y-3 tide-view-enter">
+        <div key={`review-select-${period}-${offsetSteps}`} className="space-y-3 tide-fade-soft">
           <div className="flex items-center justify-between gap-2 text-[12.5px]">
             <span style={{ color: 'var(--muted)' }}>
               {pick(

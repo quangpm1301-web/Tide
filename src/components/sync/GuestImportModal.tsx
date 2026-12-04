@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HardDrive, Upload } from 'lucide-react';
+import { HardDrive, Upload, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { importGuestPlannerToAccount, type GuestPlannerSummary } from '../../lib/guestImport';
 import { useI18n } from '../../lib/i18n';
@@ -34,8 +34,8 @@ export function GuestImportModal({
       showNotice(
         'success',
         pick(
-          `Đã nhập ${res.importedItems} việc/nhắc và ${res.importedGroups} nhóm vào tài khoản (bản Guest gốc vẫn được giữ nguyên an toàn).`,
-          `Imported ${res.importedItems} item(s) and ${res.importedGroups} group(s) into your account (original local guest copy kept safe).`
+          `Đã nhập ${res.importedItems} việc/nhắc và ${res.importedGroups} nhóm vào tài khoản (dữ liệu cục bộ gốc vẫn được giữ nguyên an toàn).`,
+          `Imported ${res.importedItems} item(s) and ${res.importedGroups} group(s) into your account (original local copy kept safe).`
         )
       );
       await onImported();
@@ -43,7 +43,7 @@ export function GuestImportModal({
     } catch (err) {
       showNotice(
         'error',
-        err instanceof Error ? err.message : pick('Lỗi khi nhập dữ liệu Guest.', 'Failed to import guest data.')
+        err instanceof Error ? err.message : pick('Lỗi khi nhập dữ liệu cục bộ.', 'Failed to import local data.')
       );
     } finally {
       setBusy(false);
@@ -52,18 +52,28 @@ export function GuestImportModal({
 
   return (
     <ModalDialog open={open} onClose={onClose} titleId="guest-import-title">
-      <div className="flex items-center gap-2.5 mb-3">
-        <HardDrive className="w-5 h-5 text-sky-600" />
-        <h2 id="guest-import-title" className="font-title font-bold text-[19px]">
-          {pick('Phát hiện dữ liệu Local trên máy này', 'Local Data Detected on This Device')}
-        </h2>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <HardDrive className="w-5 h-5 text-sky-600 shrink-0" />
+          <h2 id="guest-import-title" className="font-title font-bold text-[19px] leading-snug">
+            {pick('Phát hiện dữ liệu cục bộ trên máy này', 'Local Data Detected on This Device')}
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={pick('Đóng cửa sổ nhập dữ liệu', 'Close import dialog')}
+          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
 
       <p className="text-[13.5px] leading-relaxed mb-4" style={{ color: 'var(--muted)' }}>
         {pick(
           <>
             Trước khi đăng nhập, bạn có <strong>{summary.workItemCount} công việc / lời nhắc</strong> và{' '}
-            <strong>{summary.customGroupCount} nhóm tùy biến</strong> trong không gian Local. Bạn muốn xử lý thế nào?
+            <strong>{summary.customGroupCount} nhóm tùy biến</strong> trong chế độ cục bộ. Bạn muốn xử lý thế nào?
           </>,
           <>
             Before signing in, you created <strong>{summary.workItemCount} task(s) / reminder(s)</strong> and{' '}
@@ -99,8 +109,8 @@ export function GuestImportModal({
 
       <p className="text-[11.5px] mt-3" style={{ color: 'var(--muted)' }}>
         {pick(
-          'Dữ liệu Guest gốc vẫn được giữ nguyên đến khi quá trình nhập hoàn tất và không tự gộp chỉ vì trùng tên.',
-          'Your original local guest data stays intact until import completes and is never merged automatically by name.'
+          'Dữ liệu cục bộ gốc vẫn được giữ nguyên đến khi quá trình nhập hoàn tất và không tự gộp chỉ vì trùng tên.',
+          'Your original local data stays intact until import completes and is never merged automatically by name.'
         )}
       </p>
     </ModalDialog>

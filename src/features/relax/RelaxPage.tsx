@@ -28,6 +28,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { sharedOceanAudio } from '../../lib/oceanAudio';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import {
   getMaxUsablePanelHeight,
   getRelaxSafeInsets,
@@ -79,6 +80,7 @@ export function RelaxPage({
   const [dockCompact, setDockCompact] = useState(false);
   const [showClock, setShowClock] = useState(true);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const navDrawer = useAnimatedPresence(navDrawerOpen, 220);
   const [nowTime, setNowTime] = useState(() => new Date());
 
   // Draggable floating panels state (separate desktop & mobile persistence)
@@ -220,6 +222,34 @@ export function RelaxPage({
     onDraggingChange: handleDraggingChange,
   });
 
+  // Keep expanded Spotify cleanly above the bottom Dock whenever Spotify sits in the top zone
+  // and horizontally overlaps the Dock (prevents overlap on mobile 390x844 even with saved layouts)
+  const spotifyMaxHeight = useMemo(() => {
+    const baseMax = maxUsablePanelHeight;
+    if (!controlsVisible) return baseMax;
+    const spX = spotifyDrag.effectivePos.x;
+    const spY = spotifyDrag.effectivePos.y;
+    const spW = spotifyDrag.measuredSize.width;
+    const dkX = dockDrag.effectivePos.x;
+    const dkY = dockDrag.effectivePos.y;
+    const dkW = dockDrag.measuredSize.width;
+    const horizontallyOverlaps = spX < dkX + dkW && spX + spW > dkX;
+    if (horizontallyOverlaps && spY <= safeInsets.top + 32 && dkY > safeInsets.top + 220) {
+      return Math.max(220, Math.min(baseMax, dkY - spY - 16));
+    }
+    return baseMax;
+  }, [
+    controlsVisible,
+    maxUsablePanelHeight,
+    safeInsets.top,
+    spotifyDrag.effectivePos.x,
+    spotifyDrag.effectivePos.y,
+    spotifyDrag.measuredSize.width,
+    dockDrag.effectivePos.x,
+    dockDrag.effectivePos.y,
+    dockDrag.measuredSize.width,
+  ]);
+
   // Live clock tick every 15s (minimal work)
   useEffect(() => {
     const id = window.setInterval(() => setNowTime(new Date()), 15_000);
@@ -338,8 +368,8 @@ export function RelaxPage({
         }`}
       />
 
-      {/* Slide-out Glass Navigation Drawer (Edge-Hover OR Keyboard Button) */}
-      {navDrawerOpen && (
+      {/* Slide-out Glass Navigation Drawer (Edge-Hover OR Keyboard Button) — smooth enter & exit */}
+      {navDrawer.mounted && (
         <div
           role="dialog"
           aria-modal="true"
@@ -349,9 +379,11 @@ export function RelaxPage({
         >
           <div
             aria-hidden="true"
+            data-closing={navDrawer.closing ? 'true' : undefined}
             className="fixed inset-0 bg-black/35 backdrop-blur-[2px] tide-drawer-backdrop"
           />
           <aside
+            data-closing={navDrawer.closing ? 'true' : undefined}
             onMouseLeave={() => {
               if (typeof window !== 'undefined' && window.innerWidth >= 768) {
                 setNavDrawerOpen(false);
@@ -483,9 +515,12 @@ export function RelaxPage({
         </div>
       </div>
 
-      {/* Minimal Calm Clock Overlay — stays cleanly fixed in place while floating panels move */}
-      {showClock && (
-        <div className="fixed top-[21vh] sm:top-[14vh] left-1/2 z-20 text-center pointer-events-none px-4 tide-relax-clock">
+      {/* Minimal Calm Clock Overlay — stays fixed in place and fades smoothly when toggled */}
+      <div
+        aria-hidden={!showClock}
+        className="fixed top-[21vh] sm:top-[14vh] left-1/2 z-20 text-center pointer-events-none px-4 tide-relax-clock"
+      >
+        <div className={`transition-opacity duration-200 ${showClock ? 'opacity-100' : 'opacity-0'}`}>
           <div
             className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
             style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
@@ -499,15 +534,15 @@ export function RelaxPage({
             {dateStr}
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Draggable Floating Panel 1: Spotify & Vinyl Player (never unmounts when dragging or hiding controls) */}
+      {/* Draggable Floating Panel 1: Spotify & Vinyl Player (never unmounts when dragging or hiding controls; opacity-only transition never lags drag) */}
       <div
         ref={spotifyDrag.panelRef}
         data-relax-panel="spotify"
         data-dragging={spotifyDrag.isDragging ? 'true' : undefined}
         onPointerDownCapture={() => handleBringToFront('spotify')}
-        className={`fixed top-0 left-0 w-[calc(100vw-24px)] sm:w-[356px] max-w-[calc(100vw-24px)] ${
+        className={`fixed top-0 left-0 w-[calc(100vw-24px)] sm:w-[356px] max-w-[calc(100vw-24px)] transition-opacity duration-200 ${
           frontPanel === 'spotify' ? 'z-[35]' : 'z-30'
         } ${controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         style={{
@@ -520,9 +555,9 @@ export function RelaxPage({
           <SpotifyPlayerCard
             leaving={leaving}
             initialOpenNowPlaying={initialOpenSpotifyNowPlaying}
-            defaultDockClearance={controlsVisible ? dockDrag.measuredSize.height + 24 : 0}
-            useCustomPosition={hasCustomLayout}
-            maxCardHeight={maxUsablePanelHeight}
+            defaultDockClearance={0}
+            useCustomPosition={true}
+            maxCardHeight={spotifyMaxHeight}
             topHandle={
               <RelaxPanelHandle
                 panelId="spotify"
@@ -535,13 +570,13 @@ export function RelaxPage({
         </div>
       </div>
 
-      {/* Draggable Floating Panel 2: Rain, Wind, Waves & Sound Control Dock */}
+      {/* Draggable Floating Panel 2: Rain, Wind, Waves & Sound Control Dock (opacity-only transition never lags drag) */}
       <div
         ref={dockDrag.panelRef}
         data-relax-panel="dock"
         data-dragging={dockDrag.isDragging ? 'true' : undefined}
         onPointerDownCapture={() => handleBringToFront('dock')}
-        className={`fixed top-0 left-0 ${
+        className={`fixed top-0 left-0 transition-opacity duration-200 ${
           dockCompact
             ? 'w-auto max-w-[calc(100vw-24px)]'
             : 'w-[min(740px,calc(100vw-24px))] max-w-[calc(100vw-24px)]'
@@ -557,7 +592,8 @@ export function RelaxPage({
         <div className="tide-relax-panel-in">
           {dockCompact ? (
             <div
-              className="rounded-3xl glass-panel-strong shadow-lg flex flex-col overflow-visible"
+              key="dock-mini"
+              className="rounded-3xl glass-panel-strong shadow-lg flex flex-col overflow-visible tide-view-enter"
               style={{ maxHeight: `${maxUsablePanelHeight}px` }}
             >
               <RelaxPanelHandle
@@ -632,7 +668,8 @@ export function RelaxPage({
             </div>
           ) : (
             <div
-              className="rounded-3xl glass-panel-strong shadow-lg flex flex-col overflow-visible"
+              key="dock-full"
+              className="rounded-3xl glass-panel-strong shadow-lg flex flex-col overflow-visible tide-view-enter"
               style={{ maxHeight: `${maxUsablePanelHeight}px` }}
             >
               <RelaxPanelHandle

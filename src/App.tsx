@@ -10,6 +10,7 @@ import { inspectGuestPlannerData, type GuestPlannerSummary } from './lib/guestIm
 import { consumeReturnToRelaxSpotifyFlag } from './lib/spotifyAuth';
 import { useUiStore } from './store/uiStore';
 import { useI18n } from './lib/i18n';
+import { useAnimatedPresence } from './lib/useAnimatedPresence';
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
   DEFAULT_DEVICE_SETTINGS,
@@ -51,6 +52,12 @@ export function App({ onOpenWelcome }: AppProps = {}) {
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
   const [initialOpenSpotifyNowPlaying, setInitialOpenSpotifyNowPlaying] = useState(false);
+  const [displayNotice, setDisplayNotice] = useState(notice);
+  const noticePresence = useAnimatedPresence(Boolean(notice), 160);
+
+  useEffect(() => {
+    if (notice) setDisplayNotice(notice);
+  }, [notice]);
 
   // Sync active workspace section with browser URL & Back/Forward history
   useEffect(() => {
@@ -106,7 +113,7 @@ export function App({ onOpenWelcome }: AppProps = {}) {
       lang === 'en'
         ? {
             planner: 'Planner | Tide',
-            'quick-notes': 'Quick Note | Tide',
+            'quick-notes': 'Notes | Tide',
             projects: 'Projects | Tide',
             finance: 'Finance | Tide',
             relax: 'Relax | Tide',
@@ -336,19 +343,20 @@ export function App({ onOpenWelcome }: AppProps = {}) {
       onOpenSyncModal={() => setSyncModalOpen(true)}
       onOpenWelcome={onOpenWelcome}
     >
-      {/* Floating Notice Toast — never shifts page layout */}
-      {notice && (
+      {/* Floating Notice Toast — smooth enter & exit without shifting layout */}
+      {noticePresence.mounted && displayNotice && (
         <div
           role="status"
           aria-live="polite"
+          data-closing={noticePresence.closing ? 'true' : undefined}
           className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-popover text-[0.9375rem] font-medium shadow-lg max-w-[min(520px,calc(100vw-24px))] tide-toast-enter"
           style={
-            notice.tone === 'error'
+            displayNotice.tone === 'error'
               ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
               : undefined
           }
         >
-          <span>{notice.message}</span>
+          <span>{displayNotice.message}</span>
           <button
             type="button"
             onClick={clearNotice}

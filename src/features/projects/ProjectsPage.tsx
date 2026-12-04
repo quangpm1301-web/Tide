@@ -77,17 +77,19 @@ export function ProjectsPage({
 
   if (openProject) {
     return (
-      <MindMapCanvas
-        db={db}
-        project={openProject}
-        nodes={projectNodes}
-        onBack={() => setOpenProjectId(null)}
-      />
+      <div key={`mindmap-${openProject.id}`} className="tide-view-enter">
+        <MindMapCanvas
+          db={db}
+          project={openProject}
+          nodes={projectNodes}
+          onBack={() => setOpenProjectId(null)}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="pb-6">
+    <div key="projects-hub" className="pb-6 tide-view-enter">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
           <h1 className="tide-page-title">{pick('Dự án', 'Projects')}</h1>

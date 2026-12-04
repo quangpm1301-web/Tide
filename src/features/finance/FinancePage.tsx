@@ -885,7 +885,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
 
             {monthTransactions.length === 0 ? (
-              <div className="py-8 text-center">
+              <div key={`empty-${yearMonth}`} className="py-8 text-center tide-fade-soft">
                 <div className="text-[14px] font-medium">
                   {pick('Chưa có giao dịch nào trong tháng này', 'No transactions this month yet')}
                 </div>
@@ -915,7 +915,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 </div>
               </div>
             ) : (
-              <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
+              <div key={`txs-${yearMonth}`} className="divide-y tide-fade-soft" style={{ borderColor: 'var(--line)' }}>
                 {monthTransactions.slice(0, 8).map((tx) => {
                   const meta = KIND_META[tx.kind];
                   const fromFund = fundMap.get(tx.fundId);
@@ -959,17 +959,19 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                           type="button"
                           onClick={() => openEditTx(tx)}
                           aria-label={pick(`Sửa ${tx.title}`, `Edit ${tx.title}`)}
-                          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          title={pick('Sửa giao dịch', 'Edit transaction')}
+                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleRequestDeleteTx(tx)}
                           aria-label={pick(`Xóa ${tx.title}`, `Delete ${tx.title}`)}
-                          className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
+                          title={pick('Xóa giao dịch', 'Delete transaction')}
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -1068,20 +1070,20 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
 
             {budgetError && (
-              <div role="alert" className="text-[12.5px] font-medium text-red-600 dark:text-red-400">
+              <div role="alert" className="text-[12.5px] font-medium text-red-600 dark:text-red-400 tide-expand-panel">
                 {budgetError}
               </div>
             )}
 
             {monthBudgets.length === 0 ? (
-              <p className="text-[13px] py-4" style={{ color: 'var(--muted)' }}>
+              <p key={`budgets-empty-${yearMonth}`} className="text-[13px] py-4 tide-fade-soft" style={{ color: 'var(--muted)' }}>
                 {pick(
                   `Chưa đặt hạn mức nào cho ${formatYearMonthLabel(yearMonth, lang)}. Chọn danh mục và nhập số tiền VND ở trên để bắt đầu theo dõi.`,
                   `No budgets set for ${formatYearMonthLabel(yearMonth, lang)} yet. Pick a category and enter a VND limit above to start tracking.`
                 )}
               </p>
             ) : (
-              <div className="space-y-3 pt-1">
+              <div key={`budgets-${yearMonth}`} className="space-y-3 pt-1 tide-fade-soft">
                 {monthBudgets.map((b) => {
                   const rawSpent = monthlyCategorySpend.get(b.category) ?? 0n;
                   const spent = rawSpent > 0n ? rawSpent : 0n;
@@ -1192,14 +1194,15 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => openEditFund(f)}
                         aria-label={pick(`Sửa quỹ ${f.name}`, `Edit fund ${fundLabel}`)}
-                        className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                        title={pick('Sửa quỹ', 'Edit fund')}
+                        className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-4 h-4" />
                       </button>
                       {f.isArchived ? (
                         <button
@@ -1207,9 +1210,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                           onClick={() => void handleFundAction(f, 'unarchive')}
                           aria-label={pick(`Bỏ lưu trữ quỹ ${f.name}`, `Unarchive fund ${fundLabel}`)}
                           title={pick('Bỏ lưu trữ', 'Unarchive')}
-                          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
-                          <ArchiveRestore className="w-3.5 h-3.5" />
+                          <ArchiveRestore className="w-4 h-4" />
                         </button>
                       ) : (
                         <button
@@ -1217,9 +1220,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                           onClick={() => void handleFundAction(f, 'archive')}
                           aria-label={pick(`Lưu trữ quỹ ${f.name}`, `Archive fund ${fundLabel}`)}
                           title={pick('Lưu trữ/Ẩn quỹ', 'Archive / Hide fund')}
-                          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
-                          <Archive className="w-3.5 h-3.5" />
+                          <Archive className="w-4 h-4" />
                         </button>
                       )}
                       <button
@@ -1227,9 +1230,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         onClick={() => void handleFundAction(f, 'delete')}
                         aria-label={pick(`Xóa quỹ ${f.name}`, `Delete fund ${fundLabel}`)}
                         title={pick('Xóa quỹ (chỉ khi chưa có giao dịch)', 'Delete fund (only if empty)')}
-                        className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -1311,11 +1314,19 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
 
             {filteredLedger.length === 0 ? (
-              <div className="py-8 text-center text-[13px]" style={{ color: 'var(--muted)' }}>
+              <div
+                key={`ledger-empty-${filterKind}-${filterFundId}`}
+                className="py-8 text-center text-[13px] tide-fade-soft"
+                style={{ color: 'var(--muted)' }}
+              >
                 {pick('Không có giao dịch nào khớp bộ lọc hiện tại.', 'No transactions match your current filter.')}
               </div>
             ) : (
-              <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
+              <div
+                key={`ledger-${filterKind}-${filterFundId}`}
+                className="divide-y tide-fade-soft"
+                style={{ borderColor: 'var(--line)' }}
+              >
                 {filteredLedger.map((tx) => {
                   const meta = KIND_META[tx.kind];
                   const fromFund = fundMap.get(tx.fundId);
@@ -1361,17 +1372,19 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                           type="button"
                           onClick={() => openEditTx(tx)}
                           aria-label={pick(`Sửa ${tx.title}`, `Edit ${tx.title}`)}
-                          className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+                          title={pick('Sửa giao dịch', 'Edit transaction')}
+                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleRequestDeleteTx(tx)}
                           aria-label={pick(`Xóa ${tx.title}`, `Delete ${tx.title}`)}
-                          className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
+                          title={pick('Xóa giao dịch', 'Delete transaction')}
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -1389,6 +1402,25 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         onClose={() => setTxModalOpen(false)}
         titleId="finance-tx-modal-title"
         wide
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setTxModalOpen(false)}
+              className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+            >
+              {pick('Hủy', 'Cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveTx()}
+              className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
+              style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+            >
+              {editingTxId ? pick('Lưu thay đổi', 'Save Changes') : pick('Lưu giao dịch', 'Save Entry')}
+            </button>
+          </div>
+        }
       >
         <div className="flex items-center justify-between mb-4">
           <h2 id="finance-tx-modal-title" className="font-title font-bold text-[19px]">
@@ -1426,7 +1458,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
         <div className="space-y-3.5">
           {txKind === 'refund' && (
-            <div>
+            <div className="tide-expand-panel">
               <label className="block text-[12px] font-semibold mb-1">
                 {pick('Khoản chi gốc cần hoàn tiền', 'Original Expense to Refund')}
               </label>
@@ -1534,7 +1566,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
 
             {txKind === 'transfer' ? (
-              <div>
+              <div className="tide-expand-panel">
                 <label className="block text-[12px] font-semibold mb-1">{pick('Sang quỹ (đích)', 'To Fund (Destination)')}</label>
                 <select
                   value={txCounterpartyFundId}
@@ -1599,30 +1631,12 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           {txError && (
             <div
               role="alert"
-              className="rounded-xl px-3 py-2 text-[12.5px] font-medium"
+              className="rounded-xl px-3 py-2 text-[12.5px] font-medium tide-expand-panel"
               style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
             >
               {txError}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setTxModalOpen(false)}
-              className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-            >
-              {pick('Hủy', 'Cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSaveTx()}
-              className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
-              style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-            >
-              {editingTxId ? pick('Lưu thay đổi', 'Save Changes') : pick('Lưu giao dịch', 'Save Entry')}
-            </button>
-          </div>
         </div>
       </ModalDialog>
 
@@ -1631,6 +1645,25 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         open={fundModalOpen}
         onClose={() => setFundModalOpen(false)}
         titleId="finance-fund-modal-title"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setFundModalOpen(false)}
+              className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+            >
+              {pick('Hủy', 'Cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveFund()}
+              className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
+              style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+            >
+              {pick('Lưu quỹ', 'Save Fund')}
+            </button>
+          </div>
+        }
       >
         <div className="flex items-center justify-between mb-4">
           <h2 id="finance-fund-modal-title" className="font-title font-bold text-[18px]">
@@ -1708,30 +1741,12 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           {fundError && (
             <div
               role="alert"
-              className="rounded-xl px-3 py-2 text-[12.5px] font-medium"
+              className="rounded-xl px-3 py-2 text-[12.5px] font-medium tide-expand-panel"
               style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
             >
               {fundError}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setFundModalOpen(false)}
-              className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-            >
-              {pick('Hủy', 'Cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSaveFund()}
-              className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
-              style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-            >
-              {pick('Lưu quỹ', 'Save Fund')}
-            </button>
-          </div>
         </div>
       </ModalDialog>
 

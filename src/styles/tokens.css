@@ -345,6 +345,17 @@ textarea::placeholder {
   }
 }
 
+@keyframes tide-fade-soft-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes tide-toast-pop {
   from {
     opacity: 0;
@@ -369,41 +380,83 @@ textarea::placeholder {
   animation: tide-fade-in var(--motion-base) var(--ease-tide);
 }
 
+.tide-page-fade {
+  animation: tide-fade-in 220ms var(--ease-tide);
+}
+
+.tide-fade-soft {
+  animation: tide-fade-in var(--motion-base) var(--ease-tide);
+}
+
 .tide-toast-enter {
   animation: tide-fade-in var(--motion-fast) var(--ease-tide) backwards;
+  transition: opacity var(--motion-fast) var(--ease-tide), transform var(--motion-fast) var(--ease-tide);
+}
+
+.tide-toast-enter[data-closing='true'] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tide-drawer-backdrop {
   animation: tide-fade-in var(--motion-drawer) var(--ease-tide) backwards;
+  transition: opacity var(--motion-drawer) var(--ease-tide);
+}
+
+.tide-drawer-backdrop[data-closing='true'] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tide-drawer-panel {
   animation: tide-fade-in var(--motion-fast) var(--ease-tide) backwards;
+  transition: transform var(--motion-drawer) var(--ease-tide), opacity var(--motion-fast) var(--ease-tide);
+}
+
+.tide-drawer-panel[data-closing='true'] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .tide-fade-soft {
+    animation-name: tide-fade-soft-in;
+  }
   :root:not([data-motion='reduced']) .tide-toast-enter {
     animation-name: tide-toast-pop;
   }
+  :root:not([data-motion='reduced']) .tide-toast-enter[data-closing='true'] {
+    transform: translateY(6px);
+  }
   :root:not([data-motion='reduced']) .tide-drawer-panel {
     animation: tide-drawer-slide var(--motion-drawer) var(--ease-tide) backwards;
+  }
+  :root:not([data-motion='reduced']) .tide-drawer-panel[data-closing='true'] {
+    transform: translateX(-100%);
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tide-view-enter,
+  .tide-page-fade,
+  .tide-fade-soft,
   .tide-toast-enter,
   .tide-drawer-backdrop,
   .tide-drawer-panel {
     animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
   }
 }
 
 :root[data-motion='reduced'] .tide-view-enter,
+:root[data-motion='reduced'] .tide-page-fade,
+:root[data-motion='reduced'] .tide-fade-soft,
 :root[data-motion='reduced'] .tide-toast-enter,
 :root[data-motion='reduced'] .tide-drawer-backdrop,
 :root[data-motion='reduced'] .tide-drawer-panel {
   animation-duration: 0.01ms;
+  transition-duration: 0.01ms;
 }
 
 /* Native <dialog> with Modern Web Guidance top-layer entry/exit animation */
@@ -630,7 +683,14 @@ select:not(.tide-bare-input):focus-visible {
 
 .tide-pop-in {
   transform-origin: top right;
-  animation: tide-pop-in 175ms var(--ease-tide) both;
+  animation: tide-pop-in 175ms var(--ease-tide) backwards;
+  transition: opacity 150ms var(--ease-tide), transform 150ms var(--ease-tide);
+}
+
+.tide-pop-in[data-closing='true'] {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  pointer-events: none;
 }
 
 /* Relax Sanctuary enter / exit choreography */
@@ -757,7 +817,8 @@ select:not(.tide-bare-input):focus-visible {
   .tide-relax-overlay,
   .tide-relax-top,
   .tide-relax-clock,
-  .tide-relax-dock {
+  .tide-relax-dock,
+  .tide-relax-panel-in {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
@@ -765,6 +826,7 @@ select:not(.tide-bare-input):focus-visible {
   .tide-pop-in,
   .tide-bar-grow {
     animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -772,7 +834,8 @@ select:not(.tide-bare-input):focus-visible {
 :root[data-motion='reduced'] .tide-relax-overlay,
 :root[data-motion='reduced'] .tide-relax-top,
 :root[data-motion='reduced'] .tide-relax-clock,
-:root[data-motion='reduced'] .tide-relax-dock {
+:root[data-motion='reduced'] .tide-relax-dock,
+:root[data-motion='reduced'] .tide-relax-panel-in {
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;
   animation-delay: 0ms !important;
@@ -781,6 +844,7 @@ select:not(.tide-bare-input):focus-visible {
 :root[data-motion='reduced'] .tide-pop-in,
 :root[data-motion='reduced'] .tide-bar-grow {
   animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }
 
 /* Rolling digit strip (AnimatedNumber) */

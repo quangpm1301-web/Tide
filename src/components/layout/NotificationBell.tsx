@@ -3,6 +3,7 @@ import { Bell, BellRing, Check } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { runNotificationTick, type ActiveAdvanceAlert } from '../../domain/notifications';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 
 interface NotificationBellProps {
@@ -13,6 +14,7 @@ export function NotificationBell({ db }: NotificationBellProps) {
   const { openWorkItemModal } = useUiStore();
   const { pick } = useI18n();
   const [open, setOpen] = useState(false);
+  const popover = useAnimatedPresence(open, 160);
   const [alerts, setAlerts] = useState<ActiveAdvanceAlert[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
@@ -86,8 +88,11 @@ export function NotificationBell({ db }: NotificationBellProps) {
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-popover z-50 space-y-2.5 tide-pop-in">
+      {popover.mounted && (
+        <div
+          data-closing={popover.closing ? 'true' : undefined}
+          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-popover z-50 space-y-2.5 tide-pop-in"
+        >
           <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--line)' }}>
             <div className="font-semibold text-[13.5px]">{pick('Báo trước hạn', 'Advance Alerts')}</div>
             {alerts.length > 0 && (
