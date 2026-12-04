@@ -1,10 +1,8 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/help", "destination": "/help.html" },
-    { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/welcome", "destination": "/index.html" },
-    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash)", "destination": "/index.html" }
+    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash)", "destination": "/" },
+    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash)/", "destination": "/" }
   ],
   "headers": [
     {

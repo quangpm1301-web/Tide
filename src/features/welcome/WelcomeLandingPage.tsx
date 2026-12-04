@@ -108,13 +108,10 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
 
   const motionActive = !prefersReduced && !oceanPaused && !tabHidden;
 
-  // Sync document lang & title
+  // Sync document lang & clean browser tab title
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title =
-      lang === 'en'
-        ? 'Tide — Move gently at your own rhythm'
-        : 'Tide — Nhẹ nhàng theo nhịp riêng của bạn';
+    document.title = 'Tide';
   }, [lang]);
 
   // Sync reduced motion preference & tab visibility

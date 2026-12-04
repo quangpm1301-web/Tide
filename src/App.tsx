@@ -148,33 +148,11 @@ export function App({
     }
   }, [activeSection, relaxMounted]);
 
-  // Dynamic WCAG 2.4.2 page title & html lang per active workspace view
+  // Keep html lang & crisp minimal browser tab title synchronized
   useEffect(() => {
     document.documentElement.lang = lang;
-    const titles: Record<string, string> =
-      lang === 'en'
-        ? {
-            planner: 'Planner | Tide',
-            'quick-notes': 'Notes | Tide',
-            projects: 'Projects | Tide',
-            finance: 'Finance | Tide',
-            relax: 'Relax | Tide',
-            trash: 'Trash | Tide',
-          }
-        : {
-            planner: 'Kế hoạch | Tide',
-            'quick-notes': 'Ghi chú | Tide',
-            projects: 'Dự án | Tide',
-            finance: 'Tài chính | Tide',
-            relax: 'Thư giãn | Tide',
-            trash: 'Thùng rác | Tide',
-          };
-    document.title =
-      titles[activeSection] ??
-      (lang === 'en'
-        ? 'Tide — Move gently at your own rhythm'
-        : 'Tide — Nhẹ nhàng theo nhịp riêng của bạn');
-  }, [activeSection, lang]);
+    document.title = 'Tide';
+  }, [lang]);
 
   // Listen to Supabase Auth session when configured (fallback if App mounts without root session)
   useEffect(() => {
