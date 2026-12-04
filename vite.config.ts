@@ -57,6 +57,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['landing/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/help/, /^\/privacy/, /^\/404/, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
       },

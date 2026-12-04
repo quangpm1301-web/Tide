@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Waves, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { ensureWorkspaceDefaults, getActiveDb } from './db/dexie';
+import { TideOpeningScreen } from './components/ui/KineticTextLoader';
 import { getSupabaseClient } from './lib/supabase';
 import { SupabaseSyncTransport } from './lib/syncTransport';
 import { runPlannerSyncCycle } from './lib/syncEngine';
@@ -27,7 +28,11 @@ import { RelaxPage } from './features/relax/RelaxPage';
 import { TrashPage } from './features/trash/TrashPage';
 import { SettingsModal } from './features/settings/SettingsModal';
 
-export function App() {
+export interface AppProps {
+  onOpenWelcome?: () => void;
+}
+
+export function App({ onOpenWelcome }: AppProps = {}) {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
@@ -302,22 +307,7 @@ export function App() {
   const openConflictCount = syncConflicts.filter((c) => c.status === 'open').length;
 
   if (!ready || !authChecked || !metaLoaded) {
-    const isNightBoot =
-      typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'night';
-    return (
-      <div
-        className="min-h-dvh flex items-center justify-center transition-colors"
-        style={{
-          background: isNightBoot ? '#0b1929' : '#d8ebf0',
-          color: isNightBoot ? '#f2f7fa' : '#0f1d24',
-        }}
-      >
-        <div className="text-center space-y-2 opacity-80">
-          <Waves className="w-8 h-8 mx-auto animate-pulse" />
-          <div className="font-title font-bold text-lg">{pick('Đang mở Tide...', 'Opening Tide...')}</div>
-        </div>
-      </div>
-    );
+    return <TideOpeningScreen />;
   }
 
   return (
@@ -333,6 +323,7 @@ export function App() {
       epochStashCount={epochStash.length}
       syncing={syncing}
       onOpenSyncModal={() => setSyncModalOpen(true)}
+      onOpenWelcome={onOpenWelcome}
     >
       {/* Floating Notice Toast — never shifts page layout */}
       {notice && (

@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Compass,
   FolderKanban,
   Heart,
   NotebookPen,
@@ -18,47 +19,25 @@ import { createQuickNote } from '../../domain/notes';
 import { useI18n } from '../../lib/i18n';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { DeviceSettings } from '../../types/models';
+import { TideLogo } from '../ui/TideLogo';
 
-export function TideLogo({ compact = false }: { compact?: boolean }) {
-  const { pick } = useI18n();
-  return (
-    <div className="flex items-center gap-2 sm:gap-3 select-none">
-      {/* Geometric 2x2 Ocean Glyph: wave, sun, sail, droplet */}
-      <svg
-        width="26"
-        height="26"
-        viewBox="0 0 26 26"
-        fill="none"
-        role="img"
-        aria-label={pick('Biểu tượng Tide', 'Tide logo')}
-        className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
-      >
-        <title>Tide</title>
-        <rect x="2" y="2" width="10" height="10" rx="3" fill="currentColor" />
-        <circle cx="19" cy="7" r="5" fill="currentColor" opacity="0.82" />
-        <path d="M2 24L7 14L12 24H2Z" fill="currentColor" opacity="0.88" />
-        <path
-          d="M14.5 19.5C16.2 17.5 18 17.5 19.5 19.5C21 21.5 22.8 21.5 24 19.5V24H14.5V19.5Z"
-          fill="currentColor"
-        />
-      </svg>
-      {!compact && (
-        <span className="font-title font-extrabold text-[1.35rem] sm:text-[1.75rem] tracking-[-0.04em] leading-none">
-          Tide
-        </span>
-      )}
-    </div>
-  );
-}
+export { TideLogo };
 
 interface SidebarProps {
   db: TideDatabase;
   deviceSettings: DeviceSettings;
   trashCount: number;
   hiddenForRelax?: boolean;
+  onOpenWelcome?: () => void;
 }
 
-export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false }: SidebarProps) {
+export function Sidebar({
+  db,
+  deviceSettings,
+  trashCount,
+  hiddenForRelax = false,
+  onOpenWelcome,
+}: SidebarProps) {
   const {
     activeSection,
     setActiveSection,
@@ -132,7 +111,21 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
     return (
       <div className="flex flex-col h-full px-4 py-5 overflow-y-auto">
         <div className="flex items-center justify-between px-1.5 mb-7">
-          <TideLogo compact={isCompact} />
+          <a
+            href="/welcome"
+            onClick={(e) => {
+              if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                setMobileDrawerOpen(false);
+                onOpenWelcome();
+              }
+            }}
+            aria-label={pick('Quay lại trang giới thiệu Tide', 'Back to Tide welcome page')}
+            title={pick('Quay lại trang giới thiệu Tide', 'Back to Tide welcome page')}
+            className="rounded-xl hover:opacity-85 transition-opacity"
+          >
+            <TideLogo compact={isCompact} />
+          </a>
           {isMobile && (
             <button
               type="button"
@@ -279,6 +272,25 @@ export function Sidebar({ db, deviceSettings, trashCount, hiddenForRelax = false
             <Settings className="w-[21px] h-[21px] shrink-0" strokeWidth={2} />
             {!isCompact && <span className="flex-1 text-left truncate">{pick('Cài đặt', 'Settings')}</span>}
           </button>
+
+          <a
+            href="/welcome"
+            onMouseEnter={(e) => !isMobile && updateGlide(setUtilGlide, e.currentTarget)}
+            onClick={(e) => {
+              if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                setMobileDrawerOpen(false);
+                onOpenWelcome();
+              }
+            }}
+            title={isCompact ? pick('Trang giới thiệu', 'Welcome Page') : undefined}
+            className={`relative z-10 w-full flex items-center ${
+              isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
+            } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer active:scale-[0.985] opacity-90 hover:opacity-100`}
+          >
+            <Compass className="w-[21px] h-[21px] shrink-0 text-teal-600 dark:text-teal-300" strokeWidth={2} />
+            {!isCompact && <span className="flex-1 text-left truncate">{pick('Giới thiệu', 'Welcome')}</span>}
+          </a>
         </nav>
 
         <div className="mt-auto pt-5 space-y-2.5">

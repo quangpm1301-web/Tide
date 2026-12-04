@@ -38,6 +38,7 @@ interface AppShellProps {
   epochStashCount: number;
   syncing: boolean;
   onOpenSyncModal: () => void;
+  onOpenWelcome?: () => void;
   children: ReactNode;
 }
 
@@ -53,6 +54,7 @@ export function AppShell({
   epochStashCount,
   syncing,
   onOpenSyncModal,
+  onOpenWelcome,
   children,
 }: AppShellProps) {
   const { activeSection, mobileDrawerOpen, setMobileDrawerOpen, openSettings, openCommand, showNotice } = useUiStore();
@@ -193,7 +195,13 @@ export function AppShell({
         zClassName="z-[1]"
       />
 
-      <Sidebar db={db} deviceSettings={deviceSettings} trashCount={trashCount} hiddenForRelax={isRelax} />
+      <Sidebar
+        db={db}
+        deviceSettings={deviceSettings}
+        trashCount={trashCount}
+        hiddenForRelax={isRelax}
+        onOpenWelcome={onOpenWelcome}
+      />
 
       <div className="flex-1 min-w-0 flex flex-col relative z-10">
         {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
@@ -216,7 +224,19 @@ export function AppShell({
             >
               <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
-            <TideLogo />
+            <a
+              href="/welcome"
+              onClick={(e) => {
+                if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenWelcome();
+                }
+              }}
+              aria-label={pick('Quay lại trang giới thiệu Tide', 'Back to Tide welcome page')}
+              className="rounded-xl hover:opacity-85 transition-opacity"
+            >
+              <TideLogo />
+            </a>
           </div>
 
           <div className="hidden md:flex items-center">
@@ -442,6 +462,18 @@ export function AppShell({
         >
           <span>{pick('Tide — Không gian làm việc tĩnh lặng', 'Tide — Calm Productivity Workspace')}</span>
           <nav aria-label={pick('Thông tin và hỗ trợ', 'Information and support')} className="flex flex-wrap items-center gap-4">
+            <a
+              href="/welcome"
+              onClick={(e) => {
+                if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenWelcome();
+                }
+              }}
+              className="tide-line-link"
+            >
+              {pick('Trang giới thiệu', 'Welcome')}
+            </a>
             <a href="/help" className="tide-line-link">
               {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
             </a>
