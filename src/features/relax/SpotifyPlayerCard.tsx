@@ -868,52 +868,58 @@ export function SpotifyPlayerCard({
                   </button>
                 </div>
 
-                {playlistFormOpen && (
-                  <div
-                    className="rounded-2xl p-3 border space-y-2 tide-expand-panel"
-                    style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
-                  >
-                    <input
-                      type="url"
-                      value={playlistUrlInput}
-                      onChange={(e) => setPlaylistUrlInput(e.target.value)}
-                      placeholder="https://open.spotify.com/playlist/..."
-                      aria-label={pick('Link playlist Spotify', 'Spotify playlist URL')}
-                      className="w-full rounded-xl px-3 py-2 text-[0.875rem] border bg-white/90 dark:bg-slate-900/85"
-                      style={{ borderColor: 'var(--line-strong)' }}
-                    />
-                    <div className="flex items-center gap-2">
+                <div
+                  className="tide-collapse-grid"
+                  data-open={playlistFormOpen ? 'true' : 'false'}
+                  aria-hidden={!playlistFormOpen}
+                >
+                  <div className="tide-collapse-inner">
+                    <div
+                      className="rounded-2xl p-3 border space-y-2"
+                      style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                    >
                       <input
-                        type="text"
-                        value={playlistNameInput}
-                        onChange={(e) => setPlaylistNameInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                            e.preventDefault();
-                            handleAddPlaylist();
-                          }
-                        }}
-                        placeholder={pick('Tên gợi nhớ (tùy chọn)...', 'Display name (optional)...')}
-                        aria-label={pick('Tên playlist yêu thích', 'Favorite playlist name')}
-                        className="flex-1 min-w-0 rounded-xl px-3 py-1.5 text-[0.875rem] border bg-white/90 dark:bg-slate-900/85"
+                        type="url"
+                        value={playlistUrlInput}
+                        onChange={(e) => setPlaylistUrlInput(e.target.value)}
+                        placeholder="https://open.spotify.com/playlist/..."
+                        aria-label={pick('Link playlist Spotify', 'Spotify playlist URL')}
+                        className="w-full rounded-xl px-3 py-2 text-[0.875rem] border bg-white/90 dark:bg-slate-900/85"
                         style={{ borderColor: 'var(--line-strong)' }}
                       />
-                      <button
-                        type="button"
-                        onClick={handleAddPlaylist}
-                        className="px-3.5 py-1.5 rounded-xl text-[0.8125rem] font-semibold cursor-pointer shrink-0"
-                        style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-                      >
-                        {pick('Lưu', 'Save')}
-                      </button>
-                    </div>
-                    {playlistError && (
-                      <div role="alert" className="text-[0.75rem] font-medium text-red-600 dark:text-red-400">
-                        {playlistError}
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={playlistNameInput}
+                          onChange={(e) => setPlaylistNameInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                              e.preventDefault();
+                              handleAddPlaylist();
+                            }
+                          }}
+                          placeholder={pick('Tên gợi nhớ (tùy chọn)...', 'Display name (optional)...')}
+                          aria-label={pick('Tên playlist yêu thích', 'Favorite playlist name')}
+                          className="flex-1 min-w-0 rounded-xl px-3 py-1.5 text-[0.875rem] border bg-white/90 dark:bg-slate-900/85"
+                          style={{ borderColor: 'var(--line-strong)' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddPlaylist}
+                          className="px-3.5 py-1.5 rounded-xl text-[0.8125rem] font-semibold cursor-pointer shrink-0"
+                          style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                        >
+                          {pick('Lưu', 'Save')}
+                        </button>
                       </div>
-                    )}
+                      {playlistError && (
+                        <div role="alert" className="text-[0.75rem] font-medium text-red-600 dark:text-red-400">
+                          {playlistError}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
+                </div>
 
                 {playlists.length > 0 && (
                   <ul className="space-y-0.5 max-h-[96px] overflow-y-auto tide-no-scrollbar">

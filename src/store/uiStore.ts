@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persistLanguage, readStoredLanguage, type TideLang } from '../lib/i18n';
+import { applyThemeToDocument, persistTheme, resolveInitialTheme, type TideTheme } from '../lib/theme';
 import type { UndoSnapshot, WorkItemKind } from '../types/models';
 
 export type NavSection = 'planner' | 'trash' | 'quick-notes' | 'projects' | 'relax' | 'finance';
@@ -76,6 +77,7 @@ interface UiState {
   supportOpen: boolean;
   commandOpen: boolean;
   language: TideLang;
+  theme: TideTheme;
   reviewModalOpen: boolean;
   workItemModal: WorkItemModalState;
   activeUndo: UndoSnapshot | null;
@@ -100,6 +102,8 @@ interface UiState {
   closeCommand: () => void;
   toggleCommand: () => void;
   setLanguage: (lang: TideLang) => void;
+  setTheme: (theme: TideTheme, opts?: { persist?: boolean }) => void;
+  toggleTheme: () => TideTheme;
   openReviewModal: () => void;
   closeReviewModal: () => void;
   openWorkItemModal: (opts: Partial<Omit<WorkItemModalState, 'open'>>) => void;
@@ -126,6 +130,7 @@ export const useUiStore = create<UiState>((set) => ({
   supportOpen: false,
   commandOpen: false,
   language: readStoredLanguage(),
+  theme: resolveInitialTheme(),
   reviewModalOpen: false,
   workItemModal: {
     open: false,
@@ -183,6 +188,23 @@ export const useUiStore = create<UiState>((set) => ({
   setLanguage: (language) => {
     persistLanguage(language);
     set({ language });
+  },
+  setTheme: (theme, opts) => {
+    if (opts?.persist === false) {
+      applyThemeToDocument(theme);
+    } else {
+      persistTheme(theme);
+    }
+    set({ theme });
+  },
+  toggleTheme: () => {
+    let next: TideTheme = 'light';
+    set((s) => {
+      next = s.theme === 'night' ? 'light' : 'night';
+      persistTheme(next);
+      return { theme: next };
+    });
+    return next;
   },
   openReviewModal: () => set({ reviewModalOpen: true }),
   closeReviewModal: () => set({ reviewModalOpen: false }),

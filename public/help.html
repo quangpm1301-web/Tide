@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script src="/boot-theme.js"></script>
     <title>Hướng dẫn &amp; Câu hỏi thường gặp | Tide</title>
     <meta
       name="description"
@@ -24,22 +26,37 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: linear-gradient(155deg, #d7edf2 0%, #c4e1e9 55%, #a1cdd9 100%);
-        --card: rgba(255, 255, 255, 0.88);
-        --soft: rgba(255, 255, 255, 0.65);
-        --line: rgba(10, 24, 32, 0.14);
-        --ink: #0a1820;
-        --muted: #243f4f;
+        --bg: linear-gradient(155deg, #c7dce5 0%, #aecbd7 55%, #88b3c3 100%);
+        --card: rgba(242, 248, 252, 0.74);
+        --soft: rgba(232, 242, 247, 0.62);
+        --line: rgba(14, 38, 54, 0.16);
+        --rim: rgba(255, 255, 255, 0.82);
+        --ink: #0c1d28;
+        --muted: #2c4758;
         --pill-bg: #0f1d24;
         --pill-ink: #ffffff;
         --focus: #0c6b7a;
       }
+      html[data-theme="night"] {
+        color-scheme: dark;
+        --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
+        --card: rgba(13, 30, 47, 0.86);
+        --soft: rgba(16, 37, 56, 0.72);
+        --line: rgba(206, 232, 246, 0.2);
+        --rim: rgba(224, 242, 254, 0.16);
+        --ink: #f2f8fc;
+        --muted: #c6dce9;
+        --pill-bg: #f2f8fc;
+        --pill-ink: #0b1929;
+        --focus: #5eead4;
+      }
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme="light"]) {
           --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
           --card: rgba(13, 30, 47, 0.86);
           --soft: rgba(16, 37, 56, 0.72);
           --line: rgba(206, 232, 246, 0.2);
+          --rim: rgba(224, 242, 254, 0.16);
           --ink: #f2f8fc;
           --muted: #c6dce9;
           --pill-bg: #f2f8fc;
@@ -87,8 +104,10 @@
       a:focus-visible, button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
       main {
         background: var(--card);
-        backdrop-filter: blur(14px);
-        border: 1px solid var(--line);
+        backdrop-filter: blur(18px) saturate(160%);
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        border: 1px solid var(--rim);
+        box-shadow: inset 0 1px 0 var(--rim), 0 0 0 1px var(--line), 0 18px 46px rgba(10, 32, 48, 0.14);
         border-radius: 26px;
         padding: clamp(1.5rem, 3vw, 2.5rem);
       }
@@ -101,6 +120,27 @@
         background: var(--soft);
         overflow: hidden;
         transition: border-color 180ms ease;
+      }
+      details.faq-item::details-content {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        contain: layout;
+        opacity: 1;
+      }
+      details.faq-item:not([open])::details-content {
+        block-size: 0;
+        opacity: 0;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        details.faq-item::details-content {
+          transition-property: block-size, opacity, content-visibility;
+          transition-duration: 160ms;
+          transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+          transition-behavior: allow-discrete;
+        }
+        details.faq-item[open]::details-content {
+          transition-duration: 200ms;
+        }
       }
       details.faq-item[open] { border-color: color-mix(in srgb, var(--ink) 22%, transparent); }
       details.faq-item summary {

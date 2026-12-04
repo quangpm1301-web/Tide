@@ -37,6 +37,8 @@ import { OceanCanvas } from '../../components/background/OceanCanvas';
 import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { TideLogo } from '../../components/ui/TideLogo';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
+import { useUiStore } from '../../store/uiStore';
 
 // Strictly on-demand lazy chunk: NEVER fetched until user clicks "Thử Quỹ đạo 3D"
 const LazyLandingSolarDemo = lazy(() => import('./LandingSolarDemo'));
@@ -46,18 +48,6 @@ interface WelcomeLandingPageProps {
 }
 
 type ModuleId = 'planner' | 'notes' | 'projects' | 'finance' | 'relax';
-
-function readInitialNightTheme(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const saved = window.localStorage.getItem('tide_theme');
-    if (saved === 'night') return true;
-    if (saved === 'light') return false;
-  } catch {
-    // ignore storage access issues
-  }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-}
 
 function readReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
@@ -76,16 +66,21 @@ function readInitialMotionPaused(): boolean {
 
 export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProps) {
   const { lang, pick } = useI18n();
-  const [oceanNight, setOceanNight] = useState<boolean>(readInitialNightTheme);
+  const theme = useUiStore((s) => s.theme);
+  const toggleTheme = useUiStore((s) => s.toggleTheme);
+  const oceanNight = theme === 'night';
   const [prefersReduced, setPrefersReduced] = useState<boolean>(readReducedMotion);
   const [oceanPaused, setOceanPaused] = useState<boolean>(readInitialMotionPaused);
   const [tabHidden, setTabHidden] = useState<boolean>(false);
 
-  // Section 1 (Hero): On-demand "Xem thêm ảnh" (Image Scatter + Staggered Grid)
+  // Section 1 (Hero): On-demand "Xem thêm ảnh" (Image Scatter + Staggered Grid) with symmetric exit animation
   const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
+  const galleryPresence = useAnimatedPresence(galleryOpen, 175);
 
-  // Section 2 (Bento): Only 1 expanded module card at a time + on-demand 3D Orbit inside Projects
+  // Section 2 (Bento): Only 1 expanded module card at a time + symmetric close animation
   const [expandedModule, setExpandedModule] = useState<ModuleId | null>('planner');
+  const [displayModule, setDisplayModule] = useState<ModuleId | null>('planner');
+  const detailPresence = useAnimatedPresence(Boolean(expandedModule), 170);
   const [solarDemoOpen, setSolarDemoOpen] = useState<boolean>(false);
   const [bentoHighlight, setBentoHighlight] = useState<{
     x: number;
@@ -95,10 +90,18 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
     visible: boolean;
   }>({ x: 0, y: 0, w: 0, h: 0, visible: false });
 
-  // Section 3 (Data): On-demand expandable panels (Developer Service Bento & Team Reveal + Example Cards)
+  // Section 3 (Data): On-demand expandable panels with symmetric open/close animations
   const [dataDetailsOpen, setDataDetailsOpen] = useState<boolean>(false);
+  const dataDetailsPresence = useAnimatedPresence(dataDetailsOpen, 165);
   const [examplesOpen, setExamplesOpen] = useState<boolean>(false);
+  const examplesPresence = useAnimatedPresence(examplesOpen, 165);
   const [activeExampleIdx, setActiveExampleIdx] = useState<number>(0);
+
+  useEffect(() => {
+    if (expandedModule) {
+      setDisplayModule(expandedModule);
+    }
+  }, [expandedModule]);
 
   const headerRef = useRef<HTMLElement>(null);
   const bentoGridRef = useRef<HTMLDivElement>(null);
@@ -113,11 +116,6 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
         ? 'Tide — Move gently at your own rhythm'
         : 'Tide — Nhẹ nhàng theo nhịp riêng của bạn';
   }, [lang]);
-
-  // Sync theme attribute
-  useEffect(() => {
-    document.documentElement.dataset.theme = oceanNight ? 'night' : 'light';
-  }, [oceanNight]);
 
   // Sync reduced motion preference & tab visibility
   useEffect(() => {
@@ -197,15 +195,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
   };
 
   const handleToggleTheme = () => {
-    setOceanNight((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem('tide_theme', next ? 'night' : 'light');
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    toggleTheme();
   };
 
   // Highlight Grid helper — tracks hovered/focused CLOSED card without ever overlapping Glow Border Card
@@ -410,8 +400,9 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
     },
   ];
 
-  const expandedModuleObj = expandedModule
-    ? modules.find((m) => m.id === expandedModule) ?? null
+  const activeModuleId = expandedModule ?? displayModule;
+  const expandedModuleObj = activeModuleId
+    ? modules.find((m) => m.id === activeModuleId) ?? null
     : null;
 
   // Section 3: Illustrative examples ONLY (explicitly labeled as sample scenarios, never fake reviews)
@@ -598,21 +589,18 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
       <div className="fixed inset-0 -z-20 pointer-events-none" aria-hidden="true">
         <OceanCanvas night={oceanNight} motionEnabled={motionActive} dprCap={1.5} variant="background" />
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 transition-colors duration-300"
           style={{
             background: oceanNight
               ? 'linear-gradient(180deg, rgb(7 18 30 / 0.56) 0%, rgb(7 18 30 / 0.72) 55%, rgb(7 18 30 / 0.86) 100%)'
-              : 'linear-gradient(180deg, rgb(244 250 252 / 0.45) 0%, rgb(244 250 252 / 0.64) 55%, rgb(240 248 251 / 0.78) 100%)',
+              : 'linear-gradient(180deg, rgb(214 230 238 / 0.22) 0%, rgb(206 225 235 / 0.36) 55%, rgb(198 220 232 / 0.48) 100%)',
           }}
         />
       </div>
 
       {/* Minimal Sticky Top Navigation (1 clean row on 1280x800 & 390x844) */}
       <header ref={headerRef} className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
-        <div
-          className="max-w-[1120px] mx-auto rounded-full glass-panel-strong px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2"
-          style={{ borderColor: 'var(--line)' }}
-        >
+        <div className="max-w-[1120px] mx-auto rounded-full glass-navbar px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2">
           <a
             href="/welcome"
             onClick={(e) => handleAnchorClick(e, '')}
@@ -717,7 +705,8 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
                 <a
                   href="/welcome#features"
                   onClick={(e) => handleAnchorClick(e, '#features')}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full text-[0.9375rem] font-semibold glass-panel-strong hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full text-[0.9375rem] font-semibold border backdrop-blur-md hover:bg-black/6 dark:hover:bg-white/10 active:scale-[0.985] transition-all"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
                 >
                   <span>{pick('Xem tính năng', 'See features')}</span>
                 </a>
@@ -798,12 +787,13 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
             </div>
           </div>
 
-          {/* On-Demand Extra Screenshots Gallery: Image Scatter entrance + Staggered Grid (1-col on mobile) */}
-          {galleryOpen && (
+          {/* On-Demand Extra Screenshots Gallery: Image Scatter entrance + symmetric scatter exit */}
+          {galleryPresence.mounted && (
             <div
               id="hero-more-screenshots"
               aria-label={pick('Bộ ảnh giao diện thực tế khác của Tide', 'Additional real Tide screenshots')}
-              className="rounded-[24px] p-4 sm:p-5 glass-panel-strong space-y-4"
+              data-closing={galleryPresence.closing ? 'true' : undefined}
+              className="rounded-[24px] p-4 sm:p-5 glass-panel-strong tide-scatter-panel space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[0.875rem] font-bold">
@@ -915,8 +905,8 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
                     onFocus={(e) => updateBentoHighlight(e.currentTarget, isExpanded)}
                     onBlur={() => setBentoHighlight((prev) => (prev.visible ? { ...prev, visible: false } : prev))}
                     onClick={() => handleToggleModule(mod.id)}
-                    className={`w-full md:h-full text-left rounded-[22px] p-4 sm:p-5 glass-panel-strong border cursor-pointer transition-[border-color,box-shadow,background-color] duration-150 ${
-                      isExpanded ? 'tide-glow-card' : ''
+                    className={`w-full md:h-full text-left rounded-[22px] p-4 sm:p-5 border cursor-pointer transition-[border-color,box-shadow,background-color] duration-150 ${
+                      isExpanded ? 'glass-panel-strong tide-glow-card' : 'glass-panel hover:bg-white/30 dark:hover:bg-white/[0.04]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -955,25 +945,34 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
                     </div>
                   </button>
 
-                  {/* Mobile inline detail (< md): renders directly underneath the tapped card */}
-                  {isExpanded && (
+                  {/* Mobile inline detail (< md): wrapped so .md:hidden never clashes with .tide-collapse-grid display:grid */}
+                  <div className="md:hidden">
                     <div
                       id={`bento-detail-${mod.id}`}
-                      className="md:hidden rounded-[22px] p-4 glass-panel-strong tide-glow-card tide-expand-panel"
+                      className="tide-collapse-grid"
+                      data-open={isExpanded ? 'true' : 'false'}
+                      aria-hidden={!isExpanded}
                     >
-                      {renderModuleDetail(mod)}
+                      <div className="tide-collapse-inner">
+                        {(isExpanded || (detailPresence.mounted && displayModule === mod.id)) && (
+                          <div className="rounded-[22px] p-4 glass-panel-strong tide-glow-card">
+                            {renderModuleDetail(mod)}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Desktop predictable detail panel (>= md): zero Bento row shifts or surprise scroll jumps */}
-          {expandedModuleObj && (
+          {/* Desktop predictable detail panel (>= md): symmetric open & close animation */}
+          {detailPresence.mounted && expandedModuleObj && (
             <div
               key={expandedModuleObj.id}
               id={`bento-detail-desktop-${expandedModuleObj.id}`}
+              data-closing={detailPresence.closing ? 'true' : undefined}
               className="hidden md:block rounded-[24px] p-5 sm:p-6 glass-panel-strong tide-glow-card tide-expand-panel"
             >
               {renderModuleDetail(expandedModuleObj)}
@@ -1166,9 +1165,10 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
           </div>
 
           {/* On-Demand Panel A: Developer Service Bento ("Chi tiết dữ liệu & đồng bộ") */}
-          {dataDetailsOpen && (
+          {dataDetailsPresence.mounted && (
             <div
               id="panel-data-details"
+              data-closing={dataDetailsPresence.closing ? 'true' : undefined}
               className="rounded-[24px] p-4 sm:p-5 glass-panel-strong tide-expand-panel grid grid-cols-1 md:grid-cols-12 gap-3.5"
             >
               <div className="md:col-span-4 rounded-2xl p-4 border space-y-2" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
@@ -1213,9 +1213,10 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
           )}
 
           {/* On-Demand Panel B: Team Reveal Grid + Testimonials Card ("Ví dụ dùng Tide" — explicitly illustrative) */}
-          {examplesOpen && (
+          {examplesPresence.mounted && (
             <div
               id="panel-tide-examples"
+              data-closing={examplesPresence.closing ? 'true' : undefined}
               className="rounded-[24px] p-4 sm:p-5 glass-panel-strong tide-expand-panel space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">

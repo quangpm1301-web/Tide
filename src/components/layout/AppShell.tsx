@@ -18,6 +18,7 @@ import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
 import { signOutCloud } from '../../lib/supabase';
+import { applyThemeToDocument } from '../../lib/theme';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { removeLocalAvatar, saveLocalAvatar } from '../../lib/wallpaperStore';
 import { useUiStore } from '../../store/uiStore';
@@ -88,24 +89,15 @@ export function AppShell({
     const glassStyle = preferences.glassStyle === 'liquid' ? 'liquid' : 'frosted';
     root.style.setProperty('--glass-opacity', String(preferences.glassOpacity / 100));
     root.style.setProperty('--glass-blur', `${preferences.glassBlur}px`);
-    root.setAttribute('data-theme', preferences.oceanNight ? 'night' : 'light');
+    applyThemeToDocument(preferences.oceanNight ? 'night' : 'light');
     root.setAttribute('data-glass', glassStyle);
     root.setAttribute('data-motion', deviceSettings.motionEnabled ? 'full' : 'reduced');
     try {
-      window.localStorage.setItem('tide_theme', preferences.oceanNight ? 'night' : 'light');
       window.localStorage.setItem('tide_glass_style', glassStyle);
       window.localStorage.setItem('tide_motion', deviceSettings.motionEnabled ? 'full' : 'reduced');
     } catch {
       // ignore storage issues
     }
-
-    let meta = document.querySelector('meta[name="color-scheme"]');
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.setAttribute('name', 'color-scheme');
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute('content', preferences.oceanNight ? 'dark' : 'light');
   }, [
     preferences.glassOpacity,
     preferences.glassBlur,

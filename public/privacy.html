@@ -9,8 +9,10 @@
       content="Cách Tide lưu trữ dữ liệu cục bộ trên thiết bị, đồng bộ tùy chọn qua Supabase, đăng nhập Google và cách xuất hoặc xóa toàn bộ dữ liệu của bạn."
     />
     <link rel="canonical" href="https://tide-bobby.vercel.app/privacy" />
-    <meta name="theme-color" content="#d8ebf0" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#cedee6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b1929" media="(prefers-color-scheme: dark)" />
+    <script src="/boot-theme.js"></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
@@ -24,19 +26,21 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: linear-gradient(155deg, #d7edf2 0%, #c4e1e9 55%, #a1cdd9 100%);
-        --card: rgba(255, 255, 255, 0.88);
-        --line: rgba(10, 24, 32, 0.14);
-        --ink: #0a1820;
-        --muted: #243f4f;
-        --pill-bg: #0f1d24;
-        --pill-ink: #ffffff;
+        --bg: linear-gradient(160deg, #dce8ee 0%, #c6dbe4 48%, #a6c7d5 100%);
+        --card: rgba(242, 248, 252, 0.72);
+        --card-rim: rgba(255, 255, 255, 0.78);
+        --line: rgba(12, 29, 40, 0.14);
+        --ink: #0c1d28;
+        --muted: #2c4758;
+        --pill-bg: #0f202c;
+        --pill-ink: #f4f9fc;
         --focus: #0c6b7a;
       }
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme='light']) {
           --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
-          --card: rgba(13, 30, 47, 0.86);
+          --card: rgba(13, 30, 47, 0.84);
+          --card-rim: rgba(255, 255, 255, 0.12);
           --line: rgba(206, 232, 246, 0.2);
           --ink: #f2f8fc;
           --muted: #c6dce9;
@@ -44,6 +48,21 @@
           --pill-ink: #0b1929;
           --focus: #5eead4;
         }
+      }
+      :root[data-theme='night'] {
+        color-scheme: dark;
+        --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
+        --card: rgba(13, 30, 47, 0.84);
+        --card-rim: rgba(255, 255, 255, 0.12);
+        --line: rgba(206, 232, 246, 0.2);
+        --ink: #f2f8fc;
+        --muted: #c6dce9;
+        --pill-bg: #f2f8fc;
+        --pill-ink: #0b1929;
+        --focus: #5eead4;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
       }
       * { box-sizing: border-box; }
       body {
@@ -85,8 +104,10 @@
       a:focus-visible, button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
       main {
         background: var(--card);
-        backdrop-filter: blur(14px);
+        backdrop-filter: blur(18px) saturate(140%);
+        -webkit-backdrop-filter: blur(18px) saturate(140%);
         border: 1px solid var(--line);
+        box-shadow: 0 12px 34px rgba(10, 29, 44, 0.12), inset 0 1px 0 var(--card-rim);
         border-radius: 26px;
         padding: clamp(1.5rem, 3vw, 2.5rem);
       }

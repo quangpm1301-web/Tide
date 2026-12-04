@@ -189,16 +189,16 @@ export function OceanCanvas({
       const horizonY =
         (variant === 'shelf' ? h * 0.55 : variant === 'relax' ? h * 0.47 : h * 0.48) + horizonBob;
 
-      // 1. Sky Gradient
+      // 1. Sky Gradient (soothing coastal mist in Day mode — zero harsh glare)
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
       const daySkyTop: [number, number, number] = [
-        Math.round(lerp(194, 134, stormDarken * 2)),
-        Math.round(lerp(224, 162, stormDarken * 2)),
-        Math.round(lerp(236, 178, stormDarken * 2)),
+        Math.round(lerp(174, 122, stormDarken * 2)),
+        Math.round(lerp(204, 150, stormDarken * 2)),
+        Math.round(lerp(218, 168, stormDarken * 2)),
       ];
       skyGrad.addColorStop(0, lerpColor(daySkyTop, [9, 22, 39], n));
-      skyGrad.addColorStop(0.58, lerpColor([225, 240, 244], [18, 41, 66], n));
-      skyGrad.addColorStop(1, lerpColor([245, 240, 228], [30, 60, 88], n));
+      skyGrad.addColorStop(0.58, lerpColor([206, 224, 232], [18, 41, 66], n));
+      skyGrad.addColorStop(1, lerpColor([228, 233, 228], [30, 60, 88], n));
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, horizonY + 8);
 
@@ -276,11 +276,11 @@ export function OceanCanvas({
       seaGrad.addColorStop(
         0,
         variant === 'background'
-          ? lerpColor([184, 218, 228], [24, 53, 79], n)
-          : lerpColor([142, 194, 210], [20, 49, 75], n)
+          ? lerpColor([154, 192, 206], [24, 53, 79], n)
+          : lerpColor([132, 180, 198], [20, 49, 75], n)
       );
-      seaGrad.addColorStop(0.52, lerpColor([96, 160, 182], [14, 36, 57], n));
-      seaGrad.addColorStop(1, lerpColor([58, 122, 144], [9, 24, 40], n));
+      seaGrad.addColorStop(0.52, lerpColor([86, 144, 166], [14, 36, 57], n));
+      seaGrad.addColorStop(1, lerpColor([52, 108, 130], [9, 24, 40], n));
       ctx.fillStyle = seaGrad;
       ctx.fillRect(0, horizonY, w, seaH);
 
@@ -289,10 +289,10 @@ export function OceanCanvas({
         const mistTop = horizonY - h * 0.09;
         const mistBot = horizonY + h * 0.13;
         const horizonMist = ctx.createLinearGradient(0, mistTop, 0, mistBot);
-        const mistRgb = n > 0.5 ? '22, 48, 74' : '226, 241, 246';
+        const mistRgb = n > 0.5 ? '22, 48, 74' : '206, 224, 232';
         horizonMist.addColorStop(0, `rgba(${mistRgb}, 0)`);
-        horizonMist.addColorStop(0.45, `rgba(${mistRgb}, ${n > 0.5 ? 0.55 : 0.72})`);
-        horizonMist.addColorStop(0.65, `rgba(${mistRgb}, ${n > 0.5 ? 0.36 : 0.48})`);
+        horizonMist.addColorStop(0.45, `rgba(${mistRgb}, ${n > 0.5 ? 0.55 : 0.62})`);
+        horizonMist.addColorStop(0.65, `rgba(${mistRgb}, ${n > 0.5 ? 0.36 : 0.4})`);
         horizonMist.addColorStop(1, `rgba(${mistRgb}, 0)`);
         ctx.fillStyle = horizonMist;
         ctx.fillRect(0, mistTop, w, mistBot - mistTop);

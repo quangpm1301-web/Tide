@@ -1,16 +1,22 @@
-// Runs synchronously before first paint to prevent white/theme/pre-mount text flash on reload.
+// Runs synchronously before first paint to prevent white/dark theme & pre-mount flash across Welcome, Loading, and Workspace.
 (function () {
   try {
     var root = document.documentElement;
     root.classList.add('tide-js');
-    var theme = localStorage.getItem('tide_theme');
-    if (theme === 'night') {
-      root.setAttribute('data-theme', 'night');
-    } else if (theme === 'light') {
-      root.setAttribute('data-theme', 'light');
-    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      root.setAttribute('data-theme', 'night');
+    var stored = localStorage.getItem('tide_theme');
+    var resolved =
+      stored === 'night' || stored === 'light'
+        ? stored
+        : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'night'
+          : 'light';
+    root.setAttribute('data-theme', resolved);
+
+    var csMeta = document.querySelector('meta[name="color-scheme"]');
+    if (csMeta) {
+      csMeta.setAttribute('content', resolved === 'night' ? 'dark' : 'light');
     }
+
     var glassStyle = localStorage.getItem('tide_glass_style');
     if (glassStyle === 'liquid' || glassStyle === 'frosted') {
       root.setAttribute('data-glass', glassStyle);

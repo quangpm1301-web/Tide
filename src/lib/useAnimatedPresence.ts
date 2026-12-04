@@ -15,31 +15,29 @@ function prefersReducedMotionNow(): boolean {
  */
 export function useAnimatedPresence(open: boolean, durationMs = 200): { mounted: boolean; closing: boolean } {
   const [mounted, setMounted] = useState(open);
-  const [closing, setClosing] = useState(false);
 
   useEffect(() => {
     if (open) {
       setMounted(true);
-      setClosing(false);
       return;
     }
 
     if (!mounted) return;
 
     if (prefersReducedMotionNow() || durationMs <= 0) {
-      setClosing(false);
       setMounted(false);
       return;
     }
 
-    setClosing(true);
     const timer = window.setTimeout(() => {
       setMounted(false);
-      setClosing(false);
     }, durationMs);
 
     return () => window.clearTimeout(timer);
   }, [open, mounted, durationMs]);
 
-  return { mounted, closing };
+  return {
+    mounted: open || mounted,
+    closing: !open && mounted,
+  };
 }

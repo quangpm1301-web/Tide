@@ -17,19 +17,19 @@ interface LiquidGlassOverlayProps {
 
 const GRADIENT_STOPS: Record<string, { day: [string, string, string]; night: [string, string, string] }> = {
   'coastal-mist': {
-    day: ['#d7edf2', '#c1dfe7', '#98c7d4'],
+    day: ['#c7dce5', '#aecbd7', '#88b3c3'],
     night: ['#0b1929', '#132c45', '#1a3f5c'],
   },
   'coral-dusk': {
-    day: ['#f8e4d8', '#e7cfc8', '#a9cad6'],
+    day: ['#e9d4c7', '#d8c0ba', '#98b9c7'],
     night: ['#1b182e', '#2b2742', '#17344a'],
   },
   'lagoon-breeze': {
-    day: ['#d6f0eb', '#b5e0dc', '#86bec7'],
+    day: ['#c4e0db', '#a2cfcb', '#75aeb8'],
     night: ['#092026', '#10343d', '#124852'],
   },
   'nordic-sand': {
-    day: ['#f4efe6', '#e6dfd2', '#cfd8d9'],
+    day: ['#e5dfd5', '#d6cfc3', '#bcc9cc'],
     night: ['#171c22', '#232b34', '#1b2f3d'],
   },
 };
@@ -179,7 +179,7 @@ export function LiquidGlassOverlay({
 
     const gl = canvas.getContext('webgl', {
       alpha: true,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       antialias: true,
       powerPreference: 'default',
     });
@@ -257,6 +257,8 @@ export function LiquidGlassOverlay({
     let dpr = 1;
     let blurW = 64;
     let blurH = 64;
+    let buffersInitialized = false;
+    let fboReady = false;
     let disposed = false;
     let rafId: number | null = null;
     let lastDrawTs = 0;
@@ -272,24 +274,30 @@ export function LiquidGlassOverlay({
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const targetW = Math.round(vw * dpr);
       const targetH = Math.round(vh * dpr);
-      if (canvas.width === targetW && canvas.height === targetH) return;
+      if (buffersInitialized && canvas.width === targetW && canvas.height === targetH) return;
       canvas.width = targetW;
       canvas.height = targetH;
 
       blurW = Math.max(64, Math.floor(vw * 0.5));
       blurH = Math.max(64, Math.floor(vh * 0.5));
 
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, blurTexA);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, blurW, blurH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blurTexA, 0);
+      const statusA = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
 
       gl.bindTexture(gl.TEXTURE_2D, blurTexB);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, blurW, blurH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blurTexB, 0);
+      const statusB = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      fboReady = statusA === gl.FRAMEBUFFER_COMPLETE && statusB === gl.FRAMEBUFFER_COMPLETE;
+      buffersInitialized = true;
       stagingCanvas.width = blurW;
       stagingCanvas.height = blurH;
       backdropDirty = true;
@@ -299,6 +307,7 @@ export function LiquidGlassOverlay({
       const cfg = configRef.current;
       const isOceanLive = scope === 'relax' || cfg.bgMode === 'ocean';
 
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, bgTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
 
@@ -338,7 +347,11 @@ export function LiquidGlassOverlay({
     };
 
     const runBlurPasses = (blurPx: number): WebGLTexture => {
-      if (blurPx <= 0.5) return bgTex;
+      if (blurPx <= 0.5 || !fboReady) return bgTex;
+
+      // Unbind TEXTURE1 first so blurTexB is never simultaneously sampled & rendered into
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
 
       gl.disable(gl.BLEND);
       gl.useProgram(progBlur);
@@ -456,7 +469,7 @@ export function LiquidGlassOverlay({
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
       gl.useProgram(progGlass);
       gl.bindBuffer(gl.ARRAY_BUFFER, panelQuadBuf);
@@ -475,19 +488,19 @@ export function LiquidGlassOverlay({
 
       const refrNorm = Math.max(0, Math.min(1, cfg.refractionStrength / 100));
       gl.uniform1f(loc.pad, pad);
-      gl.uniform1f(loc.refract, 0.14 + refrNorm * 0.72);
-      gl.uniform1f(loc.chroma, 0.012 + refrNorm * 0.048);
-      gl.uniform1f(loc.edgeHL, cfg.night ? 0.22 : 0.28);
-      gl.uniform1f(loc.spec, cfg.night ? 0.24 : 0.32);
-      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.75);
+      gl.uniform1f(loc.refract, 0.18 + refrNorm * 0.72);
+      gl.uniform1f(loc.chroma, 0.015 + refrNorm * 0.05);
+      gl.uniform1f(loc.edgeHL, cfg.night ? 0.22 : 0.36);
+      gl.uniform1f(loc.spec, cfg.night ? 0.24 : 0.38);
+      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.80);
       gl.uniform1f(loc.distort, 0.0);
       gl.uniform1f(loc.alpha, 0.94);
-      gl.uniform1f(loc.sat, cfg.night ? 0.16 : 0.12);
-      gl.uniform1f(loc.tint, cfg.night ? 0.18 : 0.08);
-      gl.uniform1f(loc.brightness, cfg.night ? 0.05 : 0.1);
-      gl.uniform1f(loc.shadowAlpha, cfg.night ? 0.22 : 0.1);
-      gl.uniform1f(loc.shadowSpread, 11.0);
-      gl.uniform1f(loc.shadowOffY, 2.0);
+      gl.uniform1f(loc.sat, cfg.night ? 0.16 : 0.18);
+      gl.uniform1f(loc.tint, cfg.night ? 0.18 : 0.05);
+      gl.uniform1f(loc.brightness, cfg.night ? 0.05 : 0.07);
+      gl.uniform1f(loc.shadowAlpha, cfg.night ? 0.22 : 0.11);
+      gl.uniform1f(loc.shadowSpread, 12.0);
+      gl.uniform1f(loc.shadowOffY, 2.5);
       gl.uniform1f(loc.bevelMode, 0.0);
 
       for (let i = 0; i < cachedPanels.length; i++) {

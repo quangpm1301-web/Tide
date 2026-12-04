@@ -9,6 +9,7 @@ import { SupabaseSyncTransport } from './lib/syncTransport';
 import { runPlannerSyncCycle } from './lib/syncEngine';
 import { inspectGuestPlannerData, type GuestPlannerSummary } from './lib/guestImport';
 import { consumeReturnToRelaxSpotifyFlag } from './lib/spotifyAuth';
+import { readStoredTheme } from './lib/theme';
 import { useUiStore } from './store/uiStore';
 import { useI18n } from './lib/i18n';
 import { useAnimatedPresence } from './lib/useAnimatedPresence';
@@ -66,6 +67,13 @@ export function App({
   const [syncing, setSyncing] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [guestPromptSummary, setGuestPromptSummary] = useState<GuestPlannerSummary | null>(null);
+  const [displayGuestSummary, setDisplayGuestSummary] = useState<GuestPlannerSummary | null>(null);
+
+  useEffect(() => {
+    if (guestPromptSummary) {
+      setDisplayGuestSummary(guestPromptSummary);
+    }
+  }, [guestPromptSummary]);
 
   // Keep local auth identity synchronized with root-owned Supabase session
   useEffect(() => {
@@ -81,7 +89,7 @@ export function App({
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
   const readyNotifiedRef = useRef(false);
-  const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
+  const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand, theme: uiTheme, setTheme: setUiTheme } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
@@ -217,6 +225,23 @@ export function App({
         throw new Error('Mô phỏng lỗi khởi tạo kho dữ liệu cục bộ.');
       }
       await ensureWorkspaceDefaults(db);
+      // Reconcile stored device theme BEFORE first workspace paint so Welcome -> Loading -> Workspace NEVER flips unexpectedly!
+      const storedTheme = readStoredTheme();
+      const meta = await db.accountMeta.get('account');
+      if (meta) {
+        if (storedTheme) {
+          const expectedNight = storedTheme === 'night';
+          if (meta.preferences.oceanNight !== expectedNight) {
+            await db.accountMeta.put({
+              ...meta,
+              preferences: { ...meta.preferences, oceanNight: expectedNight },
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        } else {
+          setUiTheme(meta.preferences.oceanNight ? 'night' : 'light', { persist: false });
+        }
+      }
     };
 
     void runInit()
@@ -254,7 +279,7 @@ export function App({
     return () => {
       active = false;
     };
-  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick]);
+  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick, setUiTheme]);
 
   // Trigger Cloud Sync cycle (only when authenticated & Supabase configured)
   const triggerSync = useCallback(
@@ -366,7 +391,11 @@ export function App({
     return () => window.clearTimeout(timer);
   }, [userId, ready, pendingAutoPushSignature, triggerSync]);
 
-  const preferences = accountMeta?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
+  const rawPreferences = accountMeta?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
+  const preferences = useMemo(
+    () => ({ ...rawPreferences, oceanNight: uiTheme === 'night' }),
+    [rawPreferences, uiTheme]
+  );
   const device = deviceSettings ?? DEFAULT_DEVICE_SETTINGS;
 
   const trashCount =
@@ -538,13 +567,13 @@ export function App({
         epochStash={epochStash}
       />
 
-      {userId && guestPromptSummary && !splashManaged && (
+      {userId && displayGuestSummary && (
         <GuestImportModal
-          open={true}
+          open={Boolean(guestPromptSummary && !splashManaged)}
           onClose={() => setGuestPromptSummary(null)}
           targetDb={db}
           targetUserId={userId}
-          summary={guestPromptSummary}
+          summary={displayGuestSummary}
           onImported={() => triggerSync({ manual: true })}
         />
       )}

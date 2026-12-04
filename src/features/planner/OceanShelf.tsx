@@ -18,6 +18,7 @@ import { deleteTaskGroupWithUndo } from '../../domain/trash';
 import { maybeEnqueueDeleteTaskGroup, maybeEnqueueTaskGroup } from '../../lib/plannerOutboxHook';
 import { handleMenuKeyDown, handleTabListKeyDown } from '../../lib/a11y';
 import { localizeDefaultName, useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore, type ReminderBucket } from '../../store/uiStore';
 import {
   STAGE_SWATCHES,
@@ -57,11 +58,16 @@ export function OceanShelf({
   const { lang, pick } = useI18n();
 
   const [addingGroup, setAddingGroup] = useState(false);
+  const addingGroupPresence = useAnimatedPresence(addingGroup, 160);
   const [newGroupName, setNewGroupName] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editingGroupName, setEditingGroupName] = useState('');
   const [menuGroupId, setMenuGroupId] = useState<string | null>(null);
+  const [displayMenuGroupId, setDisplayMenuGroupId] = useState<string | null>(null);
+  const menuGroupPresence = useAnimatedPresence(Boolean(menuGroupId), 155);
   const [colorPickerGroupId, setColorPickerGroupId] = useState<string | null>(null);
+  const [displayColorGroupId, setDisplayColorGroupId] = useState<string | null>(null);
+  const colorPickerPresence = useAnimatedPresence(Boolean(colorPickerGroupId), 160);
   const [groupGlide, setGroupGlide] = useState<{ top: number; height: number; visible: boolean }>({
     top: 0,
     height: 0,
@@ -69,6 +75,14 @@ export function OceanShelf({
   });
   const shelfRef = useRef<HTMLElement>(null);
   const lastMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (menuGroupId) setDisplayMenuGroupId(menuGroupId);
+  }, [menuGroupId]);
+
+  useEffect(() => {
+    if (colorPickerGroupId) setDisplayColorGroupId(colorPickerGroupId);
+  }, [colorPickerGroupId]);
 
   // Close group action menu / color picker on Escape or outside click (and restore focus on Escape)
   useEffect(() => {
@@ -117,11 +131,13 @@ export function OceanShelf({
   const completedRemindersCount = activeReminders.filter((r) => r.completed).length;
 
   const toggleNight = async () => {
+    const nextNight = !preferences.oceanNight;
+    useUiStore.getState().setTheme(nextNight ? 'night' : 'light');
     const meta = await db.accountMeta.get('account');
     if (!meta) return;
     await db.accountMeta.put({
       ...meta,
-      preferences: { ...meta.preferences, oceanNight: !meta.preferences.oceanNight },
+      preferences: { ...meta.preferences, oceanNight: nextNight },
       localRev: meta.localRev + 1,
       updatedAt: new Date().toISOString(),
     });
@@ -254,8 +270,8 @@ export function OceanShelf({
           className="absolute inset-0"
           style={{
             background: preferences.oceanNight
-              ? 'linear-gradient(180deg, rgb(11 26 42 / 0.94) 0%, rgb(11 26 42 / 0.9) 70%, rgb(10 24 38 / 0.72) 100%)'
-              : 'linear-gradient(180deg, rgb(255 255 255 / 0.96) 0%, rgb(255 255 255 / 0.92) 70%, rgb(245 251 253 / 0.76) 100%)',
+              ? 'linear-gradient(180deg, rgb(11 26 42 / 0.92) 0%, rgb(11 26 42 / 0.86) 66%, rgb(10 24 38 / 0.56) 100%)'
+              : 'linear-gradient(180deg, rgb(241 248 251 / 0.84) 0%, rgb(236 245 249 / 0.72) 60%, rgb(224 238 245 / 0.24) 100%)',
           }}
         />
       </div>
@@ -268,7 +284,7 @@ export function OceanShelf({
           onKeyDown={(e) => handleTabListKeyDown(e, ['tasks', 'reminders'] as const, shelfTab, setShelfTab)}
           className="grid grid-cols-2 p-1 rounded-full border mb-5"
           style={{
-            background: preferences.oceanNight ? 'rgb(10 23 36 / 0.78)' : 'rgb(255 255 255 / 0.88)',
+            background: preferences.oceanNight ? 'rgb(10 23 36 / 0.78)' : 'rgb(232 242 247 / 0.72)',
             borderColor: 'var(--line)',
           }}
         >
@@ -330,8 +346,11 @@ export function OceanShelf({
               </button>
             </div>
 
-            {addingGroup && (
-              <div className="flex items-center gap-2 px-1 pb-2.5 tide-expand-panel">
+            {addingGroupPresence.mounted && (
+              <div
+                data-closing={addingGroupPresence.closing ? 'true' : undefined}
+                className="flex items-center gap-2 px-1 pb-2.5 tide-expand-panel"
+              >
                 <input
                   type="text"
                   value={newGroupName}
@@ -392,6 +411,10 @@ export function OceanShelf({
                 const selected = selectedTaskGroupId === group.id;
                 const isEditing = editingGroupId === group.id;
                 const menuOpen = menuGroupId === group.id;
+                const menuVisible = menuGroupPresence.mounted && displayMenuGroupId === group.id;
+                const menuClosing = menuGroupPresence.closing || menuGroupId !== group.id;
+                const colorPickerVisible = colorPickerPresence.mounted && displayColorGroupId === group.id;
+                const colorPickerClosing = colorPickerPresence.closing || colorPickerGroupId !== group.id;
 
                 return (
                   <li
@@ -407,7 +430,7 @@ export function OceanShelf({
                         setGroupGlide((g) => ({ ...g, visible: false }));
                       }
                     }}
-                    className={`relative ${menuOpen || colorPickerGroupId === group.id ? 'z-30' : 'z-10'}`}
+                    className={`relative ${menuVisible || colorPickerVisible ? 'z-30' : 'z-10'}`}
                   >
                     <div
                       className={`group flex items-center gap-2.5 px-3 py-2 rounded-2xl transition-colors ${
@@ -495,11 +518,12 @@ export function OceanShelf({
                     </div>
 
                     {/* Per-Group Action Menu */}
-                    {menuOpen && (
+                    {menuVisible && (
                       <div
                         role="menu"
                         aria-label={pick(`Hành động cho nhóm ${group.name}`, `Actions for ${localizeDefaultName(group.name, lang)}`)}
                         onKeyDown={handleMenuKeyDown}
+                        data-closing={menuClosing ? 'true' : undefined}
                         className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-popover z-50 space-y-0.5 tide-pop-in"
                         style={{ borderColor: 'var(--line-strong)' }}
                       >
@@ -564,8 +588,11 @@ export function OceanShelf({
                     )}
 
                     {/* 14-Swatch + Custom Stage Color Picker */}
-                    {colorPickerGroupId === group.id && (
-                      <div className="mt-1.5 ml-3 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 tide-view-enter">
+                    {colorPickerVisible && (
+                      <div
+                        data-closing={colorPickerClosing ? 'true' : undefined}
+                        className="mt-1.5 ml-3 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 tide-expand-panel"
+                      >
                         {STAGE_SWATCHES.map((hex) => (
                           <button
                             key={hex}
@@ -696,9 +723,9 @@ export function OceanShelf({
             }
             className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm border cursor-pointer transition-transform hover:scale-105 shrink-0"
             style={{
-              background: preferences.oceanNight ? '#102436' : 'rgb(255 255 255 / 0.94)',
-              color: preferences.oceanNight ? '#fde047' : '#0f1d24',
-              borderColor: 'var(--line)',
+              background: preferences.oceanNight ? '#102436' : 'rgb(242 248 251 / 0.82)',
+              color: preferences.oceanNight ? '#fde047' : '#0c1d28',
+              borderColor: 'var(--line-strong)',
             }}
           >
             {preferences.oceanNight ? (

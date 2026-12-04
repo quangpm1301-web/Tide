@@ -70,7 +70,7 @@ export function Sidebar({
   };
 
   const collapsed = deviceSettings.sidebarCollapsed;
-  const mobileDrawer = useAnimatedPresence(mobileDrawerOpen, 220);
+  const mobileDrawer = useAnimatedPresence(mobileDrawerOpen, 175);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
@@ -390,7 +390,7 @@ export function Sidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menu Tide"
-          className="fixed inset-0 z-50 md:hidden flex"
+          className={`fixed inset-0 z-50 md:hidden flex ${mobileDrawer.closing ? 'pointer-events-none' : ''}`}
         >
           <div
             data-closing={mobileDrawer.closing ? 'true' : undefined}

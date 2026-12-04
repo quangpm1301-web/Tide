@@ -43,6 +43,8 @@ function supportsTopLayerExit(): boolean {
  */
 export function ModalDialog({ open, onClose, titleId, wide = false, footer, children }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const [rendered, setRendered] = useState(open);
 
   useEffect(() => {
@@ -70,7 +72,7 @@ export function ModalDialog({ open, onClose, titleId, wide = false, footer, chil
     if (open) {
       setRendered(true);
       el.removeAttribute('data-closing');
-      if (!el.open) {
+      if (!el.open && el.isConnected) {
         el.showModal();
       }
       return () => {
@@ -116,7 +118,9 @@ export function ModalDialog({ open, onClose, titleId, wide = false, footer, chil
     const handleClose = () => {
       el.removeAttribute('data-closing');
       el.returnValue = '';
-      onClose();
+      if (!el.open && openRef.current) {
+        onClose();
+      }
     };
 
     el.addEventListener('cancel', handleCancel);

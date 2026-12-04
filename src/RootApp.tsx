@@ -16,6 +16,7 @@ import {
 } from './lib/authFlow';
 import { useI18n } from './lib/i18n';
 import { getSupabaseClient, signOutCloud } from './lib/supabase';
+import { applyThemeToDocument, readStoredTheme } from './lib/theme';
 import { useUiStore } from './store/uiStore';
 
 // Both routes are code-split so `/welcome` stays public & lightweight
@@ -62,6 +63,34 @@ export function RootApp() {
 
   // Shared Supabase session state (checked at the root entry point before rendering any workspace)
   const { lang } = useI18n();
+  const theme = useUiStore((s) => s.theme);
+  const setTheme = useUiStore((s) => s.setTheme);
+
+  // Keep DOM <html data-theme> + <meta name="color-scheme"> + cross-tab storage & OS preference synced across Welcome, Loading, and Workspace
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'tide_theme' && (e.newValue === 'light' || e.newValue === 'night')) {
+        setTheme(e.newValue, { persist: false });
+      }
+    };
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const onOsChange = () => {
+      // Only follow OS theme changes when the user has NOT explicitly pinned a choice on this device
+      if (!readStoredTheme()) {
+        setTheme(mq.matches ? 'night' : 'light', { persist: false });
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    mq?.addEventListener('change', onOsChange);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      mq?.removeEventListener('change', onOsChange);
+    };
+  }, [setTheme]);
   const [authState, setAuthState] = useState<OpeningAuthState>('checking');
   const [session, setSession] = useState<Session | null>(null);
   const [recoveryPending, setRecoveryPending] = useState<boolean>(() =>
@@ -324,7 +353,12 @@ export function RootApp() {
           showWelcome ? (
             <div
               className="min-h-dvh w-full"
-              style={{ background: 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)' }}
+              style={{
+                background:
+                  theme === 'night'
+                    ? 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)'
+                    : 'radial-gradient(circle at 50% 42%, #dce9ef 0%, #bfd4df 76%)',
+              }}
             />
           ) : null
         }

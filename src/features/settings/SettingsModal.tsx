@@ -222,6 +222,9 @@ export function SettingsModal({
   };
 
   const updatePreferences = async (patch: Partial<AccountPreferences>) => {
+    if (typeof patch.oceanNight === 'boolean') {
+      useUiStore.getState().setTheme(patch.oceanNight ? 'night' : 'light');
+    }
     const meta = await db.accountMeta.get('account');
     if (!meta) return;
     await db.accountMeta.put({

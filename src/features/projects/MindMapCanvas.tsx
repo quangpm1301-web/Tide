@@ -14,6 +14,7 @@ import type { TideDatabase } from '../../db/dexie';
 import { createProjectNode, reparentProjectNode } from '../../domain/projects';
 import { softDeleteProjectNodeSubtreeWithUndo } from '../../domain/trash';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
@@ -52,6 +53,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
 
   // Display options popover
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsPresence = useAnimatedPresence(optionsOpen, 155);
   const [nodeSize, setNodeSize] = useState<NodeSize>('md');
   const [density, setDensity] = useState<TextDensity>('default');
   const [showPreview, setShowPreview] = useState(true);
@@ -77,7 +79,13 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
   // Selected / Adding / Expanded state
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [addingUnderParentId, setAddingUnderParentId] = useState<string | 'root' | null>(null);
+  const [displayAddingParentId, setDisplayAddingParentId] = useState<string | 'root' | null>(null);
+  const quickAddPresence = useAnimatedPresence(addingUnderParentId !== null, 160);
   const [newNodeTitle, setNewNodeTitle] = useState('');
+
+  useEffect(() => {
+    if (addingUnderParentId !== null) setDisplayAddingParentId(addingUnderParentId);
+  }, [addingUnderParentId]);
   const [expandedNodeId, setExpandedNodeId] = useState<string | null>(null);
   const [expandedTitle, setExpandedTitle] = useState('');
   const [expandedRichNote, setExpandedRichNote] = useState('');
@@ -252,8 +260,11 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             {pick('Tùy chọn hiển thị ý tưởng', 'Idea Display Options')}
           </button>
 
-          {optionsOpen && (
-            <div className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl glass-popover z-50 space-y-3 tide-pop-in">
+          {optionsPresence.mounted && (
+            <div
+              data-closing={optionsPresence.closing ? 'true' : undefined}
+              className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl glass-popover z-50 space-y-3 tide-pop-in"
+            >
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
                   {pick('Kích thước ý tưởng', 'Card Size')}
@@ -530,9 +541,10 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
         </div>
 
         {/* Floating Quick Add Node Bar when spawning a branch */}
-        {addingUnderParentId !== null && (
+        {quickAddPresence.mounted && displayAddingParentId !== null && (
           <div
             data-mindmap-interactive="true"
+            data-closing={quickAddPresence.closing ? 'true' : undefined}
             className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 p-2 pl-3 rounded-full glass-panel-strong shadow-lg w-[min(420px,calc(100%-24px))] tide-focus-shell tide-pop-in"
           >
             <input
@@ -542,17 +554,17 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  void handleAddNode(addingUnderParentId);
+                  void handleAddNode(displayAddingParentId);
                 } else if (e.key === 'Escape') {
                   setAddingUnderParentId(null);
                 }
               }}
               placeholder={
-                addingUnderParentId === 'root'
+                displayAddingParentId === 'root'
                   ? pick('Tên nhánh mới từ gốc...', 'New root branch title...')
                   : pick(
-                      `Nhánh con của "${nodeById.get(addingUnderParentId)?.title ?? ''}"...`,
-                      `Child branch of "${nodeById.get(addingUnderParentId)?.title ?? ''}"...`
+                      `Nhánh con của "${nodeById.get(displayAddingParentId)?.title ?? ''}"...`,
+                      `Child branch of "${nodeById.get(displayAddingParentId)?.title ?? ''}"...`
                     )
               }
               autoFocus
@@ -560,7 +572,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             />
             <button
               type="button"
-              onClick={() => void handleAddNode(addingUnderParentId)}
+              onClick={() => void handleAddNode(displayAddingParentId)}
               className="px-4 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
               style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
             >

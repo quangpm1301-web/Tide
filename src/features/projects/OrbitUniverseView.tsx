@@ -25,6 +25,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { createProjectNode } from '../../domain/projects';
 import { useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import {
@@ -181,6 +182,19 @@ export function OrbitUniverseView({
           Number(a.completed) - Number(b.completed) || b.updatedAt.localeCompare(a.updatedAt)
       );
   }, [projectNodes, selectedProjectId]);
+
+  const inspectorOpen = interactiveMode && Boolean(selectedPlacement);
+  const inspectorPresence = useAnimatedPresence(inspectorOpen, 165);
+  const [displayInspector, setDisplayInspector] = useState<{
+    placement: NonNullable<typeof selectedPlacement>;
+    branches: ProjectNode[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (selectedPlacement) {
+      setDisplayInspector({ placement: selectedPlacement, branches: selectedBranches });
+    }
+  }, [selectedPlacement, selectedBranches]);
 
   const highlightedProjectId = hoveredProjectId ?? (interactiveMode ? selectedProjectId : null);
   const highlightedRingId = useMemo(() => {
@@ -936,9 +950,13 @@ export function OrbitUniverseView({
       )}
 
       {/* Interactive Mode: Live Project Spotlight Inspector Card */}
-      {interactiveMode && selectedPlacement && (
+      {inspectorPresence.mounted && displayInspector && (() => {
+        const activePlacement = selectedPlacement ?? displayInspector.placement;
+        const activeBranches = selectedPlacement ? selectedBranches : displayInspector.branches;
+        return (
         <aside
           data-solar-ui="true"
+          data-closing={inspectorPresence.closing ? 'true' : undefined}
           aria-label={pick('Chi tiết nhanh dự án đang chọn', 'Selected project quick inspector')}
           className="absolute bottom-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-3.5 z-40 w-[min(330px,calc(100%-24px))] rounded-2xl p-4 glass-popover space-y-3 tide-pop-in"
         >
@@ -947,20 +965,20 @@ export function OrbitUniverseView({
               <span
                 className="w-3.5 h-3.5 rounded-full shrink-0"
                 style={{
-                  backgroundColor: selectedPlacement.project.color,
-                  boxShadow: `0 0 12px ${selectedPlacement.project.color}80`,
+                  backgroundColor: activePlacement.project.color,
+                  boxShadow: `0 0 12px ${activePlacement.project.color}80`,
                 }}
               />
               <div className="min-w-0">
                 <h2 className="font-title font-bold text-[15px] leading-tight truncate">
-                  {selectedPlacement.project.title}
+                  {activePlacement.project.title}
                 </h2>
                 <div className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
                   {pick(
-                    `${selectedPlacement.doneCount}/${selectedPlacement.nodeCount} nhánh hoàn thành (${selectedPlacement.completionPct}%)`,
-                    `${selectedPlacement.doneCount}/${selectedPlacement.nodeCount} ${
-                      selectedPlacement.nodeCount === 1 ? 'branch' : 'branches'
-                    } done (${selectedPlacement.completionPct}%)`
+                    `${activePlacement.doneCount}/${activePlacement.nodeCount} nhánh hoàn thành (${activePlacement.completionPct}%)`,
+                    `${activePlacement.doneCount}/${activePlacement.nodeCount} ${
+                      activePlacement.nodeCount === 1 ? 'branch' : 'branches'
+                    } done (${activePlacement.completionPct}%)`
                   )}
                 </div>
               </div>
@@ -979,15 +997,15 @@ export function OrbitUniverseView({
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
-                width: `${selectedPlacement.completionPct}%`,
-                backgroundColor: selectedPlacement.project.color,
+                width: `${activePlacement.completionPct}%`,
+                backgroundColor: activePlacement.project.color,
               }}
             />
           </div>
 
-          {selectedBranches.length > 0 ? (
+          {activeBranches.length > 0 ? (
             <ul className="space-y-1.5 max-h-[120px] overflow-y-auto tide-no-scrollbar">
-              {selectedBranches.slice(0, 4).map((branch) => (
+              {activeBranches.slice(0, 4).map((branch) => (
                 <li key={branch.id} className="flex items-center gap-2 text-[12.5px]">
                   <button
                     type="button"
@@ -1000,7 +1018,7 @@ export function OrbitUniverseView({
                     }
                     className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                     style={{
-                      borderColor: branch.completed ? '#10b981' : selectedPlacement.project.color,
+                      borderColor: branch.completed ? '#10b981' : activePlacement.project.color,
                       backgroundColor: branch.completed ? '#10b981' : 'transparent',
                       color: '#fff',
                     }}
@@ -1014,11 +1032,11 @@ export function OrbitUniverseView({
                   </span>
                 </li>
               ))}
-              {selectedBranches.length > 4 && (
+              {activeBranches.length > 4 && (
                 <li className="text-[11.5px] pl-6" style={{ color: 'var(--muted)' }}>
                   {pick(
-                    `+${selectedBranches.length - 4} nhánh khác trong sơ đồ`,
-                    `+${selectedBranches.length - 4} more branches in mind-map`
+                    `+${activeBranches.length - 4} nhánh khác trong sơ đồ`,
+                    `+${activeBranches.length - 4} more branches in mind-map`
                   )}
                 </li>
               )}
@@ -1062,7 +1080,7 @@ export function OrbitUniverseView({
 
           <button
             type="button"
-            onClick={() => onOpenProject(selectedPlacement.project.id)}
+            onClick={() => onOpenProject(activePlacement.project.id)}
             className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-full text-[13px] font-semibold cursor-pointer transition-transform active:scale-[0.98]"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
@@ -1070,7 +1088,8 @@ export function OrbitUniverseView({
             <ArrowUpRight className="w-4 h-4" />
           </button>
         </aside>
-      )}
+        );
+      })()}
 
       {/* Subtle Bottom-Left Interaction Hint */}
       {projects.length > 0 && (!selectedPlacement || !interactiveMode) && (

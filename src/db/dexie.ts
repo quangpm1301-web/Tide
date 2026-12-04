@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { resolveInitialTheme } from '../lib/theme';
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
   DEFAULT_DEVICE_SETTINGS,
@@ -157,9 +158,10 @@ export async function ensureWorkspaceDefaults(db: TideDatabase): Promise<{
     async () => {
       const existingMeta = await db.accountMeta.get('account');
       if (!existingMeta) {
+        const initialNight = resolveInitialTheme() === 'night';
         await db.accountMeta.put({
           id: 'account',
-          preferences: { ...DEFAULT_ACCOUNT_PREFERENCES },
+          preferences: { ...DEFAULT_ACCOUNT_PREFERENCES, oceanNight: initialNight },
           serverVersion: 1,
           commitSeq: 0,
           localRev: 1,

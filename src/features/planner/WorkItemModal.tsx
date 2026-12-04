@@ -725,8 +725,14 @@ export function WorkItemModal({
             />
           </button>
 
-          {advancedOpen && (
-            <div id="wi-advanced-options" className="px-4 pb-4 pt-3 space-y-4 border-t tide-expand-panel" style={{ borderColor: 'var(--line)' }}>
+          <div
+            id="wi-advanced-options"
+            className="tide-collapse-grid"
+            data-open={advancedOpen ? 'true' : 'false'}
+            aria-hidden={!advancedOpen}
+          >
+            <div className="tide-collapse-inner">
+              <div className="px-4 pb-4 pt-3 space-y-4 border-t" style={{ borderColor: 'var(--line)' }}>
               {/* Due Time */}
               <div>
                 <label htmlFor="wi-time" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
@@ -921,8 +927,9 @@ export function WorkItemModal({
                   </label>
                 )}
               </div>
+              </div>
             </div>
-          )}
+          </div>
         </div>
 
         {error && (

@@ -7,13 +7,14 @@ import {
   type HTMLAttributes,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { AlertCircle, ArrowLeft, CheckCircle2, HardDrive, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, HardDrive, Loader2, LogOut, Moon, RefreshCw, Sun } from 'lucide-react';
 import {
   exportGuestLocalBackupJson,
   inspectGuestPlannerData,
   type GuestPlannerSummary,
 } from '../../lib/guestImport';
 import { useI18n } from '../../lib/i18n';
+import { useUiStore } from '../../store/uiStore';
 import {
   buildMorphParticles,
   canAdvanceFromWait,
@@ -36,8 +37,12 @@ import {
 import { LoadingAuthCard } from '../auth/LoadingAuthCard';
 import { TideLogo } from './TideLogo';
 
-const PRIMARY_INK = '#f2f8fc';
-const CAPTION_INK = '#b8d4e6';
+const NIGHT_PRIMARY_INK = '#f2f8fc';
+const NIGHT_CAPTION_INK = '#b8d4e6';
+const LIGHT_PRIMARY_INK = '#0c1d28';
+const LIGHT_CAPTION_INK = '#2f4d60';
+const PRIMARY_INK = NIGHT_PRIMARY_INK;
+const CAPTION_INK = NIGHT_CAPTION_INK;
 const DEFAULT_GEOM: KineticGeometry = {
   xL: 16,
   yL: 10,
@@ -260,7 +265,8 @@ function drawRealLogoSvgToCanvas(
   dy: number,
   dw: number,
   dh: number,
-  preloadedImg: HTMLImageElement | null
+  preloadedImg: HTMLImageElement | null,
+  fillInk: string = PRIMARY_INK
 ) {
   if (preloadedImg && preloadedImg.complete && preloadedImg.naturalWidth > 0) {
     ctx.drawImage(preloadedImg, dx, dy, dw, dh);
@@ -274,7 +280,7 @@ function drawRealLogoSvgToCanvas(
   ctx.save();
   ctx.translate(dx, dy);
   ctx.scale(dw / vbW, dh / vbH);
-  ctx.fillStyle = PRIMARY_INK;
+  ctx.fillStyle = fillInk;
 
   for (const child of Array.from(svgEl.children)) {
     const tag = child.tagName.toLowerCase();
@@ -572,6 +578,16 @@ export function TideOpeningScreen({
   onComplete,
 }: TideOpeningScreenProps) {
   const { pick } = useI18n();
+  const theme = useUiStore((s) => s.theme);
+  const toggleTheme = useUiStore((s) => s.toggleTheme);
+  const isNight = theme === 'night';
+  const activePrimaryInk = isNight ? NIGHT_PRIMARY_INK : LIGHT_PRIMARY_INK;
+  const activeCaptionInk = isNight ? NIGHT_CAPTION_INK : LIGHT_CAPTION_INK;
+  const activePrimaryInkRef = useRef<string>(activePrimaryInk);
+  const activeCaptionInkRef = useRef<string>(activeCaptionInk);
+  activePrimaryInkRef.current = activePrimaryInk;
+  activeCaptionInkRef.current = activeCaptionInk;
+
   const captionText = pick('Đang mở Tide...', 'Opening Tide...');
   const headlineText = 'Loading';
   const letters = headlineText.split('');
@@ -741,7 +757,7 @@ export function TideOpeningScreen({
       clone.setAttribute('height', String(Math.round(rect.height || 54)));
       const serialized = new XMLSerializer()
         .serializeToString(clone)
-        .replace(/currentColor/g, PRIMARY_INK);
+        .replace(/currentColor/g, activePrimaryInk);
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => {
@@ -771,7 +787,7 @@ export function TideOpeningScreen({
       cancelled = true;
       window.clearTimeout(fallbackTimer);
     };
-  }, []);
+  }, [activePrimaryInk]);
 
   // Calibrate dot coordinates from exact rendered glyphs + live ResizeObserver (invariant to CSS scale!)
   useLayoutEffect(() => {
@@ -899,7 +915,7 @@ export function TideOpeningScreen({
       sCtx.font = wordFont;
       sCtx.textBaseline = 'alphabetic';
       sCtx.textAlign = 'left';
-      sCtx.fillStyle = PRIMARY_INK;
+      sCtx.fillStyle = activePrimaryInkRef.current;
 
       letters.forEach((char, idx) => {
         const span = letterSpanRefs.current[idx];
@@ -927,7 +943,7 @@ export function TideOpeningScreen({
       sCtx.font = capFont;
       sCtx.textBaseline = 'alphabetic';
       sCtx.textAlign = 'center';
-      sCtx.fillStyle = CAPTION_INK;
+      sCtx.fillStyle = activeCaptionInkRef.current;
       if ('letterSpacing' in sCtx && capCs.letterSpacing && capCs.letterSpacing !== 'normal') {
         (sCtx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = capCs.letterSpacing;
       }
@@ -957,7 +973,8 @@ export function TideOpeningScreen({
         svgRect.top - stageRect.top,
         svgRect.width,
         svgRect.height,
-        logoSvgImgRef.current
+        logoSvgImgRef.current,
+        activePrimaryInkRef.current
       );
 
       const wmCs = window.getComputedStyle(wordmarkEl);
@@ -970,7 +987,7 @@ export function TideOpeningScreen({
       tCtx.font = wmFont;
       tCtx.textBaseline = 'alphabetic';
       tCtx.textAlign = 'center';
-      tCtx.fillStyle = PRIMARY_INK;
+      tCtx.fillStyle = activePrimaryInkRef.current;
       if ('letterSpacing' in tCtx && wmCs.letterSpacing && wmCs.letterSpacing !== 'normal') {
         (tCtx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = wmCs.letterSpacing;
       }
@@ -1249,19 +1266,27 @@ export function TideOpeningScreen({
     `Backup ${localCountLabel} local data (.json)`
   );
 
+  const utilityBtnBg = isNight ? 'rgba(12, 29, 46, 0.62)' : 'rgba(244, 249, 252, 0.72)';
+  const utilityBtnBorder = isNight ? 'rgba(186, 230, 253, 0.2)' : 'rgba(255, 255, 255, 0.85)';
+  const utilityBtnShadow = isNight
+    ? '0 8px 24px rgba(2, 10, 20, 0.35)'
+    : 'inset 0 1px 0.5px rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(14, 38, 54, 0.12), 0 8px 22px rgba(12, 38, 56, 0.10)';
+  const utilityBtnInk = isNight ? '#cbe3f4' : '#0c1d28';
+
   return (
     <div
       ref={overlayRef}
       role={showAuthOverlay || showWorkspaceErrorOverlay ? undefined : 'status'}
       aria-live={showAuthOverlay || showWorkspaceErrorOverlay ? undefined : 'polite'}
       data-tide-opening-screen="true"
+      data-opening-theme={theme}
       data-loading-stage={stage}
       data-auth-state={authState}
       data-auth-panel={authPanelPhase}
       data-app-ready={appReady ? 'true' : 'false'}
       className={`${
         overlay ? 'fixed inset-0 z-[90]' : 'min-h-dvh w-full'
-      } flex items-center justify-center overflow-hidden select-none transition-[opacity,transform] ${
+      } flex items-center justify-center overflow-hidden select-none transition-[opacity,transform,background,color] ${
         reducedMotion ? 'duration-150' : 'duration-[380ms]'
       } ${
         isRevealing
@@ -1271,8 +1296,10 @@ export function TideOpeningScreen({
           : 'opacity-100 scale-100'
       }`}
       style={{
-        background: 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)',
-        color: PRIMARY_INK,
+        background: isNight
+          ? 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)'
+          : 'radial-gradient(circle at 50% 34%, #e2eef3 0%, #c9dde7 52%, #b0cbd8 100%)',
+        color: activePrimaryInk,
         transitionTimingFunction: 'var(--ease-tide)',
       }}
     >
@@ -1315,13 +1342,14 @@ export function TideOpeningScreen({
                 data-auth-back-welcome="true"
                 aria-label={pick('Về trang giới thiệu Tide', 'Back to Tide welcome page')}
                 title={pick('Về trang giới thiệu Tide', 'Back to Tide welcome page')}
-                className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] hover:bg-white/[0.12] hover:text-[#f2f8fc] active:scale-95"
+                className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95"
                 style={{
-                  background: 'rgba(12, 29, 46, 0.62)',
-                  borderColor: 'rgba(186, 230, 253, 0.2)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  color: '#cbe3f4',
+                  background: utilityBtnBg,
+                  borderColor: utilityBtnBorder,
+                  boxShadow: utilityBtnShadow,
+                  backdropFilter: 'blur(14px) saturate(150%)',
+                  WebkitBackdropFilter: 'blur(14px) saturate(150%)',
+                  color: utilityBtnInk,
                 }}
               >
                 <ArrowLeft className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -1336,17 +1364,28 @@ export function TideOpeningScreen({
                 data-auth-local-data-btn="true"
                 aria-label={localBackupLabel}
                 title={localBackupLabel}
-                className="group h-11 min-w-11 max-w-[calc(100vw-88px)] rounded-full border inline-flex items-center px-[12px] cursor-pointer overflow-hidden transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] hover:bg-white/[0.12] active:scale-[0.98] disabled:opacity-60"
+                className="group h-11 min-w-11 max-w-[calc(100vw-142px)] rounded-full border inline-flex items-center px-[12px] cursor-pointer overflow-hidden transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-60"
                 style={{
                   background: localExported
-                    ? 'rgba(16, 185, 129, 0.18)'
-                    : 'rgba(12, 29, 46, 0.62)',
+                    ? isNight
+                      ? 'rgba(16, 185, 129, 0.18)'
+                      : 'rgba(16, 185, 129, 0.16)'
+                    : utilityBtnBg,
                   borderColor: localExported
-                    ? 'rgba(52, 211, 153, 0.42)'
-                    : 'rgba(125, 211, 252, 0.28)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  color: localExported ? '#a7f3d0' : '#7dd3fc',
+                    ? 'rgba(16, 185, 129, 0.45)'
+                    : isNight
+                      ? 'rgba(125, 211, 252, 0.28)'
+                      : utilityBtnBorder,
+                  boxShadow: utilityBtnShadow,
+                  backdropFilter: 'blur(14px) saturate(150%)',
+                  WebkitBackdropFilter: 'blur(14px) saturate(150%)',
+                  color: localExported
+                    ? isNight
+                      ? '#a7f3d0'
+                      : '#065f46'
+                    : isNight
+                      ? '#7dd3fc'
+                      : '#0b6b7c',
                   transitionTimingFunction: 'var(--ease-tide)',
                 }}
               >
@@ -1360,7 +1399,11 @@ export function TideOpeningScreen({
                       <HardDrive className="w-[18px] h-[18px]" aria-hidden="true" />
                       <span
                         aria-hidden="true"
-                        className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#38bdf8] ring-2 ring-[#0c1d2e]"
+                        className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full"
+                        style={{
+                          background: isNight ? '#38bdf8' : '#0e7490',
+                          boxShadow: isNight ? '0 0 0 2px #0c1d2e' : '0 0 0 2px #eef5f9',
+                        }}
                       />
                     </>
                   )}
@@ -1385,6 +1428,43 @@ export function TideOpeningScreen({
           </div>
         )}
 
+        {/* Top-right subtle theme toggle so users can also switch Biển Sáng / Biển Đêm on the auth screen */}
+        {showAuthOverlay && (
+          <button
+            type="button"
+            onClick={() => toggleTheme()}
+            data-auth-theme-toggle="true"
+            aria-pressed={isNight}
+            aria-label={
+              isNight
+                ? pick('Chuyển sang Biển Sáng', 'Switch to Ocean Day')
+                : pick('Chuyển sang Biển Đêm', 'Switch to Ocean Night')
+            }
+            title={isNight ? pick('Biển Sáng', 'Ocean Day') : pick('Biển Đêm', 'Ocean Night')}
+            className={`absolute top-4 right-4 sm:top-6 sm:right-6 z-[30] w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer transition-[opacity,transform,background-color,border-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 ${
+              reducedMotion ? 'duration-150' : 'duration-[220ms]'
+            } ${
+              authPanelPhase === 'exiting'
+                ? 'opacity-0 pointer-events-none'
+                : 'opacity-100'
+            }`}
+            style={{
+              background: utilityBtnBg,
+              borderColor: utilityBtnBorder,
+              boxShadow: utilityBtnShadow,
+              backdropFilter: 'blur(14px) saturate(150%)',
+              WebkitBackdropFilter: 'blur(14px) saturate(150%)',
+              color: isNight ? '#fde047' : '#0c1d28',
+            }}
+          >
+            {isNight ? (
+              <Sun className="w-[18px] h-[18px]" aria-hidden="true" />
+            ) : (
+              <Moon className="w-[18px] h-[18px]" aria-hidden="true" />
+            )}
+          </button>
+        )}
+
         {/* Layer 1: Continuous Living Kinetic "Loading" + "Đang mở Tide..." */}
         <div
           ref={textLayerRef}
@@ -1398,7 +1478,7 @@ export function TideOpeningScreen({
                 : 'transition-[opacity,transform] duration-[480ms]'
           }`}
           style={{
-            opacity: stage === 'kinetic_wait' ? (isCompactAboveCard ? 0.56 : 1) : 0,
+            opacity: stage === 'kinetic_wait' ? (isCompactAboveCard ? 0.58 : 1) : 0,
             transform: isCompactAboveCard
               ? `translate3d(0, ${compactOffsetY}px, 0) scale(${compactScale})`
               : 'translate3d(0, 0, 0) scale(1)',
@@ -1409,7 +1489,7 @@ export function TideOpeningScreen({
             ref={wordRef}
             aria-hidden="true"
             className="relative m-0 inline-flex items-baseline whitespace-nowrap font-title font-semibold text-[clamp(2.55rem,5.4vw,3.625rem)] leading-[1.06] gap-[0.055em]"
-            style={{ color: PRIMARY_INK }}
+            style={{ color: activePrimaryInk }}
           >
             {/* Precision-calibrated kinetic dot */}
             <span
@@ -1419,10 +1499,14 @@ export function TideOpeningScreen({
               style={{
                 width: `${dotSize}px`,
                 height: `${dotSize}px`,
-                backgroundColor: PRIMARY_INK,
-                boxShadow: isCompactAboveCard
-                  ? '0 0 5px rgba(125, 211, 252, 0.22)'
-                  : '0 0 8px rgba(125, 211, 252, 0.34)',
+                backgroundColor: activePrimaryInk,
+                boxShadow: isNight
+                  ? isCompactAboveCard
+                    ? '0 0 5px rgba(125, 211, 252, 0.22)'
+                    : '0 0 8px rgba(125, 211, 252, 0.34)'
+                  : isCompactAboveCard
+                    ? '0 0 5px rgba(14, 116, 144, 0.16)'
+                    : '0 0 8px rgba(14, 116, 144, 0.24)',
               }}
             />
 
@@ -1451,7 +1535,7 @@ export function TideOpeningScreen({
               reducedMotion ? 'duration-100' : 'duration-300'
             }`}
             style={{
-              color: CAPTION_INK,
+              color: activeCaptionInk,
               opacity: showCaptionNow ? 1 : 0,
             }}
           >
@@ -1469,7 +1553,7 @@ export function TideOpeningScreen({
           }`}
           style={{
             ...(stage === 'particle_morph' ? {} : { opacity: isLogoVisible ? 1 : 0 }),
-            color: PRIMARY_INK,
+            color: activePrimaryInk,
           }}
         >
           <TideLogo size="hero" />
@@ -1526,22 +1610,43 @@ export function TideOpeningScreen({
                 role="alert"
                 data-workspace-error-card="true"
                 className="w-full rounded-[24px] border p-5 sm:p-6 text-center space-y-4 select-text"
-                style={{
-                  background: 'rgba(12, 29, 46, 0.82)',
-                  borderColor: 'rgba(251, 113, 133, 0.34)',
-                  backdropFilter: 'blur(18px)',
-                  WebkitBackdropFilter: 'blur(18px)',
-                  color: '#f2f8fc',
-                }}
+                style={
+                  isNight
+                    ? {
+                        background: 'rgba(12, 29, 46, 0.82)',
+                        borderColor: 'rgba(251, 113, 133, 0.34)',
+                        backdropFilter: 'blur(18px)',
+                        WebkitBackdropFilter: 'blur(18px)',
+                        color: '#f2f8fc',
+                      }
+                    : {
+                        background: 'rgba(244, 249, 252, 0.82)',
+                        borderColor: 'rgba(225, 29, 72, 0.28)',
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255,255,255,0.9), 0 20px 50px rgba(12,38,56,0.14)',
+                        backdropFilter: 'blur(18px) saturate(160%)',
+                        WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+                        color: '#0c1d28',
+                      }
+                }
               >
-                <div className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center bg-rose-500/15 text-rose-300 border border-rose-400/25">
+                <div
+                  className={`w-11 h-11 rounded-2xl mx-auto flex items-center justify-center border ${
+                    isNight
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-400/25'
+                      : 'bg-rose-500/10 text-rose-600 border-rose-500/25'
+                  }`}
+                >
                   <AlertCircle className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
                   <h2 className="font-title font-bold text-[1.1rem]">
                     {pick('Không thể khởi tạo không gian làm việc', 'Could not initialize your workspace')}
                   </h2>
-                  <p className="text-[0.84rem] leading-relaxed text-[#b8d4e6]">
+                  <p
+                    className="text-[0.84rem] leading-relaxed"
+                    style={{ color: activeCaptionInk }}
+                  >
                     {workspaceError}
                   </p>
                 </div>
@@ -1552,7 +1657,11 @@ export function TideOpeningScreen({
                       onClick={onRetryWorkspace}
                       data-workspace-retry-btn="true"
                       className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-[0.9rem] font-bold cursor-pointer"
-                      style={{ background: '#f2f8fc', color: '#0b1929' }}
+                      style={
+                        isNight
+                          ? { background: '#f2f8fc', color: '#0b1929' }
+                          : { background: '#0f1d24', color: '#ffffff' }
+                      }
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>{pick('Thử lại', 'Retry')}</span>
@@ -1562,8 +1671,12 @@ export function TideOpeningScreen({
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-white/10"
-                      style={{ borderColor: 'rgba(186, 230, 253, 0.25)', color: '#d4e8f5' }}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-[0.875rem] font-semibold border cursor-pointer"
+                      style={
+                        isNight
+                          ? { borderColor: 'rgba(186, 230, 253, 0.25)', color: '#d4e8f5' }
+                          : { borderColor: 'rgba(14, 38, 54, 0.22)', color: '#0c1d28' }
+                      }
                     >
                       <LogOut className="w-4 h-4" />
                       <span>{pick('Đăng xuất', 'Sign out')}</span>

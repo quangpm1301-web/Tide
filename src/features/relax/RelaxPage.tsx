@@ -80,7 +80,7 @@ export function RelaxPage({
   const [dockCompact, setDockCompact] = useState(false);
   const [showClock, setShowClock] = useState(true);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
-  const navDrawer = useAnimatedPresence(navDrawerOpen, 220);
+  const navDrawer = useAnimatedPresence(navDrawerOpen, 175);
   const [nowTime, setNowTime] = useState(() => new Date());
 
   // Draggable floating panels state (separate desktop & mobile persistence)
@@ -298,11 +298,13 @@ export function RelaxPage({
   };
 
   const toggleNight = async () => {
+    const nextNight = !preferences.oceanNight;
+    useUiStore.getState().setTheme(nextNight ? 'night' : 'light');
     const meta = await db.accountMeta.get('account');
     if (!meta) return;
     await db.accountMeta.put({
       ...meta,
-      preferences: { ...meta.preferences, oceanNight: !meta.preferences.oceanNight },
+      preferences: { ...meta.preferences, oceanNight: nextNight },
       localRev: meta.localRev + 1,
       updatedAt: new Date().toISOString(),
     });
@@ -374,7 +376,7 @@ export function RelaxPage({
           role="dialog"
           aria-modal="true"
           aria-label={pick('Điều hướng rời chế độ Thư giãn', 'Leave Relax mode navigation')}
-          className="fixed inset-0 z-50 flex"
+          className={`fixed inset-0 z-50 flex ${navDrawer.closing ? 'pointer-events-none' : ''}`}
           onClick={() => setNavDrawerOpen(false)}
         >
           <div

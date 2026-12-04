@@ -22,6 +22,7 @@ import {
 } from '../../domain/notes';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { localizeDefaultName, useI18n } from '../../lib/i18n';
+import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import type { NoteGroup, QuickNote } from '../../types/models';
 
@@ -46,9 +47,11 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
 
   const [query, setQuery] = useState('');
   const [bulkMode, setBulkMode] = useState(false);
+  const bulkBarPresence = useAnimatedPresence(bulkMode, 165);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const [addingColumn, setAddingColumn] = useState(false);
+  const addingColPresence = useAnimatedPresence(addingColumn, 160);
   const [newColName, setNewColName] = useState('');
   const [renamingColId, setRenamingColId] = useState<string | null>(null);
   const [renamingColName, setRenamingColName] = useState('');
@@ -60,7 +63,13 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState('');
   const [colMenuId, setColMenuId] = useState<string | null>(null);
+  const [displayColMenuId, setDisplayColMenuId] = useState<string | null>(null);
+  const colMenuPresence = useAnimatedPresence(Boolean(colMenuId), 155);
   const boardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (colMenuId) setDisplayColMenuId(colMenuId);
+  }, [colMenuId]);
 
   useEffect(() => {
     if (!colMenuId) return;
@@ -305,8 +314,11 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
         </div>
       </div>
 
-      {addingColumn && (
-        <div className="mb-4 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 max-w-md tide-expand-panel">
+      {addingColPresence.mounted && (
+        <div
+          data-closing={addingColPresence.closing ? 'true' : undefined}
+          className="mb-4 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 max-w-md tide-expand-panel"
+        >
           <input
             type="text"
             value={newColName}
@@ -447,11 +459,12 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
 
-                    {colMenuId === col.id && (
+                    {colMenuPresence.mounted && displayColMenuId === col.id && (
                       <div
                         role="menu"
                         aria-label={pick(`Tùy chọn cột ${col.name}`, `Options for ${localizeDefaultName(col.name, lang)}`)}
                         onKeyDown={handleMenuKeyDown}
+                        data-closing={colMenuPresence.closing || colMenuId !== col.id ? 'true' : undefined}
                         className="absolute right-0 top-9 w-48 p-1.5 rounded-2xl glass-popover z-40 space-y-0.5 tide-pop-in"
                       >
                         <button
@@ -730,9 +743,12 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       </div>
 
       {/* Centered Sticky Bulk Selection Pill */}
-      {bulkMode && (
+      {bulkBarPresence.mounted && (
         <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-popover shadow-lg tide-toast-enter">
+          <div
+            data-closing={bulkBarPresence.closing ? 'true' : undefined}
+            className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-popover shadow-lg tide-toast-enter"
+          >
             <span className="text-[0.9375rem] font-semibold tabular-nums">
               {pick(`Đã chọn ${selectedIds.size}`, `${selectedIds.size} selected`)}
             </span>
