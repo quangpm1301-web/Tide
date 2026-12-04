@@ -839,53 +839,55 @@ export function OrbitUniverseView({
               } as CSSProperties
             }
           >
-            <span className="relative w-5 h-5 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
-              <svg
-                viewBox="0 0 20 20"
-                className="absolute inset-0 w-full h-full -rotate-90"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="10"
-                  cy="10"
-                  r="8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeOpacity="0.16"
-                  strokeWidth="1.8"
-                />
-                {completionPct > 0 && (
+            <span className="tide-solar-pill">
+              <span className="relative w-5 h-5 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
+                <svg
+                  viewBox="0 0 20 20"
+                  className="absolute inset-0 w-full h-full -rotate-90"
+                  aria-hidden="true"
+                >
                   <circle
                     cx="10"
                     cy="10"
                     r="8"
                     fill="none"
-                    stroke={project.color}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={dashOffset}
+                    stroke="currentColor"
+                    strokeOpacity="0.16"
+                    strokeWidth="1.8"
                   />
-                )}
-              </svg>
+                  {completionPct > 0 && (
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="8"
+                      fill="none"
+                      stroke={project.color}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={dashOffset}
+                    />
+                  )}
+                </svg>
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{
+                    backgroundColor: project.color,
+                    boxShadow: `0 0 10px ${project.color}88`,
+                  }}
+                />
+              </span>
+
+              <span className="text-[11.5px] sm:text-[13px] font-semibold tracking-tight max-w-[96px] sm:max-w-[144px] truncate">
+                {project.title}
+              </span>
+
               <span
-                className="w-2.5 h-2.5 rounded-full"
-                style={{
-                  backgroundColor: project.color,
-                  boxShadow: `0 0 10px ${project.color}88`,
-                }}
-              />
-            </span>
-
-            <span className="text-[11.5px] sm:text-[13px] font-semibold tracking-tight max-w-[96px] sm:max-w-[144px] truncate">
-              {project.title}
-            </span>
-
-            <span
-              className="text-[10.5px] sm:text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full"
-              style={{ background: 'var(--soft)', color: 'var(--muted)' }}
-            >
-              {nodeCount}
+                className="text-[10.5px] sm:text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full"
+                style={{ background: 'var(--soft)', color: 'var(--muted)' }}
+              >
+                {nodeCount}
+              </span>
             </span>
           </button>
         );
