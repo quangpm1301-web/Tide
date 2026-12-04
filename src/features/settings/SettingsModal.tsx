@@ -250,7 +250,7 @@ export function SettingsModal({
         if (n.deletedAt !== null) continue;
         if (csvScope === 'month' && !n.updatedAt.startsWith(monthPrefix)) continue;
         rows.push([
-          'Quick Note',
+          'Ghi chú',
           n.content.split('\n')[0] ?? '',
           noteGroupMap.get(n.groupId) ?? '',
           n.updatedAt.slice(0, 10),
@@ -267,7 +267,7 @@ export function SettingsModal({
         if (pn.deletedAt !== null) continue;
         if (csvScope === 'month' && !pn.updatedAt.startsWith(monthPrefix)) continue;
         rows.push([
-          'Project Node',
+          'Nhánh dự án',
           pn.title,
           projectMap.get(pn.projectId) ?? '',
           pn.updatedAt.slice(0, 10),
@@ -286,14 +286,22 @@ export function SettingsModal({
         const fundLabel = tx.counterpartyFundId
           ? `${fundMap.get(tx.fundId) ?? ''} -> ${fundMap.get(tx.counterpartyFundId) ?? ''}`
           : (fundMap.get(tx.fundId) ?? '');
+        const kindLabel =
+          tx.kind === 'income'
+            ? 'Thu'
+            : tx.kind === 'expense'
+              ? 'Chi'
+              : tx.kind === 'transfer'
+                ? 'Chuyển quỹ'
+                : 'Hoàn tiền';
         rows.push([
-          `Finance (${tx.kind})`,
+          `Tài chính (${kindLabel})`,
           tx.title,
           `${tx.category} | ${fundLabel}`,
           tx.txDate,
           '',
           tx.amountVnd,
-          tx.kind,
+          kindLabel,
           tx.notes,
         ]);
       }
@@ -769,15 +777,37 @@ export function SettingsModal({
           </div>
         </div>
       ) : (
-        <div key="settings-backup" className="space-y-5 tide-view-enter">
+        <div key="settings-backup" className="space-y-4 tide-view-enter">
+          {/* Clear JSON vs CSV Difference Guide */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[0.8125rem]">
+            <div className="p-3.5 rounded-2xl border space-y-1" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
+              <div className="font-bold">{pick('File JSON (.json) — Để khôi phục', 'JSON (.json) — For full restore')}</div>
+              <p style={{ color: 'var(--muted)' }}>
+                {pick(
+                  'Giữ nguyên toàn bộ dữ liệu và cấu trúc để khôi phục hoặc chuyển sang máy khác.',
+                  'Preserves all records and structure for restoring or moving to another device.'
+                )}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-2xl border space-y-1" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
+              <div className="font-bold">{pick('File CSV (.csv) — Để xem bảng tính', 'CSV (.csv) — For spreadsheets')}</div>
+              <p style={{ color: 'var(--muted)' }}>
+                {pick(
+                  'Mở bằng Excel / Google Sheets để lọc, thống kê hoặc in ấn (không dùng để nhập lại vào Tide).',
+                  'Open in Excel or Google Sheets for filtering and reporting (not used for importing back).'
+                )}
+              </p>
+            </div>
+          </div>
+
           {/* JSON Backup Section */}
           <div className="p-4 rounded-2xl border space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
             <div>
               <div className="font-semibold text-[14px]">{pick('Sao lưu & Khôi phục JSON', 'JSON Backup & Restore')}</div>
-              <p className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
+              <p className="text-[12.5px] mt-0.5 leading-relaxed" style={{ color: 'var(--muted)' }}>
                 {pick(
-                  'Lưu toàn bộ công việc, ghi chú, dự án, tài chính và thiết lập giao diện (tối đa 10 MB).',
-                  'Export all tasks, notes, projects, finance data, and preferences (max 10 MB).'
+                  'Lưu toàn bộ công việc, ghi chú, dự án, tài chính và thiết lập giao diện (tối đa 10 MB). Khi chọn file nhập, Tide sẽ hiện bản xem trước để bạn chọn Gộp (giữ dữ liệu hiện có) hoặc Thay thế (ghi đè toàn bộ và tự tải sẵn một bản dự phòng).',
+                  'Export all tasks, notes, projects, finance records, and preferences (max 10 MB). Choosing a file shows a preview where you decide between Merge (keep existing data) or Replace (overwrite all with an automatic safety backup).'
                 )}
               </p>
             </div>
@@ -902,7 +932,7 @@ export function SettingsModal({
                   checked={csvIncludeNotes}
                   onChange={(e) => setCsvIncludeNotes(e.target.checked)}
                 />
-                <span>{pick('Ghi chú nhanh', 'Quick Note')}</span>
+                <span>{pick('Ghi chú', 'Notes')}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input

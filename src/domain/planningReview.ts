@@ -95,7 +95,7 @@ export function computePlanningReview(
     const grp = src.groupId ? groupMap.get(src.groupId) : undefined;
     const stat = groupStats.get(gId) ?? {
       id: gId,
-      name: src.kind === 'reminder' ? 'Lời nhắc' : (grp?.name ?? 'Cần làm'),
+      name: src.kind === 'reminder' ? 'Lời nhắc' : (grp?.name ?? 'Cá nhân'),
       color: src.kind === 'reminder' ? '#1d8a99' : (grp?.color ?? '#2563eb'),
       total: 0,
       completed: 0,

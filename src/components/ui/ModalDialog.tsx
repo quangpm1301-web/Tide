@@ -5,6 +5,7 @@ interface ModalDialogProps {
   onClose: () => void;
   titleId: string;
   wide?: boolean;
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -35,7 +36,7 @@ function supportsTopLayerExit(): boolean {
  * - Animates entry/exit smoothly via @starting-style, overlay, allow-discrete + data-closing fallback
  * - Supports closedby="any" with pointerdown/pointerup geometry fallback for Safari
  */
-export function ModalDialog({ open, onClose, titleId, wide = false, children }: ModalDialogProps) {
+export function ModalDialog({ open, onClose, titleId, wide = false, footer, children }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -125,6 +126,14 @@ export function ModalDialog({ open, onClose, titleId, wide = false, children }: 
           <div className="overflow-y-auto tide-scroll p-6 sm:p-7 flex-1 min-h-0">
             {children}
           </div>
+          {footer && (
+            <div
+              className="shrink-0 border-t px-6 sm:px-7 py-3.5"
+              style={{ borderColor: 'var(--line)', background: 'var(--glass-surface-strong)' }}
+            >
+              {footer}
+            </div>
+          )}
         </div>
       ) : null}
     </dialog>

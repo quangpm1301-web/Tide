@@ -26,20 +26,20 @@
   --glass-blur: 10px;
   --ocean-night: 0;
 
-  /* Day Ocean Palette (high legibility on light frosted glass) */
+  /* Day Ocean Palette (high legibility on light frosted glass, reduced background bleed-through) */
   --ink: #0a1820;
-  --muted: #243f4f;
-  --line: rgb(10 24 32 / 0.14);
-  --line-strong: rgb(10 24 32 / 0.24);
+  --muted: #1d3646;
+  --line: rgb(10 24 32 / 0.15);
+  --line-strong: rgb(10 24 32 / 0.26);
   --paper: #ffffff;
-  --soft: rgb(255 255 255 / 0.82);
+  --soft: rgb(255 255 255 / 0.9);
   --active-pill-bg: #0f1d24;
   --active-pill-ink: #ffffff;
 
-  --glass-surface: rgb(255 255 255 / clamp(0.72, calc(var(--glass-opacity) + 0.18), 0.95));
-  --glass-surface-strong: rgb(255 255 255 / clamp(0.88, calc(var(--glass-opacity) + 0.32), 0.98));
-  --glass-sidebar: rgb(250 253 254 / clamp(0.78, calc(var(--glass-opacity) + 0.22), 0.96));
-  --glass-scrim: rgb(246 251 253 / clamp(0.42, calc(var(--glass-opacity) * 0.9), 0.82));
+  --glass-surface: rgb(255 255 255 / clamp(0.84, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-surface-strong: rgb(255 255 255 / clamp(0.92, calc(var(--glass-opacity) + 0.38), 0.99));
+  --glass-sidebar: rgb(250 253 254 / clamp(0.88, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-scrim: rgb(246 251 253 / clamp(0.46, calc(var(--glass-opacity) * 0.92), 0.84));
 
   --accent-cobalt: #2563eb;
   --accent-teal: #1d8a99;
@@ -60,18 +60,18 @@
   color-scheme: dark;
 
   --ink: #f2f8fc;
-  --muted: #c6dce9;
-  --line: rgb(206 232 246 / 0.2);
-  --line-strong: rgb(206 232 246 / 0.34);
+  --muted: #d0e3ef;
+  --line: rgb(206 232 246 / 0.22);
+  --line-strong: rgb(206 232 246 / 0.36);
   --paper: #102436;
-  --soft: rgb(16 37 56 / 0.8);
+  --soft: rgb(16 37 56 / 0.88);
   --active-pill-bg: #f2f8fc;
   --active-pill-ink: #0b1929;
 
-  --glass-surface: rgb(13 30 47 / clamp(0.62, calc(var(--glass-opacity) + 0.08), 0.92));
-  --glass-surface-strong: rgb(11 26 42 / clamp(0.88, calc(var(--glass-opacity) + 0.28), 0.98));
-  --glass-sidebar: rgb(10 24 39 / clamp(0.78, calc(var(--glass-opacity) + 0.22), 0.95));
-  --glass-scrim: rgb(7 18 30 / clamp(0.38, calc(var(--glass-opacity) * 0.75), 0.76));
+  --glass-surface: rgb(13 30 47 / clamp(0.78, calc(var(--glass-opacity) + 0.24), 0.95));
+  --glass-surface-strong: rgb(11 26 42 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-sidebar: rgb(10 24 39 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-scrim: rgb(7 18 30 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
 
   --accent-cobalt: #60a5fa;
   --accent-teal: #2dd4bf;
@@ -117,6 +117,12 @@ select,
 textarea {
   font-family: inherit;
   color: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: color-mix(in srgb, var(--muted) 86%, transparent);
+  opacity: 1;
 }
 
 .font-title {
@@ -173,6 +179,23 @@ textarea {
   backdrop-filter: blur(calc(var(--glass-blur) + 4px));
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 4px));
   border-right: 1px solid var(--line);
+}
+
+/* Keep Relax sanctuary controls airy so live waves remain the hero showcase */
+[data-tide-relax-root='true'] .glass-panel {
+  background: rgb(255 255 255 / 0.72);
+}
+
+[data-tide-relax-root='true'] .glass-panel-strong {
+  background: rgb(255 255 255 / 0.84);
+}
+
+:root[data-theme='night'] [data-tide-relax-root='true'] .glass-panel {
+  background: rgb(11 26 42 / 0.66);
+}
+
+:root[data-theme='night'] [data-tide-relax-root='true'] .glass-panel-strong {
+  background: rgb(11 26 42 / 0.82);
 }
 
 /* High-legibility floating popovers, dropdown menus, toasts & drawers — NEVER bleed through underlying UI */

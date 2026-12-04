@@ -734,13 +734,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
                 <AnimatedNumber value={formatVnd(monthSummary.netExpenseVnd)} />
               </div>
-              <div className="text-[12px] mt-1.5 opacity-90 tabular-nums">
+              <div className="text-[12px] mt-1.5 opacity-95 tabular-nums">
                 {monthSummary.totalRefundVnd > 0n
                   ? pick(
-                      `Chi gộp ${formatVnd(monthSummary.grossExpenseVnd)} − Hoàn ${formatVnd(monthSummary.totalRefundVnd)}`,
-                      `Gross ${formatVnd(monthSummary.grossExpenseVnd)} − Refund ${formatVnd(monthSummary.totalRefundVnd)}`
+                      `Chi tiêu trừ hoàn tiền (${formatVnd(monthSummary.grossExpenseVnd)} − ${formatVnd(monthSummary.totalRefundVnd)})`,
+                      `Expenses minus refunds (${formatVnd(monthSummary.grossExpenseVnd)} − ${formatVnd(monthSummary.totalRefundVnd)})`
                     )
-                  : pick('Chưa có khoản hoàn tiền trong kỳ', 'No refunds this period')}
+                  : pick('Tổng chi trừ các khoản hoàn tiền trong tháng', 'Total expenses minus refunds this month')}
               </div>
             </div>
 
@@ -754,21 +754,119 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               <div className="font-title font-extrabold text-[24px] tracking-[-0.03em] mt-2 tabular-nums">
                 <AnimatedNumber value={formatVnd(monthSummary.netSavingsVnd)} />
               </div>
-              <div className="text-[12px] mt-1.5 opacity-85 tabular-nums">
+              <div className="text-[12px] mt-1.5 opacity-90 tabular-nums">
                 {monthSummary.totalIncomeVnd > 0n
-                  ? pick(`Tỷ lệ tiết kiệm: ${savingsRatePct}% thu nhập`, `Savings rate: ${savingsRatePct}% of income`)
-                  : pick('Thu nhập − Chi ròng trong kỳ', 'Income − Net expense')}
+                  ? pick(
+                      `Thu nhập − Chi ròng (${savingsRatePct}% thu nhập)`,
+                      `Income − Net expense (${savingsRatePct}% of income)`
+                    )
+                  : pick('Thu nhập − Chi ròng trong tháng', 'Income minus net expense this month')}
               </div>
             </div>
           </div>
 
-          {/* Interactive Charts Card (Line / Pie / Bar Switcher) */}
-          <FinanceChartsPanel
-            yearMonth={yearMonth}
-            transactions={transactions}
-            sparkline={sparkline}
-            onSelectYearMonth={setYearMonth}
-          />
+          {/* Interactive Charts OR Clear 2-Step Onboarding when no transactions exist yet */}
+          {activeTransactions.length === 0 ? (
+            <div className="rounded-3xl p-5 sm:p-6 glass-panel-strong space-y-4">
+              <div className="space-y-1">
+                <h2 className="font-title font-bold text-[1.0625rem]">
+                  {pick('Bắt đầu theo dõi tài chính trong 2 bước', 'Start tracking your finances in 2 steps')}
+                </h2>
+                <p className="text-[0.875rem]" style={{ color: 'var(--muted)' }}>
+                  {pick(
+                    'Biểu đồ dòng tiền, biểu đồ tròn và so sánh 6 tháng sẽ tự động hiển thị ngay khi bạn có giao dịch đầu tiên.',
+                    'Cashflow, category pie, and 6-month bar charts will appear automatically as soon as you record your first entry.'
+                  )}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div
+                  className="rounded-2xl p-4 border flex flex-col justify-between gap-3"
+                  style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+                >
+                  <div className="space-y-1">
+                    <div className="font-title font-bold text-[0.9375rem]">
+                      {pick('1. Thiết lập số dư ban đầu', '1. Set opening fund balances')}
+                    </div>
+                    <p className="text-[0.8125rem] leading-relaxed" style={{ color: 'var(--muted)' }}>
+                      {pick(
+                        'Nhập số tiền hiện có trong Ví tiền mặt hoặc Ngân hàng chính để Tổng tài sản phản ánh đúng thực tế.',
+                        'Enter your current balance for Cash Wallet or Main Bank so Total Net Worth starts accurately.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeFunds[0] && (
+                      <button
+                        type="button"
+                        onClick={() => openEditFund(activeFunds[0]!)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                        style={{ borderColor: 'var(--line-strong)', background: 'var(--paper)' }}
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        {pick(
+                          `Đặt số dư ${localizeDefaultName(activeFunds[0].name, lang)}`,
+                          `Set ${localizeDefaultName(activeFunds[0].name, lang)} balance`
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTab('funds')}
+                      className="px-3 py-2 rounded-full text-[0.8125rem] font-semibold hover:underline cursor-pointer"
+                      style={{ color: 'var(--accent-teal)' }}
+                    >
+                      {pick('Quản lý tất cả quỹ →', 'Manage all funds →')}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-2xl p-4 border flex flex-col justify-between gap-3"
+                  style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+                >
+                  <div className="space-y-1">
+                    <div className="font-title font-bold text-[0.9375rem]">
+                      {pick('2. Ghi giao dịch đầu tiên', '2. Record your first transaction')}
+                    </div>
+                    <p className="text-[0.8125rem] leading-relaxed" style={{ color: 'var(--muted)' }}>
+                      {pick(
+                        'Thử ghi một khoản chi ăn uống hoặc khoản thu nhập tháng này để xem dòng tiền cập nhật tức thì.',
+                        'Add a quick expense or income entry for this month to see your live cashflow update.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openCreateTx('expense')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-semibold cursor-pointer"
+                      style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {pick('Ghi chi tiêu', 'Add Expense')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openCreateTx('income')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{ borderColor: 'var(--line-strong)', background: 'var(--paper)' }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {pick('Ghi thu nhập', 'Add Income')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <FinanceChartsPanel
+              yearMonth={yearMonth}
+              transactions={transactions}
+              sparkline={sparkline}
+              onSelectYearMonth={setYearMonth}
+            />
+          )}
 
           {/* Recent Transactions in Month */}
           <div className="rounded-3xl p-5 glass-panel-strong">

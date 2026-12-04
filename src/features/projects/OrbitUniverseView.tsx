@@ -51,6 +51,7 @@ interface OrbitUniverseViewProps {
   projectNodes: ProjectNode[];
   motionEnabled: boolean;
   onOpenProject: (projectId: string) => void;
+  onSuggestTitle?: (title: string) => void;
 }
 
 export function OrbitUniverseView({
@@ -59,6 +60,7 @@ export function OrbitUniverseView({
   projectNodes,
   motionEnabled,
   onOpenProject,
+  onSuggestTitle,
 }: OrbitUniverseViewProps) {
   const { pick } = useI18n();
   const { showNotice } = useUiStore();
@@ -897,18 +899,39 @@ export function OrbitUniverseView({
       {projects.length === 0 && (
         <div
           data-solar-ui="true"
-          className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(430px,calc(100%-24px))] rounded-2xl p-4 sm:p-5 text-center glass-popover tide-pop-in"
+          className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(460px,calc(100%-24px))] rounded-2xl p-4 sm:p-5 text-center glass-popover space-y-3 tide-pop-in"
         >
-          <FolderKanban className="w-7 h-7 mx-auto mb-1.5 opacity-60" />
-          <div className="font-title font-bold text-[15.5px]">
-            {pick('Vũ trụ dự án đang chờ ý tưởng đầu tiên', 'Your project orbit awaits its first idea')}
+          <div>
+            <FolderKanban className="w-7 h-7 mx-auto mb-1.5 opacity-65" />
+            <div className="font-title font-bold text-[1rem]">
+              {pick('Bắt đầu dự án sơ đồ nhánh đầu tiên', 'Start your first mind-map project')}
+            </div>
+            <div className="text-[0.8125rem] mt-1 leading-relaxed" style={{ color: 'var(--muted)' }}>
+              {pick(
+                'Mỗi dự án sẽ hiển thị trên vòng quỹ đạo để theo dõi tiến độ nhanh; bấm vào dự án để vẽ các nhánh công việc chi tiết.',
+                'Each project appears on the orbit rings for quick progress tracking; open any project to map out detailed branches.'
+              )}
+            </div>
           </div>
-          <div className="text-[12.5px] mt-1 leading-relaxed" style={{ color: 'var(--muted)' }}>
-            {pick(
-              'Nhập tên dự án ở thanh bên dưới để thả hành tinh ý tưởng đầu tiên vào quỹ đạo.',
-              'Enter a project name below to launch your first planet into orbit.'
-            )}
-          </div>
+          {onSuggestTitle && (
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {[
+                pick('Kế hoạch ôn thi', 'Finals Study Plan'),
+                pick('Website cá nhân', 'Personal Website'),
+                pick('Chuyến đi cuối tuần', 'Weekend Trip'),
+              ].map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => onSuggestTitle(sample)}
+                  className="px-3 py-1 rounded-full text-[0.75rem] font-semibold border hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                >
+                  {pick(`Ví dụ: ${sample}`, `Try: ${sample}`)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

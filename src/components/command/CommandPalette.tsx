@@ -175,8 +175,8 @@ export function CommandPalette({
         {
           id: 'act-nav-notes',
           scope: 'actions',
-          title: pick('Đi tới Ghi chú nhanh', 'Go to Quick Note'),
-          subtitle: pick('Mở bảng ghi chú nhiều cột', 'Open multi-column Kanban notes'),
+          title: pick('Đi tới Ghi chú', 'Go to Notes'),
+          subtitle: pick('Mở bảng ghi chú nhiều cột', 'Open multi-column notes board'),
           icon: NotebookPen,
           run: () => {
             closeCommand();
@@ -278,7 +278,7 @@ export function CommandPalette({
           id: `qn-${n.id}`,
           scope: 'notes',
           title: firstLine,
-          subtitle: pick('Ghi chú nhanh', 'Quick Note'),
+          subtitle: pick('Ghi chú', 'Notes'),
           icon: NotebookPen,
           run: () => {
             closeCommand();

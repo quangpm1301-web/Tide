@@ -228,11 +228,15 @@ export function OceanShelf({
       (selectedTaskGroupId === null || t.groupId === selectedTaskGroupId)
   );
 
+  const selectedGroup = selectedTaskGroupId
+    ? activeGroups.find((g) => g.id === selectedTaskGroupId) ?? null
+    : null;
+
   return (
     <section
       ref={shelfRef}
       aria-label={pick('Danh mục công việc và lời nhắc', 'Tasks and reminders sidebar')}
-      className="relative overflow-hidden rounded-[24px] border shadow-sm lg:sticky lg:top-5"
+      className="relative overflow-hidden rounded-[24px] border shadow-sm xl:sticky xl:top-5"
       style={{
         borderColor: 'var(--line)',
         boxShadow: 'var(--shadow-soft)',
@@ -250,8 +254,8 @@ export function OceanShelf({
           className="absolute inset-0"
           style={{
             background: preferences.oceanNight
-              ? 'linear-gradient(180deg, rgb(11 26 42 / 0.92) 0%, rgb(11 26 42 / 0.84) 68%, rgb(10 24 38 / 0.52) 100%)'
-              : 'linear-gradient(180deg, rgb(255 255 255 / 0.94) 0%, rgb(255 255 255 / 0.86) 66%, rgb(245 251 253 / 0.44) 100%)',
+              ? 'linear-gradient(180deg, rgb(11 26 42 / 0.94) 0%, rgb(11 26 42 / 0.9) 70%, rgb(10 24 38 / 0.72) 100%)'
+              : 'linear-gradient(180deg, rgb(255 255 255 / 0.96) 0%, rgb(255 255 255 / 0.92) 70%, rgb(245 251 253 / 0.76) 100%)',
           }}
         />
       </div>
@@ -634,16 +638,6 @@ export function OceanShelf({
               >
                 {pick('Tất cả', 'All')} ({activeReminders.length})
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  openWorkItemModal({ defaultKind: 'reminder', defaultDate: today })
-                }
-                className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold px-3 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                {pick('Lời nhắc mới', 'New Reminder')}
-              </button>
             </div>
 
             <ul className="space-y-1">
@@ -684,7 +678,7 @@ export function OceanShelf({
           </div>
         )}
 
-        {/* Bottom Shelf Controls: Ocean Day/Night + Quick Add */}
+        {/* Bottom Shelf Controls: Ocean Day/Night + Scoped Action (no duplicate page CTA) */}
         <div className="mt-5 pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--line)' }}>
           <button
             type="button"
@@ -694,6 +688,11 @@ export function OceanShelf({
               preferences.oceanNight
                 ? pick('Chuyển cảnh biển sang ban ngày', 'Switch to Ocean Day')
                 : pick('Chuyển cảnh biển sang ban đêm', 'Switch to Ocean Night')
+            }
+            title={
+              preferences.oceanNight
+                ? pick('Đang ở Biển đêm — bấm chuyển Biển ngày', 'Ocean Night — click for Ocean Day')
+                : pick('Đang ở Biển ngày — bấm chuyển Biển đêm', 'Ocean Day — click for Ocean Night')
             }
             className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm border cursor-pointer transition-transform hover:scale-105 shrink-0"
             style={{
@@ -709,21 +708,45 @@ export function OceanShelf({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              openWorkItemModal({
-                defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
-                defaultGroupId: selectedTaskGroupId,
-                defaultDate: shelfTab === 'reminders' ? today : null,
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold shadow-sm cursor-pointer transition-transform hover:scale-[1.02]"
-            style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-          >
-            <Plus className="w-4 h-4" />
-            {shelfTab === 'reminders' ? pick('Thêm lời nhắc', 'Add Reminder') : pick('Thêm công việc', 'Add Task')}
-          </button>
+          {shelfTab === 'tasks' ? (
+            <button
+              type="button"
+              onClick={() =>
+                openWorkItemModal({
+                  defaultKind: 'task',
+                  defaultGroupId: selectedTaskGroupId,
+                  defaultDate: null,
+                })
+              }
+              title={
+                selectedGroup
+                  ? pick(
+                      `Thêm việc mới trực tiếp vào nhóm "${selectedGroup.name}"`,
+                      `Add a new task directly to "${localizeDefaultName(selectedGroup.name, lang)}"`
+                    )
+                  : pick(
+                      'Thêm việc mới chưa đặt hạn ngày',
+                      'Add a task without setting a due date yet'
+                    )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer transition-colors hover:bg-black/6 dark:hover:bg-white/10 min-w-0"
+              style={{ background: 'var(--soft)', borderColor: 'var(--line-strong)' }}
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {selectedGroup
+                  ? pick(
+                      `Thêm vào ${localizeDefaultName(selectedGroup.name, lang)}`,
+                      `Add to ${localizeDefaultName(selectedGroup.name, lang)}`
+                    )
+                  : pick('Thêm chưa xếp ngày', 'Add unscheduled')}
+              </span>
+            </button>
+          ) : (
+            <span className="text-[0.8125rem] font-medium" style={{ color: 'var(--muted)' }}>
+              {preferences.oceanNight ? pick('Chế độ Biển đêm', 'Ocean Night') : pick('Chế độ Biển ngày', 'Ocean Day')}
+            </span>
+          )}
         </div>
       </div>
     </section>

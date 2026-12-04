@@ -92,7 +92,7 @@ export function Sidebar({
     try {
       await createQuickNote(db, trimmed);
       setQuickCapture('');
-      showNotice('success', pick('Đã lưu nhanh vào Ghi chú nhanh.', 'Saved to Quick Note.'));
+      showNotice('success', pick('Đã lưu vào Ghi chú (cột Ý tưởng).', 'Saved to Notes (Ideas column).'));
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : pick('Không thể lưu ghi chú.', 'Could not save note.'));
     }
@@ -100,7 +100,7 @@ export function Sidebar({
 
   const mainNav: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
     { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
-    { id: 'quick-notes', label: pick('Ghi chú nhanh', 'Quick Note'), icon: NotebookPen },
+    { id: 'quick-notes', label: pick('Ghi chú', 'Notes'), icon: NotebookPen },
     { id: 'projects', label: pick('Dự án', 'Projects'), icon: FolderKanban },
     { id: 'finance', label: pick('Tài chính', 'Finance'), icon: Wallet },
     { id: 'relax', label: pick('Thư giãn', 'Relax'), icon: Waves },
@@ -109,8 +109,8 @@ export function Sidebar({
   const renderContent = (isMobile: boolean) => {
     const isCompact = !isMobile && collapsed;
     return (
-      <div className="flex flex-col h-full px-4 py-5 overflow-y-auto">
-        <div className="flex items-center justify-between px-1.5 mb-7">
+      <div className="flex flex-col h-full px-4 py-4 overflow-y-auto">
+        <div className="flex items-center justify-between px-1.5 mb-5">
           <a
             href="/welcome"
             onClick={(e) => {
@@ -196,7 +196,7 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="my-5 border-t" style={{ borderColor: 'var(--line)' }} />
+        <div className="my-3.5 border-t" style={{ borderColor: 'var(--line)' }} />
 
         <nav
           aria-label={pick('Tiện ích', 'Utilities')}
@@ -293,7 +293,7 @@ export function Sidebar({
           </a>
         </nav>
 
-        <div className="mt-auto pt-5 space-y-2.5">
+        <div className="mt-auto pt-3.5 space-y-2">
           {!isCompact && (
             <div
               className="rounded-2xl p-3 border space-y-2 tide-focus-shell"
@@ -303,15 +303,15 @@ export function Sidebar({
                 <label
                   htmlFor={isMobile ? 'quick-capture-mobile' : 'quick-capture-desktop'}
                   className="text-[0.8125rem] font-semibold"
-                  style={{ color: 'var(--muted)' }}
+                  style={{ color: 'var(--ink)' }}
                 >
-                  {pick('Ghi chú nhanh', 'Quick note')}
+                  {pick('Ghi nhanh', 'Quick capture')}
                 </label>
                 {quickCapture.trim() && (
                   <button
                     type="button"
                     onClick={() => void handleSidebarCapture()}
-                    aria-label={pick('Lưu ghi chú nhanh', 'Save quick note')}
+                    aria-label={pick('Lưu ghi nhanh vào cột Ý tưởng', 'Save quick note to Ideas column')}
                     className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer"
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
@@ -331,9 +331,12 @@ export function Sidebar({
                     void handleSidebarCapture();
                   }
                 }}
-                placeholder={pick('Đang nghĩ gì? Gõ ở đây...', "What's on your mind?...")}
+                placeholder={pick('Gõ ý tưởng ở đây...', 'Jot a thought here...')}
                 className="w-full text-[0.9375rem] bg-transparent outline-none resize-none leading-snug tide-bare-input"
               />
+              <div className="text-[0.75rem] leading-snug" style={{ color: 'var(--muted)' }}>
+                {pick('Nhấn Enter để lưu vào cột Ý tưởng', 'Press Enter to save to Ideas')}
+              </div>
             </div>
           )}
 

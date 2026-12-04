@@ -227,7 +227,7 @@ export async function runPlannerSyncCycle(
             const template = allLocalDefaults[0];
             await db.taskGroups.put({
               id: init.defaultTaskGroupId,
-              name: template?.name ?? 'Cần làm',
+              name: template?.name ?? 'Cá nhân',
               color: template?.color ?? '#2563eb',
               sortOrder: 0,
               isDefault: true,

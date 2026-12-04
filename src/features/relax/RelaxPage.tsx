@@ -128,7 +128,7 @@ export function RelaxPage({
 
   const quickNavItems: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
     { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
-    { id: 'quick-notes', label: pick('Ghi chú nhanh', 'Quick Note'), icon: NotebookPen },
+    { id: 'quick-notes', label: pick('Ghi chú', 'Notes'), icon: NotebookPen },
     { id: 'projects', label: pick('Dự án', 'Projects'), icon: FolderKanban },
     { id: 'finance', label: pick('Tài chính', 'Finance'), icon: Wallet },
     { id: 'trash', label: pick('Thùng rác', 'Trash'), icon: Trash2 },
@@ -458,6 +458,11 @@ export function RelaxPage({
                   type="button"
                   onClick={() => void toggleNight()}
                   aria-pressed={preferences.oceanNight}
+                  title={
+                    preferences.oceanNight
+                      ? pick('Đang ở Biển đêm — bấm để chuyển sang Biển ngày', 'Ocean Night active — click to switch to Ocean Day')
+                      : pick('Đang ở Biển ngày — bấm để chuyển sang Biển đêm', 'Ocean Day active — click to switch to Ocean Night')
+                  }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer transition-colors"
                   style={
                     preferences.oceanNight
@@ -467,13 +472,13 @@ export function RelaxPage({
                 >
                   {preferences.oceanNight ? (
                     <>
-                      <Sun className="w-3.5 h-3.5 text-amber-500" />
-                      <span>{pick('Biển ngày', 'Ocean Day')}</span>
+                      <Moon className="w-3.5 h-3.5 text-sky-400" />
+                      <span>{pick('Nền: Biển đêm', 'Theme: Night')}</span>
                     </>
                   ) : (
                     <>
-                      <Moon className="w-3.5 h-3.5" />
-                      <span>{pick('Biển đêm', 'Ocean Night')}</span>
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{pick('Nền: Biển ngày', 'Theme: Day')}</span>
                     </>
                   )}
                 </button>
@@ -482,6 +487,11 @@ export function RelaxPage({
                   type="button"
                   onClick={() => void updateDevice({ motionEnabled: !deviceSettings.motionEnabled })}
                   aria-pressed={!deviceSettings.motionEnabled}
+                  title={
+                    deviceSettings.motionEnabled
+                      ? pick('Sóng đang chạy — bấm để tạm dừng chuyển động sóng', 'Waves are running — click to pause wave motion')
+                      : pick('Sóng đang tạm dừng — bấm để bật lại chuyển động sóng', 'Waves are paused — click to resume wave motion')
+                  }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer transition-colors"
                   style={
                     !deviceSettings.motionEnabled
@@ -491,13 +501,13 @@ export function RelaxPage({
                 >
                   {deviceSettings.motionEnabled ? (
                     <>
-                      <Pause className="w-3.5 h-3.5" />
-                      <span>{pick('Dừng sóng', 'Pause Waves')}</span>
+                      <Play className="w-3.5 h-3.5" />
+                      <span>{pick('Sóng: Đang chạy', 'Waves: On')}</span>
                     </>
                   ) : (
                     <>
-                      <Play className="w-3.5 h-3.5" />
-                      <span>{pick('Chạy sóng', 'Play Waves')}</span>
+                      <Pause className="w-3.5 h-3.5" />
+                      <span>{pick('Sóng: Đã dừng', 'Waves: Paused')}</span>
                     </>
                   )}
                 </button>
@@ -533,6 +543,11 @@ export function RelaxPage({
                   type="button"
                   onClick={() => void updateDevice({ audioEnabled: !deviceSettings.audioEnabled })}
                   aria-pressed={deviceSettings.audioEnabled}
+                  title={
+                    deviceSettings.audioEnabled
+                      ? pick('Âm thanh đang bật — bấm để tắt', 'Ambient sound is playing — click to mute')
+                      : pick('Âm thanh đang tắt — bấm để phát sóng & mưa', 'Ambient sound is off — click to play')
+                  }
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12.5px] font-semibold cursor-pointer shrink-0"
                   style={
                     deviceSettings.audioEnabled
@@ -543,12 +558,12 @@ export function RelaxPage({
                   {deviceSettings.audioEnabled ? (
                     <>
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>{pick('Đang phát', 'Playing')}</span>
+                      <span>{pick('Âm thanh: Bật', 'Sound: On')}</span>
                     </>
                   ) : (
                     <>
                       <VolumeX className="w-3.5 h-3.5" />
-                      <span>{pick('Âm thanh', 'Sound')}</span>
+                      <span>{pick('Âm thanh: Tắt', 'Sound: Off')}</span>
                     </>
                   )}
                 </button>

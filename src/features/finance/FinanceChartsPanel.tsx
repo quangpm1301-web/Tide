@@ -205,56 +205,67 @@ export function FinanceChartsPanel({
       {/* VIEW 1: LINE / CUMULATIVE SPARKLINE */}
       {chartType === 'line' && (
         <div key="chart-line" className="space-y-3 tide-view-enter">
-          <div className="flex justify-end text-[0.8125rem] tabular-nums" style={{ color: 'var(--muted)' }}>
-            <span>
-              {pick('Thấp nhất:', 'Min:')} <strong>{formatVnd(sparkline.minVal)}</strong>,{' '}
-              {pick('cao nhất:', 'max:')} <strong>{formatVnd(sparkline.maxVal)}</strong>
-            </span>
-          </div>
+          {sparkline.minVal === 0n && sparkline.maxVal === 0n ? (
+            <div className="py-10 text-center text-[0.9375rem]" style={{ color: 'var(--muted)' }}>
+              {pick(
+                'Tháng này chưa có khoản thu hoặc chi nào — hãy ghi giao dịch hoặc chuyển sang Biểu đồ cột để xem 6 tháng gần đây.',
+                'No income or expense recorded in this month yet — add an entry or switch to Bar Chart for the 6-month trend.'
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex justify-end text-[0.8125rem] tabular-nums" style={{ color: 'var(--muted)' }}>
+                <span>
+                  {pick('Thấp nhất:', 'Min:')} <strong>{formatVnd(sparkline.minVal)}</strong>,{' '}
+                  {pick('cao nhất:', 'max:')} <strong>{formatVnd(sparkline.maxVal)}</strong>
+                </span>
+              </div>
 
-          <svg
-            viewBox={`0 0 ${sparkline.width} ${sparkline.height}`}
-            className="w-full h-32 overflow-visible"
-            role="img"
-            aria-label={`${pick('Biểu đồ dòng tiền tích lũy', 'Cumulative cashflow chart')} ${formatYearMonthLabel(yearMonth, lang)}`}
-          >
-            <defs>
-              <linearGradient id="tide-cashflow-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1d8a99" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#1d8a99" stopOpacity="0.02" />
-              </linearGradient>
-            </defs>
-            <line
-              x1={0}
-              y1={sparkline.zeroY}
-              x2={sparkline.width}
-              y2={sparkline.zeroY}
-              stroke="currentColor"
-              strokeOpacity="0.16"
-              strokeDasharray="4 4"
-            />
-            {sparkline.areaPath && <path d={sparkline.areaPath} fill="url(#tide-cashflow-grad)" />}
-            {sparkline.linePath && (
-              <path
-                d={sparkline.linePath}
-                fill="none"
-                stroke="#1d8a99"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
-            {sparkline.lastPoint && (
-              <circle
-                cx={sparkline.lastPoint.x}
-                cy={sparkline.lastPoint.y}
-                r="4.2"
-                fill="#1d8a99"
-                stroke="#ffffff"
-                strokeWidth="2"
-              />
-            )}
-          </svg>
+              <svg
+                viewBox={`0 0 ${sparkline.width} ${sparkline.height}`}
+                className="w-full h-32 overflow-visible"
+                role="img"
+                aria-label={`${pick('Biểu đồ dòng tiền tích lũy', 'Cumulative cashflow chart')} ${formatYearMonthLabel(yearMonth, lang)}`}
+              >
+                <defs>
+                  <linearGradient id="tide-cashflow-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#1d8a99" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="#1d8a99" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+                <line
+                  x1={0}
+                  y1={sparkline.zeroY}
+                  x2={sparkline.width}
+                  y2={sparkline.zeroY}
+                  stroke="currentColor"
+                  strokeOpacity="0.16"
+                  strokeDasharray="4 4"
+                />
+                {sparkline.areaPath && <path d={sparkline.areaPath} fill="url(#tide-cashflow-grad)" />}
+                {sparkline.linePath && (
+                  <path
+                    d={sparkline.linePath}
+                    fill="none"
+                    stroke="#1d8a99"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+                {sparkline.lastPoint && (
+                  <circle
+                    cx={sparkline.lastPoint.x}
+                    cy={sparkline.lastPoint.y}
+                    r="4.2"
+                    fill="#1d8a99"
+                    stroke="#ffffff"
+                    strokeWidth="2"
+                  />
+                )}
+              </svg>
+            </>
+          )}
         </div>
       )}
 

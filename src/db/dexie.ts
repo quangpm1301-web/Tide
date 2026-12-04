@@ -192,7 +192,7 @@ export async function ensureWorkspaceDefaults(db: TideDatabase): Promise<{
       } else {
         await db.taskGroups.put({
           id: defaultTaskGroupId,
-          name: 'Cần làm',
+          name: 'Cá nhân',
           color: '#2563eb',
           sortOrder: 0,
           isDefault: true,
@@ -209,8 +209,8 @@ export async function ensureWorkspaceDefaults(db: TideDatabase): Promise<{
         if (totalTaskGroups === 0) {
           const starters = [
             { key: 'work', name: 'Công việc', color: '#1d8a99', sortOrder: 1 },
-            { key: 'learn', name: 'Học tập & cải tiến', color: '#8b5cf6', sortOrder: 2 },
-            { key: 'buy', name: 'Cần mua', color: '#f59e0b', sortOrder: 3 },
+            { key: 'learn', name: 'Học tập', color: '#8b5cf6', sortOrder: 2 },
+            { key: 'buy', name: 'Mua sắm', color: '#f59e0b', sortOrder: 3 },
           ];
           for (const g of starters) {
             await db.taskGroups.put({

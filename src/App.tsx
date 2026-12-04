@@ -46,11 +46,21 @@ export function App({ onOpenWelcome }: AppProps = {}) {
   // Strict multi-account IndexedDB isolation: tide_db_guest vs tide_db_user_<uid>
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
-  const { activeSection, setActiveSection, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
+  const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
   const [initialOpenSpotifyNowPlaying, setInitialOpenSpotifyNowPlaying] = useState(false);
+
+  // Sync active workspace section with browser URL & Back/Forward history
+  useEffect(() => {
+    syncSectionFromLocation();
+    const onPopState = () => {
+      syncSectionFromLocation();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [syncSectionFromLocation]);
 
   // Return cleanly to Relax + Spotify Now Playing after Spotify PKCE OAuth redirect
   useEffect(() => {
@@ -104,7 +114,7 @@ export function App({ onOpenWelcome }: AppProps = {}) {
           }
         : {
             planner: 'Kế hoạch | Tide',
-            'quick-notes': 'Ghi chú nhanh | Tide',
+            'quick-notes': 'Ghi chú | Tide',
             projects: 'Dự án | Tide',
             finance: 'Tài chính | Tide',
             relax: 'Thư giãn | Tide',
@@ -321,6 +331,7 @@ export function App({ onOpenWelcome }: AppProps = {}) {
       pendingOutboxCount={syncOutbox.length}
       openConflictCount={openConflictCount}
       epochStashCount={epochStash.length}
+      lastSyncedAt={syncCursorMeta?.lastSyncedAt ?? null}
       syncing={syncing}
       onOpenSyncModal={() => setSyncModalOpen(true)}
       onOpenWelcome={onOpenWelcome}

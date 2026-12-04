@@ -164,6 +164,7 @@
           <span>Tide</span>
         </a>
         <nav aria-label="Trang công khai">
+          <a href="/welcome">Giới thiệu</a>
           <a href="/privacy">Quyền riêng tư</a>
           <a href="/" class="cta">Mở Tide</a>
         </nav>
@@ -177,14 +178,14 @@
           <details class="faq-item" open>
             <summary>Dùng Tide có cần đăng nhập không?</summary>
             <div class="faq-body">
-              <p>Không bắt buộc. Tide hoạt động ngay ở chế độ cục bộ (Local-First) — dữ liệu lưu thẳng trên thiết bị của bạn và vẫn giữ nguyên khi tải lại trang hoặc mất mạng.</p>
+              <p>Không bắt buộc. Tide hoạt động ngay ở chế độ cục bộ — dữ liệu được lưu trực tiếp trên trình duyệt của thiết bị này và vẫn dùng được ngoại tuyến sau khi ứng dụng đã tải xong.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>Đồng bộ đa thiết bị hoạt động ra sao?</summary>
             <div class="faq-body">
-              <p>Bấm nút trạng thái góc trên phải để đăng nhập bằng Google. Khi đã đăng nhập, mọi thay đổi trong Kế hoạch sẽ tự động đồng bộ sau khoảng 0,7 giây và vẫn giữ hàng đợi ngoại tuyến nếu tạm mất kết nối.</p>
+              <p>Bấm nút <strong>Cục bộ</strong> ở góc trên phải để đăng nhập Google (khi bản triển khai đã cấu hình kết nối đám mây). Khi đã đăng nhập, các thay đổi trong <strong>Kế hoạch</strong> sẽ tự động đồng bộ khi có mạng và giữ hàng đợi ngoại tuyến nếu tạm mất kết nối.</p>
             </div>
           </details>
 
@@ -196,23 +197,23 @@
           </details>
 
           <details class="faq-item">
-            <summary>Làm sao sao lưu dữ liệu hoặc mang sang thiết bị khác?</summary>
+            <summary>Sao lưu JSON khác gì xuất CSV và chuyển dữ liệu sang máy khác thế nào?</summary>
             <div class="faq-body">
-              <p>Vào <strong>Cài đặt → Sao lưu JSON &amp; CSV</strong> để xuất bản sao JSON đầy đủ hoặc xuất bảng tính CSV mở bằng Excel / Google Sheets. Khi nhập lại bản sao JSON, Tide cho xem trước số lượng bản ghi trước khi Gộp hoặc Thay thế.</p>
+              <p>Vào <strong>Cài đặt → Sao lưu JSON &amp; CSV</strong>. Dùng file <strong>JSON</strong> để sao lưu và khôi phục toàn bộ dữ liệu Tide (hoặc chuyển sang máy khác); dùng <strong>CSV</strong> để xem, lọc và xử lý bảng dữ liệu trong Excel / Google Sheets. Khi nhập file JSON, Tide cho xem trước số lượng bản ghi rồi để bạn chọn <strong>Gộp</strong> (giữ dữ liệu hiện có) hoặc <strong>Thay thế</strong> (tự tải bản dự phòng trước khi ghi đè).</p>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>Mục Thư giãn (Spotify &amp; đĩa vinyl) và hiệu ứng Kính lỏng (Liquid Glass) hoạt động ra sao?</summary>
+            <summary>Mục Thư giãn (Spotify, đĩa vinyl) và Kính lỏng (WebGL) có sẵn điều kiện gì?</summary>
             <div class="faq-body">
-              <p>Trong <strong>Thư giãn</strong>, bạn có thể bật tiếng gió biển / mưa, mở trình phát <strong>Playlist Spotify</strong> ngay trong Tide cùng đĩa vinyl xoay theo nhạc (kéo thả xoay trực tiếp mà không ảnh hưởng phát nhạc), hoặc kết nối chế độ <em>Đang nghe trên Spotify</em> chỉ đọc. Trong <strong>Cài đặt → Giao diện</strong>, bạn có thể chuyển giữa <strong>Kính mờ nhẹ</strong> và <strong>Kính lỏng (WebGL)</strong> áp dụng toàn trang.</p>
+              <p>Trong <strong>Thư giãn</strong>, bạn có thể bật tiếng gió biển, 5 mức mưa và mở thẻ <strong>Spotify</strong> ở góc phải (cần có mạng để tải trình phát Playlist nhúng kèm đĩa vinyl tương tác; nếu chưa đăng nhập Spotify trên trình duyệt, trình phát chạy ở chế độ nghe thử). Tab <em>Đang nghe Spotify</em> chỉ khả dụng khi bản triển khai có cấu hình kết nối Spotify OAuth. Trong <strong>Cài đặt → Nền biển &amp; Giao diện → Chất liệu kính toàn trang</strong>, bạn có thể chuyển giữa <strong>Kính mờ chuẩn</strong> và <strong>Liquid Glass (WebGL)</strong>; nếu thiết bị không hỗ trợ WebGL hoặc đang bật giảm chuyển động, giao diện tự động dùng kính mờ chuẩn.</p>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>Điều hướng nhanh bằng bàn phím &amp; bảng lệnh ⌘K</summary>
+            <summary>Điều hướng nhanh bằng bàn phím, đường dẫn mục &amp; bảng lệnh ⌘K</summary>
             <div class="faq-body">
-              <p>Nhấn <kbd>Ctrl</kbd>+<kbd>K</kbd> (hoặc <kbd>⌘</kbd>+<kbd>K</kbd>) bất cứ lúc nào để mở <strong>Tìm nhanh &amp; Bảng lệnh</strong> xuyên suốt Kế hoạch, Ghi chú, Dự án và Tài chính. Nhấn <kbd>Tab</kbd> ngay đầu trang để hiện nút <em>Bỏ qua đến nội dung chính</em>; dùng <kbd>←</kbd> / <kbd>→</kbd> để chuyển tab; nhấn <kbd>Esc</kbd> để đóng menu hoặc hộp thoại.</p>
+              <p>Mỗi mục đều có đường dẫn riêng (<code>/</code> cho Kế hoạch, <code>/notes</code> cho Ghi chú, <code>/projects</code> cho Dự án, <code>/finance</code> cho Tài chính, <code>/relax</code> cho Thư giãn, <code>/trash</code> cho Thùng rác) nên bạn có thể đánh dấu trang hoặc dùng nút Back/Forward của trình duyệt. Nhấn <kbd>Ctrl</kbd>+<kbd>K</kbd> (hoặc <kbd>⌘</kbd>+<kbd>K</kbd>) để mở <strong>Tìm nhanh &amp; Bảng lệnh</strong>; nhấn <kbd>Tab</kbd> ngay đầu trang để hiện nút <em>Bỏ qua đến nội dung chính</em>; nhấn <kbd>Esc</kbd> để đóng hộp thoại.</p>
             </div>
           </details>
         </section>

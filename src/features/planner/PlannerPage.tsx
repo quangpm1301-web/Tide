@@ -86,8 +86,14 @@ export function PlannerPage({
 
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
+  const [showFullMonthTimeline, setShowFullMonthTimeline] = useState(false);
+  const [hideEmptyDays, setHideEmptyDays] = useState(false);
   const [selectedMobileDate, setSelectedMobileDate] = useState<string>(today);
   const toolbarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setShowFullMonthTimeline(false);
+  }, [viewYear, viewMonth]);
 
   useEffect(() => {
     if (!monthPickerOpen && !displayMenuOpen) return;
@@ -251,17 +257,18 @@ export function PlannerPage({
     setDisplayMenuOpen(false);
   };
 
-  // Timeline dates for viewed month — starts cleanly at Today (plus any earlier dates that have items!)
-  const timelineDates = useMemo(() => {
+  // Timeline dates for viewed month — starts cleanly at Today (plus any earlier dates with items)
+  const allMonthTimelineDates = useMemo(() => {
     const totalDays = daysInMonth(viewYear, viewMonth);
     const todayYear = Number(today.slice(0, 4));
     const todayMonth = Number(today.slice(5, 7));
     const todayDay = Number(today.slice(8, 10));
-    const startDay = viewYear === todayYear && viewMonth === todayMonth ? todayDay : 1;
+    const isCurrentMonth = viewYear === todayYear && viewMonth === todayMonth;
+    const startDay = isCurrentMonth ? todayDay : 1;
     const firstShown = formatLocalDate(viewYear, viewMonth, startDay);
 
     const dates: string[] = [];
-    if (viewYear === todayYear && viewMonth === todayMonth) {
+    if (isCurrentMonth) {
       const earlierDates = [...occurrencesByDate.keys()]
         .filter((d) => d < firstShown)
         .sort();
@@ -270,8 +277,48 @@ export function PlannerPage({
     for (let d = startDay; d <= totalDays; d++) {
       dates.push(formatLocalDate(viewYear, viewMonth, d));
     }
-    return dates;
+    return { dates, isCurrentMonth, firstShown };
   }, [viewYear, viewMonth, today, occurrencesByDate]);
+
+  // Compact default window: Today + next 7 days (8 days) or all dates with items; expandable to full month
+  const { timelineDates, hiddenRemainingDays, hiddenRemainingItemCount, totalVisibleMonthItems } = useMemo(() => {
+    const { dates, isCurrentMonth, firstShown } = allMonthTimelineDates;
+    const totalItems = dates.reduce((sum, d) => sum + (occurrencesByDate.get(d)?.length ?? 0), 0);
+
+    if (hideEmptyDays) {
+      const populated = dates.filter((d) => (occurrencesByDate.get(d)?.length ?? 0) > 0);
+      const result = populated.length > 0 ? populated : isCurrentMonth ? [today] : dates.slice(0, 1);
+      return {
+        timelineDates: result,
+        hiddenRemainingDays: 0,
+        hiddenRemainingItemCount: 0,
+        totalVisibleMonthItems: totalItems,
+      };
+    }
+
+    if (showFullMonthTimeline) {
+      return {
+        timelineDates: dates,
+        hiddenRemainingDays: 0,
+        hiddenRemainingItemCount: 0,
+        totalVisibleMonthItems: totalItems,
+      };
+    }
+
+    const windowEnd = addDaysLocal(firstShown, 7);
+    const compactDates = dates.filter(
+      (d) => d <= windowEnd || (occurrencesByDate.get(d)?.length ?? 0) > 0
+    );
+    const hiddenDates = dates.filter((d) => !compactDates.includes(d));
+    const hiddenItems = hiddenDates.reduce((sum, d) => sum + (occurrencesByDate.get(d)?.length ?? 0), 0);
+
+    return {
+      timelineDates: compactDates,
+      hiddenRemainingDays: hiddenDates.length,
+      hiddenRemainingItemCount: hiddenItems,
+      totalVisibleMonthItems: totalItems,
+    };
+  }, [allMonthTimelineDates, occurrencesByDate, hideEmptyDays, showFullMonthTimeline, today]);
 
   const formatDayHeader = (dateStr: string) => {
     return formatDayHeading(dateStr, today, tomorrow, lang);
@@ -404,8 +451,8 @@ export function PlannerPage({
         </button>
       </div>
 
-      {/* Two-column Desktop Layout (Shelf left + Timeline/Calendar right immediately above the fold!) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[336px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
+      {/* Balanced Desktop Layout: stacks cleanly below 1280px so calendar never cramps at ~1000px */}
+      <div className="grid grid-cols-1 xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[324px_minmax(0,1fr)] gap-5 xl:gap-6 items-start">
         <OceanShelf
           db={db}
           preferences={preferences}
@@ -564,8 +611,27 @@ export function PlannerPage({
                 </button>
               </div>
 
-              {/* Combined Completed Filter & Display Mode Menu */}
-              <div className="relative">
+              {/* Compact Timeline Empty-Days Toggle + Completed Filter Menu */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {calendarMode === 'timeline' && (
+                  <button
+                    type="button"
+                    aria-pressed={hideEmptyDays}
+                    onClick={() => setHideEmptyDays((v) => !v)}
+                    className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer transition-colors whitespace-nowrap hover:bg-black/5 dark:hover:bg-white/10"
+                    style={
+                      hideEmptyDays
+                        ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                        : { background: 'var(--soft)', borderColor: 'var(--line)' }
+                    }
+                  >
+                    {hideEmptyDays
+                      ? pick('Đang ẩn ngày trống', 'Empty days hidden')
+                      : pick('Ẩn ngày trống', 'Hide empty days')}
+                  </button>
+                )}
+
+                <div className="relative">
                 <button
                   type="button"
                   onClick={() => {
@@ -574,7 +640,7 @@ export function PlannerPage({
                   }}
                   aria-expanded={displayMenuOpen}
                   aria-label={pick('Tùy chọn việc đã xong', 'Completed items options')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer tabular-nums whitespace-nowrap hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
                   <Eye className="w-4 h-4 opacity-75" />
@@ -621,13 +687,59 @@ export function PlannerPage({
                     ))}
                   </div>
                 )}
+                </div>
               </div>
             </div>
           </div>
 
           {/* View 1: Editorial Timeline */}
           {calendarMode === 'timeline' ? (
-            <div key="view-timeline" className="divide-y tide-view-enter" style={{ borderColor: 'var(--line)' }}>
+            <div key="view-timeline" className="tide-view-enter">
+              {/* Guiding Empty State Prompt when current filter/month has 0 items */}
+              {totalVisibleMonthItems === 0 && (
+                <div
+                  className="mt-4 mb-2 rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                >
+                  <div className="space-y-1">
+                    <div className="font-title font-bold text-[1.0625rem]">
+                      {shelfTab === 'reminders'
+                        ? pick('Có lịch hẹn hay hạn chót nào cần nhớ không?', 'Anything important you want to remember?')
+                        : pick('Hôm nay bạn muốn hoàn thành điều gì?', 'What would you like to finish today?')}
+                    </div>
+                    <p className="text-[0.875rem]" style={{ color: 'var(--muted)' }}>
+                      {shelfTab === 'reminders'
+                        ? pick(
+                            'Tạo lời nhắc đầu tiên để Tide báo ngay khi đến ngày hẹn.',
+                            'Create your first reminder so Tide keeps upcoming dates in view.'
+                          )
+                        : pick(
+                            'Bắt đầu bằng một công việc nhỏ cho hôm nay, hoặc chọn nhanh một ngày trong 7 ngày tới bên dưới.',
+                            'Start with one clear task for today, or pick any day in the next 7 days below.'
+                          )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openWorkItemModal({
+                        defaultKind: shelfTab === 'reminders' ? 'reminder' : 'task',
+                        defaultGroupId: selectedTaskGroupId,
+                        defaultDate: today,
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer shrink-0 shadow-xs"
+                    style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    {shelfTab === 'reminders'
+                      ? pick('Tạo lời nhắc đầu tiên', 'Create first reminder')
+                      : pick('Tạo công việc đầu tiên', 'Create first task')}
+                  </button>
+                </div>
+              )}
+
+              <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
               {timelineDates.map((dateStr) => {
                 const dayItems = occurrencesByDate.get(dateStr) ?? [];
                 const dayNum = Number(dateStr.slice(8, 10));
@@ -638,10 +750,10 @@ export function PlannerPage({
                 return (
                   <div
                     key={dateStr}
-                    className="py-5 sm:py-6 flex flex-col sm:flex-row gap-4 sm:gap-7 items-start"
+                    className={`${dayItems.length === 0 ? 'py-3.5 sm:py-4' : 'py-5 sm:py-6'} flex flex-col sm:flex-row gap-3 sm:gap-6 items-start`}
                   >
                     {/* Editorial Date Column */}
-                    <div className="w-full sm:w-36 shrink-0 flex sm:flex-col items-baseline sm:items-start justify-between sm:justify-start gap-2 sm:gap-0">
+                    <div className="w-full sm:w-32 shrink-0 flex sm:flex-col items-baseline sm:items-start justify-between sm:justify-start gap-2 sm:gap-0">
                       <div>
                         <div
                           className={`text-[1rem] font-bold ${
@@ -680,14 +792,14 @@ export function PlannerPage({
                     {/* Day Items Stream */}
                     <div className="flex-1 min-w-0 w-full space-y-2.5">
                       {dayItems.length === 0 ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <div className="flex items-center justify-between gap-3 py-1.5">
                           <span
-                            className="text-[0.9375rem] font-medium"
+                            className="text-[0.9375rem] font-medium whitespace-nowrap"
                             style={{ color: 'var(--muted)' }}
                           >
                             {shelfTab === 'reminders'
-                              ? pick('Không có lời nhắc', 'No reminders')
-                              : pick('Không có công việc', 'No tasks')}
+                              ? pick('Chưa có lời nhắc', 'No reminders')
+                              : pick('Chưa có công việc', 'No tasks')}
                           </span>
                           <button
                             type="button"
@@ -698,7 +810,7 @@ export function PlannerPage({
                                 defaultDate: dateStr,
                               })
                             }
-                            className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer shrink-0 whitespace-nowrap"
                           >
                             <Plus className="w-4 h-4" />
                             {pick('Thêm', 'Add')}
@@ -728,6 +840,35 @@ export function PlannerPage({
                   </div>
                 );
               })}
+              </div>
+
+              {/* Compact 7-day -> Full-month expand/collapse bar */}
+              {!hideEmptyDays && (hiddenRemainingDays > 0 || showFullMonthTimeline) && (
+                <div className="pt-4 mt-2 border-t flex flex-wrap items-center justify-center gap-2" style={{ borderColor: 'var(--line)' }}>
+                  {hiddenRemainingDays > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowFullMonthTimeline(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{ background: 'var(--soft)', borderColor: 'var(--line-strong)' }}
+                    >
+                      {pick(
+                        `Xem hết tháng (còn ${hiddenRemainingDays} ngày trống${hiddenRemainingItemCount > 0 ? `, ${hiddenRemainingItemCount} mục` : ''})`,
+                        `Show rest of month (${hiddenRemainingDays} more days)`
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowFullMonthTimeline(false)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{ background: 'var(--soft)', borderColor: 'var(--line-strong)' }}
+                    >
+                      {pick('Thu gọn về hôm nay & 7 ngày tới', 'Show today & next 7 days')}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             /* View 2: 7-Column Month Grid */

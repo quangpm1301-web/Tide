@@ -375,7 +375,7 @@ export class MockCloudSyncTransport implements SyncTransport {
     this.defaultTaskGroupId = defaultTaskGroupId;
     this.taskGroups.set(defaultTaskGroupId, {
       id: defaultTaskGroupId,
-      name: 'Cần làm',
+      name: 'Cá nhân',
       color: '#2563eb',
       sortOrder: 0,
       isDefault: true,

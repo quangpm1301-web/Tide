@@ -36,6 +36,7 @@ interface AppShellProps {
   pendingOutboxCount: number;
   openConflictCount: number;
   epochStashCount: number;
+  lastSyncedAt?: string | null;
   syncing: boolean;
   onOpenSyncModal: () => void;
   onOpenWelcome?: () => void;
@@ -52,6 +53,7 @@ export function AppShell({
   pendingOutboxCount,
   openConflictCount,
   epochStashCount,
+  lastSyncedAt = null,
   syncing,
   onOpenSyncModal,
   onOpenWelcome,
@@ -273,7 +275,14 @@ export function AppShell({
             <button
               type="button"
               onClick={onOpenSyncModal}
-              aria-label={pick('Mở trạng thái đồng bộ và xung đột', 'Open cloud sync and conflict status')}
+              aria-label={pick('Mở trạng thái lưu dữ liệu và đồng bộ', 'Open storage and cloud sync status')}
+              title={
+                userEmail
+                  ? lastSyncedAt
+                    ? pick('Đã đồng bộ với đám mây — bấm để xem chi tiết', 'Synced with cloud — click for details')
+                    : pick('Đã đăng nhập — bấm để đồng bộ Kế hoạch', 'Signed in — click to sync Planner')
+                  : pick('Đã lưu trên thiết bị này — bấm để xem hoặc bật đồng bộ', 'Saved on this device — click to inspect or enable sync')
+              }
               className="inline-flex items-center justify-center gap-2 h-8 w-8 sm:w-auto sm:h-9 sm:px-3.5 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
               style={
                 openConflictCount > 0 || epochStashCount > 0
@@ -302,12 +311,14 @@ export function AppShell({
                   <span className="hidden sm:inline">
                     {pendingOutboxCount > 0
                       ? pick(`Chờ đồng bộ (${pendingOutboxCount})`, `Pending (${pendingOutboxCount})`)
-                      : pick('Đã đồng bộ', 'Synced')}
+                      : lastSyncedAt
+                        ? pick('Đã đồng bộ', 'Synced')
+                        : pick('Đã kết nối', 'Connected')}
                   </span>
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-4 h-4 opacity-70" />
+                  <CloudOff className="w-4 h-4 opacity-75" />
                   <span className="hidden sm:inline">{pick('Cục bộ', 'Local')}</span>
                 </>
               )}
@@ -456,31 +467,33 @@ export function AppShell({
           {children}
         </main>
 
-        <footer
-          className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem]"
-          style={{ color: 'var(--muted)' }}
-        >
-          <span>{pick('Tide — Không gian làm việc tĩnh lặng', 'Tide — Calm Productivity Workspace')}</span>
-          <nav aria-label={pick('Thông tin và hỗ trợ', 'Information and support')} className="flex flex-wrap items-center gap-4">
-            <a
-              href="/welcome"
-              onClick={(e) => {
-                if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  onOpenWelcome();
-                }
-              }}
-              className="tide-line-link"
-            >
-              {pick('Trang giới thiệu', 'Welcome')}
-            </a>
-            <a href="/help" className="tide-line-link">
-              {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
-            </a>
-            <a href="/privacy" className="tide-line-link">
-              {pick('Quyền riêng tư', 'Privacy')}
-            </a>
-          </nav>
+        <footer className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-5 pt-2">
+          <div
+            className="rounded-2xl px-4 py-2.5 glass-panel flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] font-medium"
+            style={{ color: 'var(--muted)' }}
+          >
+            <span>{pick('Tide — Không gian làm việc tĩnh lặng', 'Tide — Calm Productivity Workspace')}</span>
+            <nav aria-label={pick('Thông tin và hỗ trợ', 'Information and support')} className="flex flex-wrap items-center gap-4" style={{ color: 'var(--ink)' }}>
+              <a
+                href="/welcome"
+                onClick={(e) => {
+                  if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onOpenWelcome();
+                  }
+                }}
+                className="tide-line-link"
+              >
+                {pick('Trang giới thiệu', 'Welcome')}
+              </a>
+              <a href="/help" className="tide-line-link">
+                {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
+              </a>
+              <a href="/privacy" className="tide-line-link">
+                {pick('Quyền riêng tư', 'Privacy')}
+              </a>
+            </nav>
+          </div>
         </footer>
       </div>
     </div>

@@ -162,7 +162,7 @@ export function TrashPage({
           type: 'noteGroup',
           category: 'group',
           title: ng.name,
-          subtitle: pick('Cột Quick Note', 'Quick Note Column'),
+          subtitle: pick('Cột Ghi chú', 'Note Column'),
           deletedAt: ng.deletedAt!,
           extraWarning: pick(
             'Các ghi chú còn nằm trong Thùng rác thuộc cột này (nếu có) sẽ chuyển tham chiếu về cột mặc định (Ý tưởng).',
@@ -180,8 +180,8 @@ export function TrashPage({
           category: 'note',
           title: n.content.split('\n')[0]?.slice(0, 80) || pick('(Ghi chú trống)', '(Empty note)'),
           subtitle: n.originalGroupName
-            ? pick(`Quick Note — từ cột đã xóa: ${n.originalGroupName}`, `Quick Note — from deleted column: ${n.originalGroupName}`)
-            : 'Quick Note',
+            ? pick(`Ghi chú — từ cột đã xóa: ${n.originalGroupName}`, `Note — from deleted column: ${n.originalGroupName}`)
+            : pick('Ghi chú', 'Note'),
           deletedAt: n.deletedAt!,
         });
       }
@@ -231,7 +231,10 @@ export function TrashPage({
           type: 'financeTx',
           category: 'finance',
           title: tx.title,
-          subtitle: `Finance (${tx.kind}) — ${formatVnd(tx.amountVnd)} (${tx.txDate})`,
+          subtitle: pick(
+            `Tài chính (${tx.kind === 'income' ? 'Thu' : tx.kind === 'expense' ? 'Chi' : tx.kind === 'transfer' ? 'Chuyển quỹ' : 'Hoàn tiền'}) — ${formatVnd(tx.amountVnd)} (${tx.txDate})`,
+            `Finance (${tx.kind}) — ${formatVnd(tx.amountVnd)} (${tx.txDate})`
+          ),
           deletedAt: tx.deletedAt!,
         });
       }
@@ -265,8 +268,8 @@ export function TrashPage({
             'success',
             res.reassignedToDefault
               ? pick(
-                  `Đã khôi phục "${entry.title}" về nhóm mặc định (Cần làm).`,
-                  `Restored "${entry.title}" to the default group (To Do).`
+                  `Đã khôi phục "${entry.title}" về nhóm mặc định (Cá nhân).`,
+                  `Restored "${entry.title}" to the default group (Personal).`
                 )
               : pick(`Đã khôi phục "${entry.title}".`, `Restored "${entry.title}".`)
           );
@@ -441,7 +444,7 @@ export function TrashPage({
     { id: 'task', label: pick('Công việc', 'Tasks'), count: deletedTasks.length },
     { id: 'reminder', label: pick('Lời nhắc', 'Reminders'), count: deletedReminders.length },
     { id: 'group', label: pick('Nhóm / Cột', 'Groups / Columns'), count: deletedTaskGroups.length + deletedNoteGroups.length },
-    { id: 'note', label: pick('Ghi chú nhanh', 'Quick Note'), count: deletedQuickNotes.length },
+    { id: 'note', label: pick('Ghi chú', 'Notes'), count: deletedQuickNotes.length },
     { id: 'project', label: pick('Dự án & Nhánh', 'Projects & Branches'), count: deletedProjects.length + deletedProjectNodes.length },
     { id: 'finance', label: pick('Tài chính', 'Finance'), count: deletedFinanceTx.length },
   ];

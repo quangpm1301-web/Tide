@@ -253,23 +253,50 @@ export function SyncStatusModal({
           )}
         </div>
 
-        {/* Outbox Queue Summary */}
+        {/* Storage / Outbox Queue Summary */}
         <div
-          className="p-4 rounded-2xl border flex items-center justify-between gap-3"
+          className="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3"
           style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
         >
-          <div>
-            <div className="font-semibold text-[13.5px]">{pick('Hàng đợi đồng bộ', 'Sync Outbox Queue')}</div>
-            <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-              {pick('Đang chờ gửi:', 'Pending:')} <strong>{outbox.length - rejectedOps.length}</strong>,{' '}
-              {pick('từ chối:', 'rejected:')} <strong>{rejectedOps.length}</strong>
-            </div>
-          </div>
-          {outbox.length === 0 && openConflicts.length === 0 && (
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="w-4 h-4" />
-              {pick('Đã đồng bộ hết', 'All synced')}
-            </span>
+          {userEmail ? (
+            <>
+              <div>
+                <div className="font-semibold text-[13.5px]">{pick('Hàng đợi đồng bộ', 'Sync Outbox Queue')}</div>
+                <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
+                  {pick('Đang chờ gửi:', 'Pending:')} <strong>{outbox.length - rejectedOps.length}</strong>,{' '}
+                  {pick('từ chối:', 'rejected:')} <strong>{rejectedOps.length}</strong>
+                </div>
+              </div>
+              {outbox.length === 0 && openConflicts.length === 0 && (
+                cursorMeta?.lastSyncedAt ? (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="w-4 h-4" />
+                    {pick('Đã đồng bộ hết', 'All synced')}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: 'var(--muted)' }}>
+                    <Cloud className="w-4 h-4" />
+                    {pick('Sẵn sàng đồng bộ', 'Ready to sync')}
+                  </span>
+                )
+              )}
+            </>
+          ) : (
+            <>
+              <div>
+                <div className="font-semibold text-[13.5px]">{pick('Lưu trữ trên thiết bị', 'Device Storage')}</div>
+                <div className="text-[12px]" style={{ color: 'var(--muted)' }}>
+                  {pick(
+                    'Chưa đăng nhập — mọi thay đổi chỉ lưu trên trình duyệt này, chưa gửi lên đám mây.',
+                    'Not signed in — all changes stay in this browser and are not synced to the cloud.'
+                  )}
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+                {pick('Đã lưu trên thiết bị này', 'Saved on this device')}
+              </span>
+            </>
           )}
         </div>
 

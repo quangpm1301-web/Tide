@@ -547,7 +547,7 @@ export async function applyBackupImport(
         if (!hasDefaultTaskGroup) {
           await db.taskGroups.put({
             id: defTaskGroupId,
-            name: 'Cần làm',
+            name: 'Cá nhân',
             color: '#2563eb',
             sortOrder: 0,
             isDefault: true,

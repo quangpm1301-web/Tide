@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, Repeat, Star, Trash2, X } from 'lucide-react';
+import { Bell, ChevronDown, Repeat, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { createUuid, getDefaultTaskGroupId, type TideDatabase } from '../../db/dexie';
 import {
   addDaysLocal,
@@ -95,6 +95,7 @@ export function WorkItemModal({
 
   // Scope selector for recurring edits/deletes ("Chỉ lần này" vs "Lần này và các lần sau")
   const [editScope, setEditScope] = useState<'this' | 'following'>('this');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -108,24 +109,39 @@ export function WorkItemModal({
     setEditScope('this');
 
     if (editingItem) {
+      const initTime = editingException?.overrideDueTime ?? editingItem.dueTime ?? '';
+      const initNotes = editingException?.overrideNotes ?? editingItem.notes;
+      const initAlerts = editingItem.advanceAlerts ?? [];
+      const initFreq = editingItem.recurrenceRule?.freq ?? 'none';
+      const initImportant = editingException?.overrideIsImportant ?? editingItem.isImportant;
+      const initCompleted = isEditingRecurringInstance
+        ? (editingException?.completed ?? false)
+        : editingItem.completed;
+
       setKind(editingItem.kind);
       setTitle(editingException?.overrideTitle ?? editingItem.title);
       setGroupId(editingItem.groupId ?? defGroupId);
       setDueDate(
         editingException?.overrideDueDate ?? editingOccurrenceDate ?? editingItem.dueDate ?? ''
       );
-      setDueTime(editingException?.overrideDueTime ?? editingItem.dueTime ?? '');
-      setNotes(editingException?.overrideNotes ?? editingItem.notes);
-      setAdvanceAlerts(editingItem.advanceAlerts ?? []);
-      setFreq(editingItem.recurrenceRule?.freq ?? 'none');
+      setDueTime(initTime);
+      setNotes(initNotes);
+      setAdvanceAlerts(initAlerts);
+      setFreq(initFreq);
       setInterval(editingItem.recurrenceRule?.interval ?? 1);
       setByWeekday(editingItem.recurrenceRule?.byWeekday ?? []);
       setSeriesEndDate(editingItem.seriesEndDate ?? '');
-      setIsImportant(editingException?.overrideIsImportant ?? editingItem.isImportant);
-      setCompleted(
-        isEditingRecurringInstance
-          ? (editingException?.completed ?? false)
-          : editingItem.completed
+      setIsImportant(initImportant);
+      setCompleted(initCompleted);
+      setAdvancedOpen(
+        Boolean(
+          initTime ||
+            initNotes.trim() ||
+            initAlerts.length > 0 ||
+            initFreq !== 'none' ||
+            initImportant ||
+            initCompleted
+        )
       );
     } else {
       setKind(defaultKind);
@@ -141,6 +157,7 @@ export function WorkItemModal({
       setSeriesEndDate('');
       setIsImportant(false);
       setCompleted(false);
+      setAdvancedOpen(false);
     }
   }, [
     open,
@@ -382,8 +399,68 @@ export function WorkItemModal({
     }
   };
 
+  const advancedSummaryParts: string[] = [];
+  if (dueTime) advancedSummaryParts.push(dueTime);
+  if (freq !== 'none') {
+    const freqLabels: Record<RecurrenceFreq, string> = {
+      daily: pick('Hằng ngày', 'Daily'),
+      weekly: pick('Hằng tuần', 'Weekly'),
+      monthly: pick('Hằng tháng', 'Monthly'),
+      yearly: pick('Hằng năm', 'Yearly'),
+    };
+    advancedSummaryParts.push(freqLabels[freq]);
+  }
+  if (advanceAlerts.length > 0) {
+    advancedSummaryParts.push(pick(`Báo trước (${advanceAlerts.length})`, `Alerts (${advanceAlerts.length})`));
+  }
+  if (notes.trim()) advancedSummaryParts.push(pick('Có ghi chú', 'Notes'));
+  if (isImportant) advancedSummaryParts.push(pick('Quan trọng', 'Important'));
+  if (completed) advancedSummaryParts.push(pick('Đã xong', 'Done'));
+
+  const modalFooter = (
+    <div className="flex items-center justify-between gap-2">
+      {editingItem ? (
+        <button
+          type="button"
+          onClick={() => void handleDelete()}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[0.8125rem] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+        >
+          <Trash2 className="w-4 h-4 shrink-0" />
+          <span>
+            {isEditingRecurringInstance
+              ? editScope === 'this'
+                ? pick('Bỏ qua lần này', 'Skip this occurrence')
+                : pick('Xóa từ lần này trở đi', 'Delete this & following')
+              : pick('Chuyển vào Thùng rác', 'Move to Trash')}
+          </span>
+        </button>
+      ) : (
+        <div />
+      )}
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={closeWorkItemModal}
+          className="px-4 py-2 rounded-full text-[0.875rem] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
+        >
+          {pick('Hủy', 'Cancel')}
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          disabled={submitting}
+          className="px-5 py-2 rounded-full text-[0.875rem] font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+          style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+        >
+          {editingItem ? pick('Cập nhật', 'Update') : pick('Lưu', 'Save')}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <ModalDialog open={open} onClose={closeWorkItemModal} titleId="work-item-modal-title">
+    <ModalDialog open={open} onClose={closeWorkItemModal} titleId="work-item-modal-title" footer={modalFooter}>
       <div className="flex items-center justify-between mb-4">
         <h2 id="work-item-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
           {editingItem
@@ -528,11 +605,14 @@ export function WorkItemModal({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Core Date Field + Clear Quick Chips */}
+        <div className="space-y-2">
           <div>
             <label htmlFor="wi-date" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
               {pick('Ngày đến hạn', 'Due Date')}{' '}
-              {kind === 'reminder' || freq !== 'none' ? '*' : pick('(tùy chọn)', '(optional)')}
+              {kind === 'reminder' || freq !== 'none'
+                ? pick('(bắt buộc)', '(required)')
+                : pick('(tùy chọn)', '(optional)')}
             </label>
             <input
               id="wi-date"
@@ -544,276 +624,301 @@ export function WorkItemModal({
             />
           </div>
 
-          <div>
-            <label htmlFor="wi-time" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
-              {pick('Giờ đến hạn', 'Due Time')}
-            </label>
-            <input
-              id="wi-time"
-              type="time"
-              value={dueTime}
-              onChange={(e) => setDueTime(e.target.value)}
-              className="w-full rounded-xl px-3.5 py-2.5 text-[1rem] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
-              style={{ borderColor: 'var(--line-strong)' }}
-            />
+          {/* Quick Date Chips */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: pick('Hôm nay', 'Today'), val: today },
+              { label: pick('Ngày mai', 'Tomorrow'), val: tomorrow },
+              { label: pick('Ngày mốt', 'In 2 days'), val: dayAfter },
+            ].map((chip) => (
+              <button
+                key={chip.val}
+                type="button"
+                onClick={() => setDueDate(chip.val)}
+                className={`px-3 py-1.5 rounded-full text-[0.8125rem] font-medium border cursor-pointer transition-colors ${
+                  dueDate === chip.val
+                    ? 'border-transparent font-semibold'
+                    : 'hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+                style={
+                  dueDate === chip.val
+                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                    : { borderColor: 'var(--line-strong)' }
+                }
+              >
+                {chip.label}
+              </button>
+            ))}
+            {kind === 'task' && freq === 'none' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDueDate('');
+                  setDueTime('');
+                }}
+                className={`px-3 py-1.5 rounded-full text-[0.8125rem] font-medium border cursor-pointer transition-colors ${
+                  !dueDate ? 'border-transparent font-semibold' : 'hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+                style={
+                  !dueDate
+                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                    : { borderColor: 'var(--line-strong)', color: 'var(--muted)' }
+                }
+              >
+                {pick('Không đặt hạn', 'No due date')}
+              </button>
+            )}
           </div>
-        </div>
 
-        {/* Quick Date Chips */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { label: pick('Hôm nay', 'Today'), val: today },
-            { label: pick('Ngày mai', 'Tomorrow'), val: tomorrow },
-            { label: pick('Ngày mốt', 'In 2 days'), val: dayAfter },
-          ].map((chip) => (
-            <button
-              key={chip.val}
-              type="button"
-              onClick={() => setDueDate(chip.val)}
-              className={`px-3 py-1 rounded-full text-[12px] font-medium border cursor-pointer transition-colors ${
-                dueDate === chip.val
-                  ? 'border-transparent font-semibold'
-                  : 'hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-              style={
-                dueDate === chip.val
-                  ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                  : { borderColor: 'var(--line-strong)' }
-              }
-            >
-              {chip.label}
-            </button>
-          ))}
-          {kind === 'task' && freq === 'none' && dueDate && (
-            <button
-              type="button"
-              onClick={() => {
-                setDueDate('');
-                setDueTime('');
-              }}
-              className="px-2.5 py-1 rounded-full text-[12px] hover:underline cursor-pointer"
-              style={{ color: 'var(--muted)' }}
-            >
-              {pick('Bỏ ngày', 'Clear date')}
-            </button>
+          {kind === 'task' && freq === 'none' && (
+            <p className="text-[0.8125rem]" style={{ color: 'var(--muted)' }}>
+              {dueDate
+                ? pick(
+                    `Đang đặt hạn ${dueDate === today ? 'hôm nay' : dueDate}. Chọn "Không đặt hạn" nếu muốn lưu chưa xếp ngày.`,
+                    `Scheduled for ${dueDate === today ? 'today' : dueDate}. Choose "No due date" to keep unscheduled.`
+                  )
+                : pick(
+                    'Không đặt hạn — mục này sẽ nằm gọn trong danh sách "Chưa xếp ngày".',
+                    'No due date — this task will stay in your "Unscheduled" backlog.'
+                  )}
+            </p>
           )}
         </div>
 
-        {/* Recurrence Controls (hidden when editing ONLY "this" occurrence) */}
-        {(!isEditingRecurringInstance || editScope === 'following') && (
-          <div
-            className="p-3.5 rounded-2xl border space-y-3"
-            style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+        {/* Progressive Disclosure: Advanced Options */}
+        <div className="rounded-2xl border overflow-hidden" style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}>
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((v) => !v)}
+            aria-expanded={advancedOpen}
+            aria-controls="wi-advanced-options"
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="wi-freq" className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-                  <Repeat className="w-3 h-3" />
-                  {pick('Lặp lại (cố định gốc)', 'Recurrence (fixed anchor)')}
-                </label>
-                <select
-                  id="wi-freq"
-                  value={freq}
-                  onChange={(e) => {
-                    const next = e.target.value as 'none' | RecurrenceFreq;
-                    setFreq(next);
-                    if (next !== 'none' && !dueDate) setDueDate(today);
-                  }}
-                  className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/75"
-                  style={{ borderColor: 'var(--line-strong)' }}
-                >
-                  <option value="none">{pick('Không lặp lại', 'Does not repeat')}</option>
-                  <option value="daily">{pick('Hằng ngày', 'Daily')}</option>
-                  <option value="weekly">{pick('Hằng tuần', 'Weekly')}</option>
-                  <option value="monthly">{pick('Hằng tháng (bám ngày gốc)', 'Monthly (anchor day)')}</option>
-                  <option value="yearly">{pick('Hằng năm', 'Yearly')}</option>
-                </select>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-2 text-[0.875rem] font-semibold">
+                <SlidersHorizontal className="w-4 h-4 shrink-0 opacity-75" />
+                <span>{pick('Tùy chọn nâng cao', 'Advanced options')}</span>
               </div>
-
-              {freq !== 'none' && (
-                <div>
-                  <label htmlFor="wi-interval" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-                    {pick('Khoảng cách (Mỗi N kỳ)', 'Interval (Every N)')}
-                  </label>
-                  <input
-                    id="wi-interval"
-                    type="number"
-                    min={1}
-                    max={99}
-                    value={interval}
-                    onChange={(e) => setInterval(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
-                    style={{ borderColor: 'var(--line-strong)' }}
-                  />
-                </div>
-              )}
+              <div className="text-[0.8125rem] truncate mt-0.5" style={{ color: 'var(--muted)' }}>
+                {advancedSummaryParts.length > 0
+                  ? advancedSummaryParts.join(' · ')
+                  : pick('Giờ, lặp lại định kỳ, báo trước, ghi chú, quan trọng', 'Time, recurrence, alerts, notes, priority')}
+              </div>
             </div>
+            <ChevronDown
+              className={`w-4 h-4 shrink-0 transition-transform duration-150 ${advancedOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-            {freq === 'weekly' && (
+          {advancedOpen && (
+            <div id="wi-advanced-options" className="px-4 pb-4 pt-3 space-y-4 border-t" style={{ borderColor: 'var(--line)' }}>
+              {/* Due Time */}
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] mb-1.5" style={{ color: 'var(--muted)' }}>
-                  {pick('Các thứ trong tuần', 'Days of Week')}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {WEEKDAY_CHIPS.map((wd) => {
-                    const active = byWeekday.includes(wd.day);
-                    return (
-                      <button
-                        key={wd.day}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => toggleWeekday(wd.day)}
-                        className="w-8 h-8 rounded-full text-[11.5px] font-semibold border cursor-pointer"
-                        style={
-                          active
-                            ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
-                            : { borderColor: 'var(--line-strong)' }
-                        }
-                      >
-                        {pick(wd.vi, wd.en)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {freq !== 'none' && (
-              <div>
-                <label htmlFor="wi-end-date" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-                  {pick('Ngày kết thúc chuỗi (tùy chọn)', 'Series End Date (optional)')}
+                <label htmlFor="wi-time" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                  {pick('Giờ đến hạn (tùy chọn)', 'Due Time (optional)')}
                 </label>
                 <input
-                  id="wi-end-date"
-                  type="date"
-                  value={seriesEndDate}
-                  onChange={(e) => setSeriesEndDate(e.target.value)}
-                  className="w-full rounded-xl px-3 py-1.5 text-[13px] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
+                  id="wi-time"
+                  type="time"
+                  value={dueTime}
+                  onChange={(e) => setDueTime(e.target.value)}
+                  className="w-full sm:w-52 rounded-xl px-3.5 py-2 text-[0.9375rem] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
                   style={{ borderColor: 'var(--line-strong)' }}
                 />
               </div>
-            )}
-          </div>
-        )}
 
-        {/* Advance Alerts Multi-Chips */}
-        {(!isEditingRecurringInstance || editScope === 'following') && (
-          <div>
-            <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.1em] mb-1.5" style={{ color: 'var(--muted)' }}>
-              <Bell className="w-3 h-3" />
-              {pick('Báo trước hạn (khi đang mở app)', 'Advance Alerts (while app is open)')}
+              {/* Recurrence Controls (hidden when editing ONLY "this" occurrence) */}
+              {(!isEditingRecurringInstance || editScope === 'following') && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="wi-freq" className="flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                        <Repeat className="w-3.5 h-3.5" />
+                        {pick('Lặp lại định kỳ', 'Repeat schedule')}
+                      </label>
+                      <select
+                        id="wi-freq"
+                        value={freq}
+                        onChange={(e) => {
+                          const next = e.target.value as 'none' | RecurrenceFreq;
+                          setFreq(next);
+                          if (next !== 'none' && !dueDate) setDueDate(today);
+                        }}
+                        className="w-full rounded-xl px-3 py-2 text-[0.875rem] border bg-white/85 dark:bg-slate-900/75"
+                        style={{ borderColor: 'var(--line-strong)' }}
+                      >
+                        <option value="none">{pick('Không lặp lại', 'Does not repeat')}</option>
+                        <option value="daily">{pick('Hằng ngày', 'Daily')}</option>
+                        <option value="weekly">{pick('Hằng tuần', 'Weekly')}</option>
+                        <option value="monthly">{pick('Hằng tháng (theo ngày đã chọn)', 'Monthly (same calendar day)')}</option>
+                        <option value="yearly">{pick('Hằng năm', 'Yearly')}</option>
+                      </select>
+                    </div>
+
+                    {freq !== 'none' && (
+                      <div>
+                        <label htmlFor="wi-interval" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                          {pick('Lặp mỗi (kỳ)', 'Repeat every')}
+                        </label>
+                        <input
+                          id="wi-interval"
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={interval}
+                          onChange={(e) => setInterval(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-full rounded-xl px-3 py-2 text-[0.875rem] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
+                          style={{ borderColor: 'var(--line-strong)' }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {freq === 'monthly' && (
+                    <p className="text-[0.8125rem]" style={{ color: 'var(--muted)' }}>
+                      {pick(
+                        'Ví dụ: nếu chọn ngày 31 hằng tháng, những tháng ít ngày hơn sẽ tự lấy ngày cuối tháng (28, 29 hoặc 30).',
+                        'Example: a 31st monthly schedule automatically lands on the last day of shorter months (28/29/30).'
+                      )}
+                    </p>
+                  )}
+
+                  {freq === 'weekly' && (
+                    <div>
+                      <div className="text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                        {pick('Các thứ trong tuần', 'Days of Week')}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {WEEKDAY_CHIPS.map((wd) => {
+                          const active = byWeekday.includes(wd.day);
+                          return (
+                            <button
+                              key={wd.day}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleWeekday(wd.day)}
+                              className="w-8 h-8 rounded-full text-[0.8125rem] font-semibold border cursor-pointer"
+                              style={
+                                active
+                                  ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                                  : { borderColor: 'var(--line-strong)' }
+                              }
+                            >
+                              {pick(wd.vi, wd.en)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {freq !== 'none' && (
+                    <div>
+                      <label htmlFor="wi-end-date" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                        {pick('Ngày kết thúc lặp (tùy chọn)', 'End repeat date (optional)')}
+                      </label>
+                      <input
+                        id="wi-end-date"
+                        type="date"
+                        value={seriesEndDate}
+                        onChange={(e) => setSeriesEndDate(e.target.value)}
+                        className="w-full sm:w-56 rounded-xl px-3 py-2 text-[0.875rem] border bg-white/85 dark:bg-slate-900/75 tabular-nums"
+                        style={{ borderColor: 'var(--line-strong)' }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Advance Alerts Multi-Chips */}
+              {(!isEditingRecurringInstance || editScope === 'following') && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--muted)' }}>
+                    <Bell className="w-3.5 h-3.5" />
+                    {pick('Báo trước hạn', 'Advance reminders')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ADVANCE_ALERT_OPTIONS.map((opt) => {
+                      const active = advanceAlerts.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => toggleAdvanceAlert(opt.id)}
+                          className="px-3 py-1.5 rounded-full text-[0.8125rem] font-medium border cursor-pointer"
+                          style={
+                            active
+                              ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                              : { borderColor: 'var(--line-strong)' }
+                          }
+                        >
+                          {pick(opt.vi, opt.en)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[0.8125rem]" style={{ color: 'var(--muted)' }}>
+                    {pick(
+                      'Lưu ý: thông báo nhắc chỉ hiển thị khi bạn đang mở Tide.',
+                      'Note: reminder alerts only appear while Tide is open in your browser.'
+                    )}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="wi-notes" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                  {pick('Ghi chú', 'Notes')}
+                </label>
+                <textarea
+                  id="wi-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={pick('Chi tiết cần nhớ...', 'Additional details...')}
+                  className="w-full rounded-xl px-3.5 py-2 text-[0.875rem] border bg-white/85 dark:bg-slate-900/75 resize-y"
+                  style={{ borderColor: 'var(--line-strong)' }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 pt-0.5">
+                <label className="inline-flex items-center gap-2 text-[0.875rem] font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isImportant}
+                    onChange={(e) => setIsImportant(e.target.checked)}
+                    className="w-4 h-4 accent-amber-500"
+                  />
+                  <Star className={`w-4 h-4 ${isImportant ? 'fill-amber-400 text-amber-500' : 'opacity-65'}`} />
+                  <span>{pick('Quan trọng', 'Important')}</span>
+                </label>
+
+                {(!isEditingRecurringInstance || editScope === 'this') && (
+                  <label className="inline-flex items-center gap-2 text-[0.875rem] font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={completed}
+                      onChange={(e) => setCompleted(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    <span>{pick('Đã hoàn thành', 'Completed')}</span>
+                  </label>
+                )}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {ADVANCE_ALERT_OPTIONS.map((opt) => {
-                const active = advanceAlerts.includes(opt.id);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleAdvanceAlert(opt.id)}
-                    className="px-3 py-1 rounded-full text-[12px] font-medium border cursor-pointer"
-                    style={
-                      active
-                        ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
-                        : { borderColor: 'var(--line-strong)' }
-                    }
-                  >
-                    {pick(opt.vi, opt.en)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div>
-          <label htmlFor="wi-notes" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-            {pick('Ghi chú', 'Notes')}
-          </label>
-          <textarea
-            id="wi-notes"
-            rows={2}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={pick('Chi tiết cần nhớ...', 'Additional details...')}
-            className="w-full rounded-xl px-3.5 py-2 text-[13.5px] border bg-white/80 dark:bg-slate-900/70 resize-y"
-            style={{ borderColor: 'var(--line-strong)' }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 pt-1">
-          <label className="inline-flex items-center gap-2 text-[13px] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isImportant}
-              onChange={(e) => setIsImportant(e.target.checked)}
-              className="w-4 h-4 accent-amber-500"
-            />
-            <Star className={`w-3.5 h-3.5 ${isImportant ? 'fill-amber-400 text-amber-500' : 'opacity-60'}`} />
-            <span>{pick('Quan trọng', 'Important')}</span>
-          </label>
-
-          {(!isEditingRecurringInstance || editScope === 'this') && (
-            <label className="inline-flex items-center gap-2 text-[13px] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={completed}
-                onChange={(e) => setCompleted(e.target.checked)}
-                className="w-4 h-4 accent-emerald-600"
-              />
-              <span>{pick('Đã hoàn thành', 'Completed')}</span>
-            </label>
           )}
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-xl px-3 py-2 text-[12.5px] font-medium"
+            className="rounded-xl px-3.5 py-2.5 text-[0.875rem] font-medium"
             style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
           >
             {error}
           </div>
         )}
-
-        <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: 'var(--line)' }}>
-          {editingItem ? (
-            <button
-              type="button"
-              onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-              {isEditingRecurringInstance
-                ? editScope === 'this'
-                  ? pick('Bỏ qua lần này', 'Skip this occurrence')
-                  : pick('Xóa từ lần này trở đi', 'Delete this & following')
-                : pick('Chuyển vào Thùng rác', 'Move to Trash')}
-            </button>
-          ) : (
-            <div />
-          )}
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={closeWorkItemModal}
-              className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
-            >
-              {pick('Hủy', 'Cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={submitting}
-              className="px-5 py-2 rounded-full text-[13px] font-semibold shadow-sm cursor-pointer disabled:opacity-50"
-              style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
-            >
-              {editingItem ? pick('Cập nhật', 'Update') : pick('Lưu', 'Save')}
-            </button>
-          </div>
-        </div>
       </div>
     </ModalDialog>
   );

@@ -3,6 +3,45 @@ import { persistLanguage, readStoredLanguage, type TideLang } from '../lib/i18n'
 import type { UndoSnapshot, WorkItemKind } from '../types/models';
 
 export type NavSection = 'planner' | 'trash' | 'quick-notes' | 'projects' | 'relax' | 'finance';
+
+export const SECTION_PATHS: Record<NavSection, string> = {
+  planner: '/',
+  'quick-notes': '/notes',
+  projects: '/projects',
+  finance: '/finance',
+  relax: '/relax',
+  trash: '/trash',
+};
+
+export function parseSectionFromLocation(pathname: string, search = ''): NavSection {
+  const normalized = (pathname.replace(/\/+$/, '') || '/').toLowerCase();
+  if (normalized === '/notes' || normalized === '/quick-notes') return 'quick-notes';
+  if (normalized === '/projects' || normalized === '/project') return 'projects';
+  if (normalized === '/finance') return 'finance';
+  if (normalized === '/relax') return 'relax';
+  if (normalized === '/trash') return 'trash';
+  if (normalized === '/planner') return 'planner';
+
+  if (search) {
+    try {
+      const params = new URLSearchParams(search);
+      const q = (params.get('section') ?? params.get('tab') ?? '').toLowerCase();
+      if (q === 'notes' || q === 'quick-notes') return 'quick-notes';
+      if (q === 'projects' || q === 'project') return 'projects';
+      if (q === 'finance') return 'finance';
+      if (q === 'relax') return 'relax';
+      if (q === 'trash') return 'trash';
+    } catch {
+      // ignore malformed query strings
+    }
+  }
+  return 'planner';
+}
+
+function readInitialSection(): NavSection {
+  if (typeof window === 'undefined') return 'planner';
+  return parseSectionFromLocation(window.location.pathname, window.location.search);
+}
 export type ShelfTab = 'tasks' | 'reminders';
 export type CalendarMode = 'timeline' | 'month';
 export type ReminderBucket = 'all' | 'overdue' | 'today' | 'important' | 'upcoming' | 'completed';
@@ -42,7 +81,8 @@ interface UiState {
   activeUndo: UndoSnapshot | null;
   notice: NoticeBanner | null;
 
-  setActiveSection: (section: NavSection) => void;
+  setActiveSection: (section: NavSection, opts?: { skipHistory?: boolean }) => void;
+  syncSectionFromLocation: () => void;
   setShelfTab: (tab: ShelfTab) => void;
   setSelectedTaskGroupId: (groupId: string | null) => void;
   setSelectedReminderBucket: (bucket: ReminderBucket) => void;
@@ -72,7 +112,7 @@ interface UiState {
 const now = new Date();
 
 export const useUiStore = create<UiState>((set) => ({
-  activeSection: 'planner',
+  activeSection: readInitialSection(),
   shelfTab: 'tasks',
   selectedTaskGroupId: null,
   selectedReminderBucket: 'all',
@@ -98,7 +138,21 @@ export const useUiStore = create<UiState>((set) => ({
   activeUndo: null,
   notice: null,
 
-  setActiveSection: (activeSection) => set({ activeSection, mobileDrawerOpen: false }),
+  setActiveSection: (activeSection, opts) => {
+    if (!opts?.skipHistory && typeof window !== 'undefined') {
+      const currentPath = (window.location.pathname.replace(/\/+$/, '') || '/').toLowerCase();
+      const targetPath = SECTION_PATHS[activeSection];
+      if (currentPath !== '/welcome' && currentPath !== targetPath) {
+        window.history.pushState({ section: activeSection }, '', targetPath);
+      }
+    }
+    set({ activeSection, mobileDrawerOpen: false });
+  },
+  syncSectionFromLocation: () => {
+    if (typeof window === 'undefined') return;
+    const next = parseSectionFromLocation(window.location.pathname, window.location.search);
+    set({ activeSection: next, mobileDrawerOpen: false });
+  },
   setShelfTab: (shelfTab) => set({ shelfTab }),
   setSelectedTaskGroupId: (selectedTaskGroupId) => set({ selectedTaskGroupId }),
   setSelectedReminderBucket: (selectedReminderBucket) => set({ selectedReminderBucket }),
