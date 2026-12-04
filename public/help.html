@@ -60,6 +60,7 @@
       .skip:not(:focus):not(:focus-visible) {
         position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
       }
+      .skip:focus,
       .skip:focus-visible {
         position: fixed; top: 12px; left: 12px; z-index: 50; padding: 10px 18px;
         border-radius: 9999px; background: var(--pill-bg); color: var(--pill-ink);
@@ -74,14 +75,16 @@
         display: inline-flex; align-items: center; gap: 0.65rem;
         color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.04em;
       }
-      nav { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-      nav a {
+      header nav { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+      header nav a {
         color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.9375rem;
         padding: 0.45rem 0.9rem; border-radius: 9999px; border: 1px solid var(--line);
         background: var(--card);
       }
-      nav a.cta { background: var(--pill-bg); color: var(--pill-ink); border-color: transparent; }
-      a:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      header nav a.cta { background: var(--pill-bg); color: var(--pill-ink); border-color: transparent; }
+      a:focus, button:focus, summary:focus { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      :focus:not(:focus-visible) { outline: none; }
+      a:focus-visible, button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
       main {
         background: var(--card);
         backdrop-filter: blur(14px);
@@ -109,6 +112,7 @@
         user-select: none;
       }
       details.faq-item summary::-webkit-details-marker { display: none; }
+      details.faq-item summary:focus,
       details.faq-item summary:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -3px; border-radius: 16px; }
       details.faq-item summary::after {
         content: '+';
@@ -151,8 +155,8 @@
   <body>
     <a href="#main-content" class="skip">Bỏ qua đến nội dung chính</a>
     <div class="shell">
-      <header>
-        <a href="/" class="brand">
+      <header role="banner" aria-label="Đầu trang Hướng dẫn Tide">
+        <a href="/" class="brand" aria-label="Mở ứng dụng Tide">
           <svg width="28" height="28" viewBox="0 0 32 32" fill="none" role="img" aria-label="Biểu tượng Tide">
             <title>Tide</title>
             <rect width="32" height="32" rx="8" fill="currentColor" />
@@ -170,8 +174,8 @@
         </nav>
       </header>
 
-      <main id="main-content" tabindex="-1">
-        <h1>Hướng dẫn &amp; Câu hỏi thường gặp</h1>
+      <main id="main-content" tabindex="-1" aria-labelledby="help-page-title">
+        <h1 id="help-page-title">Hướng dẫn &amp; Câu hỏi thường gặp</h1>
         <p class="lead">Những thông tin ngắn gọn nhất để bạn sử dụng Tide mượt mà trên cả máy tính và điện thoại.</p>
 
         <section class="faq" aria-label="Câu hỏi thường gặp">
@@ -218,8 +222,8 @@
           </details>
         </section>
 
-        <section class="contact">
-          <h2>Góp ý &amp; báo lỗi</h2>
+        <section class="contact" aria-labelledby="help-contact-heading">
+          <h2 id="help-contact-heading">Góp ý &amp; báo lỗi</h2>
           <p>
             Gặp lỗi hiển thị hoặc có góp ý cải thiện Tide? Nhắn tin trực tiếp cho mình qua
             <a href="https://www.facebook.com/pham.quang.812951" target="_blank" rel="noopener noreferrer">Facebook</a>
@@ -229,9 +233,9 @@
         </section>
       </main>
 
-      <footer>
+      <footer role="contentinfo" aria-label="Chân trang Hướng dẫn Tide">
         <span>Tide — Nhẹ nhàng theo nhịp riêng của bạn</span>
-        <span><a href="/">Quay lại ứng dụng</a> | <a href="/privacy">Quyền riêng tư</a></span>
+        <nav aria-label="Liên kết cuối trang"><a href="/">Quay lại ứng dụng</a> | <a href="/privacy">Quyền riêng tư</a></nav>
       </footer>
     </div>
   </body>

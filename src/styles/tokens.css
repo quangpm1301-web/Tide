@@ -575,14 +575,29 @@ dialog.tide-dialog[open]:where(:not([data-closing]))::backdrop {
   outline-offset: 2px;
 }
 
-#main-content:focus {
+/* Focus ring accessibility — explicit :focus + :focus-visible (>= 3:1 in Day & Night) + Forced Colors fallback */
+a:focus,
+button:focus,
+input:not(.tide-bare-input):focus,
+select:not(.tide-bare-input):focus,
+textarea:not(.tide-bare-input):focus,
+summary:focus,
+[tabindex]:focus {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
   outline: none;
 }
 
-/* Focus ring accessibility — high-contrast (>= 3:1 in Day & Night) + Forced Colors fallback */
 :focus-visible {
   outline: 2.5px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+#main-content:focus {
+  outline: none;
 }
 
 input:not(.tide-bare-input):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):focus-visible,

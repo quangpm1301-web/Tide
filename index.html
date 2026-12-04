@@ -8,6 +8,19 @@
       html { margin: 0; background: #d8ebf0; color: #0f1d24; }
       html[data-theme="night"] { background: #0b1929; color: #f2f7fa; }
       body { margin: 0; background: transparent; }
+      a:focus, button:focus, input:focus, select:focus, textarea:focus, summary:focus {
+        outline: 2.5px solid #0c6b7a;
+        outline-offset: 2px;
+      }
+      html[data-theme="night"] a:focus,
+      html[data-theme="night"] button:focus,
+      html[data-theme="night"] input:focus,
+      html[data-theme="night"] select:focus,
+      html[data-theme="night"] textarea:focus,
+      html[data-theme="night"] summary:focus {
+        outline-color: #5eead4;
+      }
+      :focus:not(:focus-visible) { outline: none; }
       html.tide-js #tide-premount {
         position: fixed; inset: 0; opacity: 0; pointer-events: none; overflow: hidden;
       }
@@ -15,7 +28,7 @@
     <title>Tide — Không gian làm việc tĩnh lặng theo nhịp biển</title>
     <meta
       name="description"
-      content="Nhẹ nhàng theo nhịp riêng của bạn. Lên kế hoạch, lời nhắc, ghi chú, sơ đồ dự án và quản lý tài chính cá nhân trên không gian biển tĩnh lặng — hoạt động mượt cả khi ngoại tuyến."
+      content="Không gian làm việc tĩnh lặng chủ đề biển cho kế hoạch, ghi chú, sơ đồ dự án và tài chính cá nhân VND — lưu trên thiết bị, sẵn sàng ngoại tuyến."
     />
     <link rel="canonical" href="https://tide-bobby.vercel.app/" />
 
@@ -90,26 +103,26 @@
     <div id="root">
       <!-- Semantic pre-mount shell (read by non-JS crawlers; hidden before first paint when JS is active) -->
       <div id="tide-premount">
-      <a href="#main-content" class="tide-skip-link">Bỏ qua đến nội dung chính</a>
-      <header style="display:flex;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto;padding:24px 20px;">
-        <a href="/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#0a1820;font-weight:800;font-size:24px;">
+      <a href="#main-content" class="tide-skip-link" aria-label="Bỏ qua đến nội dung chính">Bỏ qua đến nội dung chính</a>
+      <header role="banner" aria-label="Đầu trang Tide" style="display:flex;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto;padding:24px 20px;">
+        <a href="/" aria-label="Trang chủ ứng dụng Tide" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#0a1820;font-weight:800;font-size:24px;">
           <img src="/favicon.svg" alt="Logo Tide" width="28" height="28" />
           <span>Tide</span>
         </a>
-        <nav aria-label="Trang công khai" style="display:flex;gap:16px;font-size:15px;">
+        <nav aria-label="Điều hướng chính" style="display:flex;gap:16px;font-size:15px;">
           <a href="/welcome" style="color:#0a1820;">Giới thiệu</a>
           <a href="/help" style="color:#0a1820;">Hướng dẫn &amp; FAQ</a>
           <a href="/privacy" style="color:#0a1820;">Quyền riêng tư</a>
         </nav>
       </header>
-      <main id="main-content" style="max-width:960px;margin:0 auto;padding:24px 20px 48px;color:#0a1820;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
-        <h1 style="font-size:32px;margin:0 0 12px;">Tide — Không gian làm việc tĩnh lặng theo nhịp biển</h1>
+      <main id="main-content" aria-labelledby="tide-hero-heading" style="max-width:960px;margin:0 auto;padding:24px 20px 48px;color:#0a1820;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+        <h1 id="tide-hero-heading" style="font-size:32px;margin:0 0 12px;">Tide — Không gian làm việc tĩnh lặng theo nhịp biển</h1>
         <p style="font-size:16px;line-height:1.6;color:#243f4f;margin:0 0 24px;">
           Lên kế hoạch hằng ngày, đặt lời nhắc lặp lại, ghi nhanh ý tưởng theo cột, vẽ sơ đồ nhánh dự án và theo dõi quỹ tài chính VND trong một không gian biển dịu mắt — ưu tiên lưu trực tiếp trên thiết bị và sẵn sàng hoạt động ngoại tuyến.
         </p>
-        <section>
-          <h2 style="font-size:20px;margin:0 0 8px;">Các không gian chính trong Tide</h2>
-          <ul style="line-height:1.7;color:#243f4f;">
+        <section aria-labelledby="tide-spaces-heading">
+          <h2 id="tide-spaces-heading" style="font-size:20px;margin:0 0 8px;">Các không gian chính trong Tide</h2>
+          <ul aria-label="Danh sách 5 không gian chính trong Tide" style="line-height:1.7;color:#243f4f;">
             <li><strong>Kế hoạch:</strong> Quản lý công việc theo nhóm màu, lời nhắc lặp định kỳ, dòng thời gian, lịch tháng và tổng kết Nhìn lại.</li>
             <li><strong>Ghi chú:</strong> Bảng ghi chú nhiều cột kèm ô ghi nhanh ở thanh bên và thao tác chọn hàng loạt.</li>
             <li><strong>Dự án:</strong> Góc nhìn Vũ trụ Quỹ đạo và sơ đồ nhánh Mind-Map cho từng dự án.</li>
@@ -118,13 +131,13 @@
           </ul>
         </section>
       </main>
-      <footer style="max-width:960px;margin:0 auto;padding:16px 20px 32px;font-size:14px;color:#243f4f;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <footer role="contentinfo" aria-label="Chân trang và liên kết hỗ trợ" style="max-width:960px;margin:0 auto;padding:16px 20px 32px;font-size:14px;color:#243f4f;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <span>Tide — Không gian làm việc tĩnh lặng</span>
-        <span>
+        <nav aria-label="Liên kết công khai">
           <a href="/welcome" style="color:#0a1820;">Giới thiệu</a> |
           <a href="/help" style="color:#0a1820;">Hướng dẫn &amp; FAQ</a> |
           <a href="/privacy" style="color:#0a1820;">Quyền riêng tư</a>
-        </span>
+        </nav>
       </footer>
       </div>
     </div>
