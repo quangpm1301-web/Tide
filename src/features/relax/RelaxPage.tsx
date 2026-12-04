@@ -192,7 +192,11 @@ export function RelaxPage({
             className="fixed inset-0 bg-black/35 backdrop-blur-[2px] tide-drawer-backdrop"
           />
           <aside
-            onMouseLeave={() => setNavDrawerOpen(false)}
+            onMouseLeave={() => {
+              if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                setNavDrawerOpen(false);
+              }
+            }}
             onClick={(e) => e.stopPropagation()}
             className="relative z-10 w-[264px] max-w-[82vw] h-full glass-popover tide-drawer-panel p-4 flex flex-col gap-2 shadow-2xl"
           >
@@ -291,26 +295,32 @@ export function RelaxPage({
         </div>
       </div>
 
-      {/* Minimal Calm Clock Overlay — smoothly yields space when Spotify card expands on narrow/medium viewports */}
+      {/* Minimal Calm Clock Overlay — smoothly yields space when Spotify card expands (uses inner opacity wrapper so CSS animation fill-mode never overrides mobile hide) */}
       {showClock && (
         <div
-          className={`fixed top-[21vh] sm:top-[14vh] z-30 text-center pointer-events-none px-4 tide-relax-clock transition-[left,opacity] duration-300 ${
+          className={`fixed top-[21vh] sm:top-[14vh] z-30 text-center pointer-events-none px-4 tide-relax-clock transition-[left] duration-300 ${
             spotifyExpanded && controlsVisible
-              ? 'opacity-0 md:opacity-100 md:left-[30%] lg:left-[34%] xl:left-1/2'
-              : 'opacity-100 left-1/2'
+              ? 'left-1/2 md:left-[30%] lg:left-[34%] xl:left-1/2'
+              : 'left-1/2'
           }`}
         >
           <div
-            className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
-            style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
+            className={`transition-opacity duration-200 ${
+              spotifyExpanded && controlsVisible ? 'opacity-0 md:opacity-100' : 'opacity-100'
+            }`}
           >
-            {timeStr}
-          </div>
-          <div
-            className="text-[14px] sm:text-[15px] font-medium mt-2 capitalize opacity-85"
-            style={{ color: preferences.oceanNight ? '#d5e9f7' : '#1b3a4b' }}
-          >
-            {dateStr}
+            <div
+              className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
+              style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
+            >
+              {timeStr}
+            </div>
+            <div
+              className="text-[14px] sm:text-[15px] font-medium mt-2 capitalize opacity-85"
+              style={{ color: preferences.oceanNight ? '#d5e9f7' : '#1b3a4b' }}
+            >
+              {dateStr}
+            </div>
           </div>
         </div>
       )}
@@ -326,6 +336,7 @@ export function RelaxPage({
           leaving={leaving}
           initialOpenNowPlaying={initialOpenSpotifyNowPlaying}
           bottomDockExpanded={controlsVisible && !dockCompact}
+          bottomDockExtraTall={controlsVisible && !dockCompact && !deviceSettings.motionEnabled}
           onExpandedChange={setSpotifyExpanded}
         />
       </div>
@@ -447,12 +458,16 @@ export function RelaxPage({
                   type="button"
                   onClick={() => void toggleNight()}
                   aria-pressed={preferences.oceanNight}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer"
-                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer transition-colors"
+                  style={
+                    preferences.oceanNight
+                      ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                      : { borderColor: 'var(--line-strong)', background: 'var(--soft)' }
+                  }
                 >
                   {preferences.oceanNight ? (
                     <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
                       <span>{pick('Biển ngày', 'Ocean Day')}</span>
                     </>
                   ) : (
@@ -466,9 +481,13 @@ export function RelaxPage({
                 <button
                   type="button"
                   onClick={() => void updateDevice({ motionEnabled: !deviceSettings.motionEnabled })}
-                  aria-pressed={deviceSettings.motionEnabled}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer"
-                  style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)' }}
+                  aria-pressed={!deviceSettings.motionEnabled}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer transition-colors"
+                  style={
+                    !deviceSettings.motionEnabled
+                      ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                      : { borderColor: 'var(--line-strong)', background: 'var(--soft)' }
+                  }
                 >
                   {deviceSettings.motionEnabled ? (
                     <>

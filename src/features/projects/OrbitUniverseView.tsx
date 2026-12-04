@@ -64,9 +64,14 @@ export function OrbitUniverseView({
     return (
       <div className="rounded-3xl p-10 text-center glass-panel max-w-xl mx-auto">
         <FolderKanban className="w-9 h-9 mx-auto mb-2 opacity-40" />
-        <div className="font-semibold text-[16px]">Vũ trụ dự án đang chờ ý tưởng đầu tiên</div>
+        <div className="font-semibold text-[16px]">
+          {pick('Vũ trụ dự án đang chờ ý tưởng đầu tiên', 'Your project orbit awaits its first idea')}
+        </div>
         <div className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
-          Nhập tên dự án ở thanh bên dưới để thả hành tinh ý tưởng đầu tiên vào quỹ đạo.
+          {pick(
+            'Nhập tên dự án ở thanh bên dưới để thả hành tinh ý tưởng đầu tiên vào quỹ đạo.',
+            'Enter a project name below to launch your first planet into orbit.'
+          )}
         </div>
       </div>
     );
@@ -79,7 +84,7 @@ export function OrbitUniverseView({
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className="relative w-full h-[60dvh] min-h-[460px] rounded-[28px] glass-panel overflow-hidden select-none"
-      aria-label="Vũ trụ quỹ đạo dự án"
+      aria-label={pick('Vũ trụ quỹ đạo dự án', 'Project orbit universe')}
     >
       {/* Subtle radial atmosphere */}
       <div
@@ -149,7 +154,10 @@ export function OrbitUniverseView({
               top: `${yPct.toFixed(2)}%`,
             }}
             className="absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center gap-1.5 cursor-pointer focus:z-20 hover:z-20 transition-transform hover:scale-105"
-            aria-label={`Mở dự án ${proj.title} (${nodeCount} nhánh)`}
+            aria-label={pick(
+              `Mở dự án ${proj.title} (${nodeCount} nhánh)`,
+              `Open project ${proj.title} (${nodeCount} branches)`
+            )}
           >
             {/* Glowing Planet Orb + Completion Arc */}
             <span className="relative w-11 h-11 flex items-center justify-center">

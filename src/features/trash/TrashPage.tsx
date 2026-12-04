@@ -14,6 +14,7 @@ import {
   restoreProjectNodeFromTrash,
   restoreWorkItemFromTrash,
 } from '../../domain/trash';
+import { handleTabListKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
@@ -263,8 +264,11 @@ export function TrashPage({
           showNotice(
             'success',
             res.reassignedToDefault
-              ? `Đã khôi phục "${entry.title}" về nhóm mặc định (Cần làm).`
-              : `Đã khôi phục "${entry.title}".`
+              ? pick(
+                  `Đã khôi phục "${entry.title}" về nhóm mặc định (Cần làm).`,
+                  `Restored "${entry.title}" to the default group (To Do).`
+                )
+              : pick(`Đã khôi phục "${entry.title}".`, `Restored "${entry.title}".`)
           );
         }
       } else if (entry.type === 'taskGroup') {
@@ -277,7 +281,7 @@ export function TrashPage({
             localRev: grp.localRev + 1,
             updatedAt: new Date().toISOString(),
           });
-          showNotice('success', `Đã khôi phục nhóm "${entry.title}".`);
+          showNotice('success', pick(`Đã khôi phục nhóm "${entry.title}".`, `Restored group "${entry.title}".`));
         }
       } else if (entry.type === 'noteGroup') {
         const ng = await db.noteGroups.get(entry.id);
@@ -289,28 +293,37 @@ export function TrashPage({
             localRev: ng.localRev + 1,
             updatedAt: new Date().toISOString(),
           });
-          showNotice('success', `Đã khôi phục cột "${entry.title}".`);
+          showNotice('success', pick(`Đã khôi phục cột "${entry.title}".`, `Restored column "${entry.title}".`));
         }
       } else if (entry.type === 'quickNote') {
         const res = await restoreQuickNoteFromTrash(db, entry.id);
         showNotice(
           'success',
           res.reassignedToDefault
-            ? `Đã khôi phục ghi chú về cột mặc định (Ý tưởng).`
-            : `Đã khôi phục ghi chú.`
+            ? pick('Đã khôi phục ghi chú về cột mặc định (Ý tưởng).', 'Restored note to the default column (Ideas).')
+            : pick('Đã khôi phục ghi chú.', 'Restored note.')
         );
       } else if (entry.type === 'project') {
         const res = await restoreProjectFromTrash(db, entry.id);
         if (res.status === 'restored') {
           showNotice(
             'success',
-            `Đã khôi phục dự án "${entry.title}" cùng ${res.restoredCount - 1} nhánh bị xóa cùng đợt.`
+            pick(
+              `Đã khôi phục dự án "${entry.title}" cùng ${res.restoredCount - 1} nhánh bị xóa cùng đợt.`,
+              `Restored project "${entry.title}" with ${res.restoredCount - 1} branch(es).`
+            )
           );
         }
       } else if (entry.type === 'projectNode') {
         const res = await restoreProjectNodeFromTrash(db, entry.id);
         if (res.status === 'restored') {
-          showNotice('success', `Đã khôi phục nhánh "${entry.title}" (${res.restoredCount} mục).`);
+          showNotice(
+            'success',
+            pick(
+              `Đã khôi phục nhánh "${entry.title}" (${res.restoredCount} mục).`,
+              `Restored branch "${entry.title}" (${res.restoredCount} item(s)).`
+            )
+          );
         } else if (res.status === 'needs_parent_confirm') {
           const ancProj = res.ancestorProjectId ? projectMap.get(res.ancestorProjectId) : undefined;
           setConfirmRestoreAncestors({
@@ -328,12 +341,15 @@ export function TrashPage({
         showNotice(
           'success',
           count > 1
-            ? `Đã khôi phục "${entry.title}" cùng ${count - 1} khoản liên kết cùng đợt.`
-            : `Đã khôi phục giao dịch "${entry.title}".`
+            ? pick(
+                `Đã khôi phục "${entry.title}" cùng ${count - 1} khoản liên kết cùng đợt.`,
+                `Restored "${entry.title}" with ${count - 1} linked entry(ies).`
+              )
+            : pick(`Đã khôi phục giao dịch "${entry.title}".`, `Restored transaction "${entry.title}".`)
         );
       }
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể khôi phục.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể khôi phục.', 'Could not restore item.'));
     }
   };
 
@@ -346,11 +362,14 @@ export function TrashPage({
       if (res.status === 'restored') {
         showNotice(
           'success',
-          `Đã khôi phục nhánh "${confirmRestoreAncestors.title}" cùng các mục cha liên quan (${res.restoredCount} mục).`
+          pick(
+            `Đã khôi phục nhánh "${confirmRestoreAncestors.title}" cùng các mục cha liên quan (${res.restoredCount} mục).`,
+            `Restored branch "${confirmRestoreAncestors.title}" and its parent items (${res.restoredCount} total).`
+          )
         );
       }
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể khôi phục nhánh.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể khôi phục nhánh.', 'Could not restore branch.'));
     } finally {
       setConfirmRestoreAncestors(null);
     }
@@ -368,11 +387,14 @@ export function TrashPage({
         const proj = projectMap.get(targetProjectId);
         showNotice(
           'success',
-          `Đã khôi phục nhánh "${pickNewParentModal.title}" vào dự án "${proj?.title ?? 'đã chọn'}".`
+          pick(
+            `Đã khôi phục nhánh "${pickNewParentModal.title}" vào dự án "${proj?.title ?? 'đã chọn'}".`,
+            `Restored branch "${pickNewParentModal.title}" into "${proj?.title ?? 'selected project'}".`
+          )
         );
       }
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể khôi phục nhánh.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể khôi phục nhánh.', 'Could not restore branch.'));
     } finally {
       setPickNewParentModal(null);
     }
@@ -396,9 +418,9 @@ export function TrashPage({
       } else if (confirmHardDelete.type === 'financeTx') {
         await hardDeleteFinanceTransactionFromTrash(db, confirmHardDelete.id);
       }
-      showNotice('info', `Đã xóa vĩnh viễn "${confirmHardDelete.label}".`);
+      showNotice('info', pick(`Đã xóa vĩnh viễn "${confirmHardDelete.label}".`, `Permanently deleted "${confirmHardDelete.label}".`));
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa vĩnh viễn.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa vĩnh viễn.', 'Could not permanently delete.'));
     } finally {
       setConfirmHardDelete(null);
     }
@@ -436,6 +458,16 @@ export function TrashPage({
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div
+          role="tablist"
+          aria-label={pick('Lọc mục trong Thùng rác', 'Filter Trash categories')}
+          onKeyDown={(e) =>
+            handleTabListKeyDown(
+              e,
+              ['all', 'task', 'reminder', 'group', 'note', 'project', 'finance'] as const,
+              tab,
+              setTab
+            )
+          }
           className="inline-flex flex-wrap p-1 rounded-2xl sm:rounded-full border gap-1"
           style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         >
@@ -443,6 +475,9 @@ export function TrashPage({
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
               className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold cursor-pointer tabular-nums transition-colors"
               style={
@@ -531,12 +566,13 @@ export function TrashPage({
         onClose={() => setConfirmHardDelete(null)}
         titleId="confirm-hard-delete-title"
       >
-        <h1 id="confirm-hard-delete-title" className="font-title font-bold text-[18px] mb-2">
-          Xác nhận xóa vĩnh viễn?
-        </h1>
+        <h2 id="confirm-hard-delete-title" className="font-title font-bold text-[18px] mb-2">
+          {pick('Xác nhận xóa vĩnh viễn?', 'Permanently delete?')}
+        </h2>
         <p className="text-[13.5px] mb-5 leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Hành động này sẽ xóa vĩnh viễn <strong>{confirmHardDelete?.label}</strong> và không thể
-          khôi phục lại.
+          {pick('Hành động này sẽ xóa vĩnh viễn ', 'This will permanently delete ')}
+          <strong>{confirmHardDelete?.label}</strong>
+          {pick(' và không thể khôi phục lại.', ' and cannot be undone.')}
           {confirmHardDelete?.extraWarning && ` ${confirmHardDelete.extraWarning}`}
         </p>
         <div className="flex justify-end gap-2">
@@ -546,14 +582,14 @@ export function TrashPage({
             onClick={() => setConfirmHardDelete(null)}
             className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
-            Giữ lại
+            {pick('Giữ lại', 'Keep')}
           </button>
           <button
             type="button"
             onClick={() => void handleConfirmHardDelete()}
             className="px-4 py-2 rounded-full text-[13px] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
           >
-            Xóa vĩnh viễn
+            {pick('Xóa vĩnh viễn', 'Delete forever')}
           </button>
         </div>
       </ModalDialog>
@@ -564,18 +600,29 @@ export function TrashPage({
         onClose={() => setConfirmRestoreAncestors(null)}
         titleId="confirm-restore-ancestors-title"
       >
-        <h1 id="confirm-restore-ancestors-title" className="font-title font-bold text-[18px] mb-2">
-          Khôi phục kèm mục cha đang trong Thùng rác?
-        </h1>
+        <h2 id="confirm-restore-ancestors-title" className="font-title font-bold text-[18px] mb-2">
+          {pick('Khôi phục kèm mục cha đang trong Thùng rác?', 'Restore parent items in Trash too?')}
+        </h2>
         <p className="text-[13.5px] mb-5 leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Nhánh <strong>{confirmRestoreAncestors?.title}</strong> có mục cha đang nằm trong Thùng rác
+          {pick('Nhánh ', 'Branch ')}
+          <strong>{confirmRestoreAncestors?.title}</strong>
+          {pick(' có mục cha đang nằm trong Thùng rác', ' has parent items currently in Trash')}
           {confirmRestoreAncestors?.ancestorProjectTitle
-            ? ` (dự án "${confirmRestoreAncestors.ancestorProjectTitle}")`
+            ? pick(
+                ` (dự án "${confirmRestoreAncestors.ancestorProjectTitle}")`,
+                ` (project "${confirmRestoreAncestors.ancestorProjectTitle}")`
+              )
             : ''}
           {confirmRestoreAncestors && confirmRestoreAncestors.ancestorNodeCount > 0
-            ? ` và ${confirmRestoreAncestors.ancestorNodeCount} nhánh cha liên quan`
+            ? pick(
+                ` và ${confirmRestoreAncestors.ancestorNodeCount} nhánh cha liên quan`,
+                ` and ${confirmRestoreAncestors.ancestorNodeCount} parent branch(es)`
+              )
             : ''}
-          . Bạn có muốn khôi phục đồng thời các mục cha này để giữ đúng cấu trúc cây?
+          {pick(
+            '. Bạn có muốn khôi phục đồng thời các mục cha này để giữ đúng cấu trúc cây?',
+            '. Restore these parents together to keep the branch tree intact?'
+          )}
         </p>
         <div className="flex justify-end gap-2">
           <button
@@ -583,7 +630,7 @@ export function TrashPage({
             onClick={() => setConfirmRestoreAncestors(null)}
             className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
-            Hủy
+            {pick('Hủy', 'Cancel')}
           </button>
           <button
             type="button"
@@ -591,7 +638,7 @@ export function TrashPage({
             className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            Khôi phục cùng mục cha
+            {pick('Khôi phục cùng mục cha', 'Restore with parents')}
           </button>
         </div>
       </ModalDialog>
@@ -602,22 +649,27 @@ export function TrashPage({
         onClose={() => setPickNewParentModal(null)}
         titleId="pick-new-parent-title"
       >
-        <h1 id="pick-new-parent-title" className="font-title font-bold text-[18px] mb-2">
-          Chọn dự án đích để khôi phục nhánh
-        </h1>
+        <h2 id="pick-new-parent-title" className="font-title font-bold text-[18px] mb-2">
+          {pick('Chọn dự án đích để khôi phục nhánh', 'Choose destination project')}
+        </h2>
         <p className="text-[13.5px] mb-4 leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Dự án hoặc nhánh cha gốc của <strong>{pickNewParentModal?.title}</strong> đã bị xóa vĩnh
-          viễn. Tide không tự tạo dự án ảo — vui lòng chọn một dự án đang hoạt động để gắn nhánh này
-          vào.
+          {pick('Dự án hoặc nhánh cha gốc của ', 'The original project or parent branch of ')}
+          <strong>{pickNewParentModal?.title}</strong>
+          {pick(
+            ' đã bị xóa vĩnh viễn. Tide không tự tạo dự án ảo — vui lòng chọn một dự án đang hoạt động để gắn nhánh này vào.',
+            ' was permanently deleted. Choose an active project below to re-attach this branch.'
+          )}
         </p>
         {activeProjects.length === 0 ? (
           <div className="text-[13px] mb-4 text-amber-700 dark:text-amber-300">
-            Hiện chưa có dự án nào đang hoạt động. Hãy tạo mới một dự án trong mục Project trước rồi
-            quay lại khôi phục.
+            {pick(
+              'Hiện chưa có dự án nào đang hoạt động. Hãy tạo mới một dự án trong mục Dự án trước rồi quay lại khôi phục.',
+              'There are no active projects yet. Create a new project in Projects first, then come back to restore.'
+            )}
           </div>
         ) : (
           <select
-            aria-label="Chọn dự án đích"
+            aria-label={pick('Chọn dự án đích', 'Select destination project')}
             value={targetProjectId}
             onChange={(e) => setTargetProjectId(e.target.value)}
             className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85 mb-4"
@@ -636,7 +688,7 @@ export function TrashPage({
             onClick={() => setPickNewParentModal(null)}
             className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
-            Đóng
+            {pick('Đóng', 'Close')}
           </button>
           <button
             type="button"
@@ -645,7 +697,7 @@ export function TrashPage({
             className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer disabled:opacity-45"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            Khôi phục vào dự án này
+            {pick('Khôi phục vào dự án này', 'Restore into project')}
           </button>
         </div>
       </ModalDialog>

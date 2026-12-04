@@ -128,9 +128,9 @@ export function SettingsModal({
     try {
       await saveLocalWallpaper(db, file);
       await updatePreferences({ bgMode: 'image' });
-      showNotice('success', 'Đã cập nhật ảnh nền riêng cho thiết bị này.');
+      showNotice('success', pick('Đã cập nhật ảnh nền riêng cho thiết bị này.', 'Custom wallpaper saved for this device.'));
     } catch (err) {
-      setWallpaperError(err instanceof Error ? err.message : 'Không thể tải ảnh nền.');
+      setWallpaperError(err instanceof Error ? err.message : pick('Không thể tải ảnh nền.', 'Could not upload wallpaper.'));
     } finally {
       if (wallpaperInputRef.current) wallpaperInputRef.current.value = '';
     }
@@ -141,7 +141,7 @@ export function SettingsModal({
     if (preferences.bgMode === 'image') {
       await updatePreferences({ bgMode: 'ocean' });
     }
-    showNotice('info', 'Đã xóa ảnh nền riêng và quay về Biển động.');
+    showNotice('info', pick('Đã xóa ảnh nền riêng và quay về Biển động.', 'Custom wallpaper removed; switched back to Living Ocean.'));
   };
 
   const updatePreferences = async (patch: Partial<AccountPreferences>) => {
@@ -169,7 +169,7 @@ export function SettingsModal({
       `tide-backup-${new Date().toISOString().slice(0, 10)}.json`,
       'application/json;charset=utf-8'
     );
-    showNotice('success', 'Đã xuất bản sao lưu JSON (v1).');
+    showNotice('success', pick('Đã xuất bản sao lưu JSON (v1).', 'Exported JSON backup (v1).'));
   };
 
   const handleSelectBackupFile = async (file: File | undefined) => {
@@ -181,7 +181,7 @@ export function SettingsModal({
       const preview = await analyzeBackupImport(db, text, { cloudSyncEnabled: false });
       setImportPreview(preview);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Không thể đọc file sao lưu.');
+      setImportError(err instanceof Error ? err.message : pick('Không thể đọc file sao lưu.', 'Could not read backup file.'));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -203,11 +203,17 @@ export function SettingsModal({
       showNotice(
         'success',
         mode === 'replace'
-          ? `Đã thay thế workspace (${res.importedCount} bản ghi) và tự tải bản dự phòng an toàn.`
-          : `Đã gộp ${res.importedCount} bản ghi (bỏ qua ${res.skippedIdenticalCount} bản trùng khớp, tách ${res.forkedConflictCount} bản khác nội dung).`
+          ? pick(
+              `Đã thay thế workspace (${res.importedCount} bản ghi) và tự tải bản dự phòng an toàn.`,
+              `Workspace replaced (${res.importedCount} records) and safety backup downloaded.`
+            )
+          : pick(
+              `Đã gộp ${res.importedCount} bản ghi (bỏ qua ${res.skippedIdenticalCount} bản trùng khớp, tách ${res.forkedConflictCount} bản khác nội dung).`,
+              `Merged ${res.importedCount} records (skipped ${res.skippedIdenticalCount} identical, forked ${res.forkedConflictCount} conflicts).`
+            )
       );
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Lỗi khi nhập sao lưu.');
+      setImportError(err instanceof Error ? err.message : pick('Lỗi khi nhập sao lưu.', 'Error importing backup.'));
     } finally {
       setBusy(false);
     }
@@ -299,15 +305,15 @@ export function SettingsModal({
     );
     const suffix = csvScope === 'month' ? monthPrefix : 'all';
     downloadTextFile(csv, `tide-export-${suffix}.csv`, 'text/csv;charset=utf-8');
-    showNotice('success', `Đã xuất ${rows.length} dòng ra file CSV.`);
+    showNotice('success', pick(`Đã xuất ${rows.length} dòng ra file CSV.`, `Exported ${rows.length} rows to CSV.`));
   };
 
   return (
     <ModalDialog open={settingsOpen} onClose={closeSettings} titleId="settings-modal-title" wide>
       <div className="flex items-center justify-between mb-4">
-        <h1 id="settings-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
+        <h2 id="settings-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
           {pick('Cài đặt & Sao lưu', 'Settings & Backup')}
-        </h1>
+        </h2>
         <button
           type="button"
           onClick={closeSettings}
@@ -613,7 +619,7 @@ export function SettingsModal({
                       className="h-9 rounded-lg mb-1.5"
                       style={{ background: preferences.oceanNight ? g.night : g.day }}
                     />
-                    <div className="text-[11.5px] font-medium truncate">{g.label}</div>
+                    <div className="text-[11.5px] font-medium truncate">{pick(g.label, g.labelEn)}</div>
                   </button>
                 ))}
               </div>
@@ -817,12 +823,12 @@ export function SettingsModal({
 
             {importPreview && (
               <div className="p-3.5 rounded-2xl border space-y-3 bg-white/75 dark:bg-slate-900/75" style={{ borderColor: 'var(--line-strong)' }}>
-                <div className="font-semibold text-[13.5px]">Xem trước dữ liệu sắp nhập</div>
+                <div className="font-semibold text-[13.5px]">{pick('Xem trước dữ liệu sắp nhập', 'Backup Import Preview')}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px] tabular-nums">
-                  <div>Nhóm: <strong>{importPreview.counts.taskGroups}</strong></div>
-                  <div>Việc/Nhắc: <strong>{importPreview.counts.workItems}</strong></div>
-                  <div>Ghi chú: <strong>{importPreview.counts.quickNotes}</strong></div>
-                  <div>Giao dịch: <strong>{importPreview.counts.financeTransactions}</strong></div>
+                  <div>{pick('Nhóm:', 'Groups:')} <strong>{importPreview.counts.taskGroups}</strong></div>
+                  <div>{pick('Việc/Nhắc:', 'Items:')} <strong>{importPreview.counts.workItems}</strong></div>
+                  <div>{pick('Ghi chú:', 'Notes:')} <strong>{importPreview.counts.quickNotes}</strong></div>
+                  <div>{pick('Giao dịch:', 'Transactions:')} <strong>{importPreview.counts.financeTransactions}</strong></div>
                 </div>
                 <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
                   {pick('Trùng ID giống nội dung:', 'Identical IDs:')} <strong>{importPreview.identicalIdCount}</strong>,{' '}
@@ -846,7 +852,7 @@ export function SettingsModal({
                     className="px-4 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
-                    Gộp an toàn (giữ dữ liệu hiện có)
+                    {pick('Gộp an toàn (giữ dữ liệu hiện có)', 'Safe Merge (keep existing data)')}
                   </button>
                   <button
                     type="button"
@@ -854,7 +860,7 @@ export function SettingsModal({
                     onClick={() => void handleApplyImport('replace')}
                     className="px-4 py-1.5 rounded-full text-[12.5px] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
                   >
-                    Thay thế toàn bộ (tự tải bản dự phòng trước)
+                    {pick('Thay thế toàn bộ (tự tải bản dự phòng trước)', 'Replace All (auto-downloads safety backup)')}
                   </button>
                 </div>
               </div>

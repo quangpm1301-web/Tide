@@ -43,20 +43,30 @@ const DEFAULT_GROUP_MAP_EN: Record<string, string> = {
   'Học tập & cải tiến': 'Study & Growth',
   'Cần mua': 'Shopping',
   'Ý tưởng': 'Ideas',
+  'Cá nhân': 'Personal',
+  'Ghi chú họp': 'Meeting Notes',
   'Ghi chú nhanh': 'Quick Notes',
   'Đọc sau': 'Read Later',
   'Tiền mặt': 'Cash',
+  'Ví tiền mặt': 'Cash Wallet',
   'Ngân hàng': 'Bank',
+  'Ngân hàng chính': 'Main Bank',
+  'Tài khoản ngân hàng': 'Bank Account',
   'Ví điện tử': 'E-Wallet',
+  'Tiết kiệm': 'Savings',
   'Ăn uống': 'Food & Drinks',
   'Di chuyển': 'Transport',
+  'Nhà ở & Hóa đơn': 'Housing & Bills',
   'Sinh hoạt': 'Living',
   'Học tập': 'Learning',
+  'Học tập & Công việc': 'Study & Work',
   'Giải trí': 'Entertainment',
   'Sức khỏe': 'Health',
   'Mua sắm': 'Shopping',
   'Lương': 'Salary',
   'Thưởng': 'Bonus',
+  'Đầu tư': 'Investments',
+  'Chuyển quỹ': 'Fund Transfer',
   'Khác': 'Other',
 };
 
@@ -97,6 +107,13 @@ export function formatMonthSubLabel(year: number, month: number, lang: TideLang)
     return `${MONTHS_EN_SHORT[month - 1] ?? month} ${year}`;
   }
   return `Tháng ${month}, ${year}`;
+}
+
+export function formatMonthChip(month: number, lang: TideLang): string {
+  if (lang === 'en') {
+    return MONTHS_EN_SHORT[month - 1] ?? `M${month}`;
+  }
+  return `Th ${month}`;
 }
 
 export function formatDayHeading(ymd: string, todayYmd: string, tomorrowYmd: string, lang: TideLang): string {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -13,6 +13,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { createProjectNode, reparentProjectNode } from '../../domain/projects';
 import { softDeleteProjectNodeSubtreeWithUndo } from '../../domain/trash';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
@@ -29,6 +30,8 @@ interface MindMapCanvasProps {
 
 export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps) {
   const { setActiveUndo, showNotice } = useUiStore();
+  const { pick } = useI18n();
+  const optionsMenuRef = useRef<HTMLDivElement>(null);
 
   const activeNodes = useMemo(
     () => nodes.filter((n) => n.projectId === project.id && n.deletedAt === null),
@@ -52,6 +55,24 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
   const [nodeSize, setNodeSize] = useState<NodeSize>('md');
   const [density, setDensity] = useState<TextDensity>('default');
   const [showPreview, setShowPreview] = useState(true);
+
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
+        setOptionsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOptionsOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [optionsOpen]);
 
   // Selected / Adding / Expanded state
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -81,7 +102,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
       setAddingUnderParentId(null);
       setSelectedNodeId(created.id);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể tạo nhánh.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể tạo nhánh.', 'Could not create branch.'));
     }
   };
 
@@ -92,7 +113,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
       if (selectedNodeId === node.id) setSelectedNodeId(null);
       if (expandedNodeId === node.id) setExpandedNodeId(null);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa nhánh.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa nhánh.', 'Could not delete branch.'));
     }
   };
 
@@ -110,9 +131,9 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
   const handleReparent = async (nodeId: string, newParentVal: string) => {
     try {
       await reparentProjectNode(db, nodeId, newParentVal === '__root__' ? null : newParentVal);
-      showNotice('success', 'Đã chuyển nhánh cha.');
+      showNotice('success', pick('Đã chuyển nhánh cha.', 'Parent branch updated.'));
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể đổi nhánh cha.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể đổi nhánh cha.', 'Could not change parent branch.'));
     }
   };
 
@@ -126,7 +147,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
     if (!expandedNode) return;
     const trimmed = expandedTitle.trim();
     if (!trimmed) {
-      showNotice('error', 'Tiêu đề nhánh không được để trống.');
+      showNotice('error', pick('Tiêu đề nhánh không được để trống.', 'Branch title cannot be empty.'));
       return;
     }
     await db.projectNodes.put({
@@ -207,7 +228,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform"
           >
             <ArrowLeft className="w-4 h-4" />
-            Danh sách dự án
+            {pick('Danh sách dự án', 'All Projects')}
           </button>
           <h1 className="font-title font-bold text-[22px] sm:text-[24px] tracking-[-0.015em] leading-tight truncate max-w-[260px] sm:max-w-[420px]">
             {project.title}
@@ -216,31 +237,32 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium tabular-nums border"
             style={{ background: 'var(--soft)', borderColor: 'var(--line)', color: 'var(--muted)' }}
           >
-            {activeNodes.length} nhánh
+            {pick(`${activeNodes.length} nhánh`, `${activeNodes.length} branches`)}
           </span>
         </div>
 
-        <div className="relative">
+        <div ref={optionsMenuRef} className="relative">
           <button
             type="button"
+            aria-expanded={optionsOpen}
             onClick={() => setOptionsOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold glass-panel cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            Tùy chọn hiển thị ý tưởng
+            {pick('Tùy chọn hiển thị ý tưởng', 'Idea Display Options')}
           </button>
 
           {optionsOpen && (
             <div className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl glass-popover z-50 space-y-3 tide-pop-in">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
-                  Kích thước ý tưởng
+                  {pick('Kích thước ý tưởng', 'Card Size')}
                 </div>
                 <div className="grid grid-cols-3 gap-1">
                   {([
-                    { id: 'sm', label: 'Mặc định' },
-                    { id: 'md', label: 'Vừa' },
-                    { id: 'lg', label: 'To' },
+                    { id: 'sm', label: pick('Nhỏ', 'Small') },
+                    { id: 'md', label: pick('Vừa', 'Medium') },
+                    { id: 'lg', label: pick('To', 'Large') },
                   ] as const).map((s) => (
                     <button
                       key={s.id}
@@ -261,13 +283,13 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
 
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
-                  Mật độ chữ
+                  {pick('Mật độ chữ', 'Text Density')}
                 </div>
                 <div className="grid grid-cols-3 gap-1">
                   {([
-                    { id: 'default', label: 'Mặc định' },
-                    { id: 'more', label: 'Nhiều hơn' },
-                    { id: 'max', label: 'Tối đa' },
+                    { id: 'default', label: pick('Mặc định', 'Default') },
+                    { id: 'more', label: pick('Nhiều hơn', 'More') },
+                    { id: 'max', label: pick('Tối đa', 'Max') },
                   ] as const).map((d) => (
                     <button
                       key={d.id}
@@ -287,7 +309,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
               </div>
 
               <label className="flex items-center justify-between text-[12.5px] cursor-pointer pt-1">
-                <span>Xem trước ghi chú card</span>
+                <span>{pick('Xem trước ghi chú card', 'Show card note preview')}</span>
                 <input
                   type="checkbox"
                   checked={showPreview}
@@ -360,7 +382,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                 setAddingUnderParentId('root');
                 setNewNodeTitle('');
               }}
-              aria-label="Thêm nhánh gốc mới"
+              aria-label={pick('Thêm nhánh gốc mới', 'Add new root branch')}
               className="w-6 h-6 rounded-full flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
               style={{ background: 'color-mix(in srgb, currentColor 14%, transparent)' }}
             >
@@ -401,7 +423,11 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                       e.stopPropagation();
                       void handleToggleTodo(node);
                     }}
-                    aria-label={node.completed ? 'Đánh dấu nhánh chưa xong' : 'Đánh dấu nhánh hoàn thành'}
+                    aria-label={
+                      node.completed
+                        ? pick('Đánh dấu nhánh chưa xong', 'Mark branch incomplete')
+                        : pick('Đánh dấu nhánh hoàn thành', 'Mark branch complete')
+                    }
                     className="mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer"
                     style={{
                       borderColor: node.completed ? '#10b981' : project.color,
@@ -440,8 +466,8 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                         setAddingUnderParentId(node.id);
                         setNewNodeTitle('');
                       }}
-                      title="Thêm nhánh con"
-                      aria-label={`Thêm nhánh con cho ${node.title}`}
+                      title={pick('Thêm nhánh con', 'Add child branch')}
+                      aria-label={pick(`Thêm nhánh con cho ${node.title}`, `Add child branch under ${node.title}`)}
                       className="p-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -452,12 +478,12 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                         e.stopPropagation();
                         openExpanded(node);
                       }}
-                      title="Mở rộng viết đầy đủ"
-                      aria-label={`Mở rộng ghi chú ${node.title}`}
+                      title={pick('Mở rộng viết đầy đủ', 'Expand full note editor')}
+                      aria-label={pick(`Mở rộng ghi chú ${node.title}`, `Expand note for ${node.title}`)}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <Pencil className="w-3 h-3" />
-                      Mở rộng
+                      {pick('Mở rộng', 'Expand')}
                     </button>
                   </div>
 
@@ -467,8 +493,8 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                       e.stopPropagation();
                       void handleDeleteNode(node);
                     }}
-                    title="Xóa nhánh (và nhánh con)"
-                    aria-label={`Xóa nhánh ${node.title}`}
+                    title={pick('Xóa nhánh (và nhánh con)', 'Delete branch (and children)')}
+                    aria-label={pick(`Xóa nhánh ${node.title}`, `Delete branch ${node.title}`)}
                     className="p-1 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -478,16 +504,16 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                 {isSelected && (
                   <div className="mt-2 pt-2 border-t" style={{ borderColor: 'var(--line)' }}>
                     <label className="block text-[10.5px] font-semibold mb-1" style={{ color: 'var(--muted)' }}>
-                      Đổi nhánh cha:
+                      {pick('Đổi nhánh cha:', 'Change parent:')}
                     </label>
                     <select
-                      aria-label={`Đổi nhánh cha cho ${node.title}`}
+                      aria-label={pick(`Đổi nhánh cha cho ${node.title}`, `Change parent for ${node.title}`)}
                       value={node.parentId ?? '__root__'}
                       onChange={(e) => void handleReparent(node.id, e.target.value)}
                       className="w-full text-[11.5px] rounded-lg px-2 py-1 border bg-white/85 dark:bg-slate-900/85"
                       style={{ borderColor: 'var(--line-strong)' }}
                     >
-                      <option value="__root__">Gốc ({project.title})</option>
+                      <option value="__root__">{pick(`Gốc (${project.title})`, `Root (${project.title})`)}</option>
                       {activeNodes
                         .filter((other) => other.id !== node.id)
                         .map((other) => (
@@ -523,8 +549,11 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
               }}
               placeholder={
                 addingUnderParentId === 'root'
-                  ? 'Tên nhánh mới từ gốc...'
-                  : `Nhánh con của "${nodeById.get(addingUnderParentId)?.title ?? ''}"...`
+                  ? pick('Tên nhánh mới từ gốc...', 'New root branch title...')
+                  : pick(
+                      `Nhánh con của "${nodeById.get(addingUnderParentId)?.title ?? ''}"...`,
+                      `Child branch of "${nodeById.get(addingUnderParentId)?.title ?? ''}"...`
+                    )
               }
               autoFocus
               className="flex-1 bg-transparent px-2 text-[13.5px] outline-none tide-bare-input"
@@ -535,12 +564,12 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
               className="px-4 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
               style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
             >
-              Thêm
+              {pick('Thêm', 'Add')}
             </button>
             <button
               type="button"
               onClick={() => setAddingUnderParentId(null)}
-              aria-label="Hủy thêm nhánh"
+              aria-label={pick('Hủy thêm nhánh', 'Cancel adding branch')}
               className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -556,7 +585,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
-            aria-label="Thu nhỏ"
+            aria-label={pick('Thu nhỏ', 'Zoom out')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <Minus className="w-3.5 h-3.5" />
@@ -567,7 +596,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
-            aria-label="Phóng to"
+            aria-label={pick('Phóng to', 'Zoom in')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -575,8 +604,8 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
           <button
             type="button"
             onClick={fitToView}
-            aria-label="Căn giữa vừa khung nhìn"
-            title="Căn giữa vừa khung nhìn"
+            aria-label={pick('Căn giữa vừa khung nhìn', 'Fit canvas to view')}
+            title={pick('Căn giữa vừa khung nhìn', 'Fit canvas to view')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -592,13 +621,13 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
         wide
       >
         <div className="flex items-center justify-between mb-4">
-          <h1 id="node-expanded-title" className="font-title font-bold text-[19px]">
-            Chi tiết ý tưởng
-          </h1>
+          <h2 id="node-expanded-title" className="font-title font-bold text-[19px]">
+            {pick('Chi tiết ý tưởng', 'Idea Details')}
+          </h2>
           <button
             type="button"
             onClick={() => setExpandedNodeId(null)}
-            aria-label="Đóng chi tiết ý tưởng"
+            aria-label={pick('Đóng chi tiết ý tưởng', 'Close idea details')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -610,7 +639,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             type="text"
             value={expandedTitle}
             onChange={(e) => setExpandedTitle(e.target.value)}
-            placeholder="Tiêu đề nhánh..."
+            placeholder={pick('Tiêu đề nhánh...', 'Branch title...')}
             className="w-full rounded-xl px-3.5 py-2.5 text-[15px] font-semibold border bg-white/85 dark:bg-slate-900/80"
             style={{ borderColor: 'var(--line-strong)' }}
           />
@@ -618,7 +647,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             rows={10}
             value={expandedRichNote}
             onChange={(e) => setExpandedRichNote(e.target.value)}
-            placeholder="Viết đầy đủ ý tưởng ở đây..."
+            placeholder={pick('Viết đầy đủ ý tưởng ở đây...', 'Write out the full idea here...')}
             className="w-full rounded-xl px-3.5 py-3 text-[14px] leading-relaxed border bg-white/85 dark:bg-slate-900/80 resize-y"
             style={{ borderColor: 'var(--line-strong)' }}
           />
@@ -628,7 +657,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
               onClick={() => setExpandedNodeId(null)}
               className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
-              Hủy
+              {pick('Hủy', 'Cancel')}
             </button>
             <button
               type="button"
@@ -636,7 +665,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
               className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
               style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
             >
-              Lưu ý tưởng
+              {pick('Lưu ý tưởng', 'Save Idea')}
             </button>
           </div>
         </div>

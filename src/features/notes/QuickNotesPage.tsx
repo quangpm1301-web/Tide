@@ -89,7 +89,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       setNewColName('');
       setAddingColumn(false);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể tạo cột.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể tạo cột.', 'Could not create column.'));
     }
   };
 
@@ -125,7 +125,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       const undo = await deleteNoteGroupWithUndo(db, col.id);
       setActiveUndo(undo);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa cột.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa cột.', 'Could not delete column.'));
     }
   };
 
@@ -136,7 +136,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
     const linkTrim = composerLinkUrl.trim();
     if (linkTrim) {
       if (!isSafeHttpUrl(linkTrim)) {
-        showNotice('error', 'Liên kết phải bắt đầu bằng http:// hoặc https://');
+        showNotice('error', pick('Liên kết phải bắt đầu bằng http:// hoặc https://', 'Link must start with http:// or https://'));
         return;
       }
       links.push({ label: new URL(linkTrim).hostname.replace(/^www\./, ''), url: linkTrim });
@@ -147,7 +147,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       setComposerLinkUrl('');
       setComposerColId(null);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể lưu ghi chú.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể lưu ghi chú.', 'Could not save note.'));
     }
   };
 
@@ -183,7 +183,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       setSelectedIds(new Set());
       if (bulkMode && ids.length === selectedIds.size) setBulkMode(false);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa ghi chú.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa ghi chú.', 'Could not delete notes.'));
     }
   };
 
@@ -197,7 +197,10 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
         }
       }
     });
-    showNotice('success', `Đã chuyển ${selectedIds.size} ghi chú.`);
+    showNotice(
+      'success',
+      pick(`Đã chuyển ${selectedIds.size} ghi chú.`, `Moved ${selectedIds.size} note(s).`)
+    );
     setSelectedIds(new Set());
     setBulkMode(false);
   };
@@ -290,7 +293,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                 setNewColName('');
               }
             }}
-            placeholder="Tên cột ghi chú mới..."
+            placeholder={pick('Tên cột ghi chú mới...', 'New column name...')}
             autoFocus
             className="flex-1 rounded-xl px-3 py-1.5 text-[13px] border bg-white/85 dark:bg-slate-900/80"
             style={{ borderColor: 'var(--line-strong)' }}
@@ -301,12 +304,12 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
             className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer"
             style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
           >
-            Tạo cột
+            {pick('Tạo cột', 'Create')}
           </button>
           <button
             type="button"
             onClick={() => setAddingColumn(false)}
-            aria-label="Hủy tạo cột"
+            aria-label={pick('Hủy tạo cột', 'Cancel creating column')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -324,7 +327,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
           return (
             <section
               key={col.id}
-              aria-label={`Cột ghi chú ${col.name}`}
+              aria-label={pick(`Cột ghi chú ${col.name}`, `Note column ${localizeDefaultName(col.name, lang)}`)}
               className="rounded-[22px] p-3.5 glass-panel flex flex-col gap-3"
             >
               {/* Column Header */}
@@ -355,7 +358,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       <button
                         type="button"
                         onClick={() => void handleRenameCol(col)}
-                        aria-label="Lưu tên cột"
+                        aria-label={pick('Lưu tên cột', 'Save column name')}
                         className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -377,7 +380,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       type="button"
                       disabled={idx === 0}
                       onClick={() => void handleReorderCol(idx, -1)}
-                      aria-label={`Di chuyển cột ${col.name} sang trái`}
+                      aria-label={pick(`Di chuyển cột ${col.name} sang trái`, `Move ${localizeDefaultName(col.name, lang)} left`)}
                       className="p-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
@@ -386,7 +389,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       type="button"
                       disabled={idx === activeColumns.length - 1}
                       onClick={() => void handleReorderCol(idx, 1)}
-                      aria-label={`Di chuyển cột ${col.name} sang phải`}
+                      aria-label={pick(`Di chuyển cột ${col.name} sang phải`, `Move ${localizeDefaultName(col.name, lang)} right`)}
                       className="p-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer"
                     >
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -397,7 +400,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                         setRenamingColId(col.id);
                         setRenamingColName(col.name);
                       }}
-                      aria-label={`Đổi tên cột ${col.name}`}
+                      aria-label={pick(`Đổi tên cột ${col.name}`, `Rename ${localizeDefaultName(col.name, lang)}`)}
                       className="p-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -406,7 +409,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       <button
                         type="button"
                         onClick={() => void handleDeleteCol(col)}
-                        aria-label={`Xóa cột ${col.name}`}
+                        aria-label={pick(`Xóa cột ${col.name}`, `Delete ${localizeDefaultName(col.name, lang)}`)}
                         className="p-1 rounded-lg hover:bg-red-500/15 text-red-600 dark:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -434,7 +437,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                         setComposerColId(null);
                       }
                     }}
-                    placeholder="Ghi chú nhanh... (Enter để lưu)"
+                    placeholder={pick('Ghi chú nhanh... (Enter để lưu)', 'Quick note... (Press Enter to save)')}
                     autoFocus
                     className="w-full text-[1rem] bg-transparent outline-none resize-none tide-bare-input leading-relaxed"
                   />
@@ -444,7 +447,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       type="url"
                       value={composerLinkUrl}
                       onChange={(e) => setComposerLinkUrl(e.target.value)}
-                      placeholder="Đính kèm link (tùy chọn, https://...)"
+                      placeholder={pick('Đính kèm link (tùy chọn, https://...)', 'Attach link (optional, https://...)')}
                       className="flex-1 text-[0.875rem] bg-transparent outline-none tide-bare-input"
                     />
                   </div>
@@ -454,7 +457,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       onClick={() => setComposerColId(null)}
                       className="px-3.5 py-1.5 rounded-full text-[0.875rem] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                     >
-                      Hủy
+                      {pick('Hủy', 'Cancel')}
                     </button>
                     <button
                       type="button"
@@ -462,7 +465,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       className="px-4 py-1.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer"
                       style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                     >
-                      Lưu
+                      {pick('Lưu', 'Save')}
                     </button>
                   </div>
                 </div>
@@ -478,7 +481,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                   style={{ borderColor: 'var(--line-strong)', color: 'var(--muted)' }}
                 >
                   <Plus className="w-4 h-4" />
-                  Ghi chú
+                  {pick('Ghi chú', 'Note')}
                 </button>
               )}
 
@@ -501,7 +504,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelect(note.id)}
-                            aria-label="Chọn ghi chú"
+                            aria-label={pick('Chọn ghi chú', 'Select note')}
                             className="mt-1 w-4 h-4 accent-sky-600 cursor-pointer"
                           />
                         )}
@@ -530,7 +533,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                                 onClick={() => setEditingNoteId(null)}
                                 className="px-2.5 py-1 rounded-full text-[12px] hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                               >
-                                Hủy
+                                {pick('Hủy', 'Cancel')}
                               </button>
                               <button
                                 type="button"
@@ -538,7 +541,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                                 className="px-3 py-1 rounded-full text-[12px] font-semibold cursor-pointer"
                                 style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                               >
-                                Lưu
+                                {pick('Lưu', 'Save')}
                               </button>
                             </div>
                           </div>
@@ -569,14 +572,14 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
 
                       {note.originalGroupName && col.isDefault && (
                         <div className="text-[11px]" style={{ color: 'var(--muted)' }}>
-                          Chuyển từ: {note.originalGroupName}
+                          {pick('Chuyển từ:', 'Moved from:')} {localizeDefaultName(note.originalGroupName, lang)}
                         </div>
                       )}
 
                       {!isEditing && !bulkMode && (
                         <div className="flex items-center justify-between gap-2 pt-1 border-t" style={{ borderColor: 'var(--line)' }}>
                           <select
-                            aria-label="Chuyển ghi chú sang cột khác"
+                            aria-label={pick('Chuyển ghi chú sang cột khác', 'Move note to another column')}
                             value={note.groupId}
                             onChange={(e) => void handleMoveNote(note, e.target.value)}
                             className="text-[11.5px] rounded-lg px-2 py-0.5 bg-white/85 dark:bg-slate-900/90 border cursor-pointer max-w-[130px]"
@@ -584,7 +587,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                           >
                             {activeColumns.map((target) => (
                               <option key={target.id} value={target.id}>
-                                {target.name}
+                                {localizeDefaultName(target.name, lang)}
                               </option>
                             ))}
                           </select>
@@ -596,7 +599,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                                 setEditingNoteId(note.id);
                                 setEditingNoteText(note.content);
                               }}
-                              aria-label="Sửa ghi chú"
+                              aria-label={pick('Sửa ghi chú', 'Edit note')}
                               className="p-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -604,7 +607,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                             <button
                               type="button"
                               onClick={() => void handleDeleteNotes([note.id])}
-                              aria-label="Xóa ghi chú"
+                              aria-label={pick('Xóa ghi chú', 'Delete note')}
                               className="p-1 rounded-lg hover:bg-red-500/15 text-red-600 dark:text-red-400 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -626,19 +629,19 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
         <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
           <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-popover shadow-lg tide-toast-enter">
             <span className="text-[0.9375rem] font-semibold tabular-nums">
-              Đã chọn {selectedIds.size}
+              {pick(`Đã chọn ${selectedIds.size}`, `${selectedIds.size} selected`)}
             </span>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set(activeNotes.map((n) => n.id)))}
               className="text-[0.875rem] font-semibold hover:underline cursor-pointer"
             >
-              Tất cả
+              {pick('Tất cả', 'All')}
             </button>
             {selectedIds.size > 0 && (
               <>
                 <select
-                  aria-label="Chuyển các ghi chú đã chọn sang cột"
+                  aria-label={pick('Chuyển các ghi chú đã chọn sang cột', 'Move selected notes to column')}
                   defaultValue=""
                   onChange={(e) => {
                     if (e.target.value) void handleBulkMove(e.target.value);
@@ -647,11 +650,11 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                   style={{ borderColor: 'var(--line-strong)' }}
                 >
                   <option value="" disabled>
-                    Chuyển cột...
+                    {pick('Chuyển cột...', 'Move to column...')}
                   </option>
                   {activeColumns.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {localizeDefaultName(c.name, lang)}
                     </option>
                   ))}
                 </select>
@@ -661,7 +664,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                   className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[0.875rem] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Xóa
+                  {pick('Xóa', 'Delete')}
                 </button>
               </>
             )}
@@ -671,7 +674,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                 setBulkMode(false);
                 setSelectedIds(new Set());
               }}
-              aria-label="Thoát chọn nhiều"
+              aria-label={pick('Thoát chọn nhiều', 'Exit selection mode')}
               className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />

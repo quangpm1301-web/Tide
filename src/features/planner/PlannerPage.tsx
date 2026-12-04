@@ -25,6 +25,7 @@ import { maybeEnqueueException, maybeEnqueueWorkItem } from '../../lib/plannerOu
 import { handleTabListKeyDown } from '../../lib/a11y';
 import {
   formatDayHeading,
+  formatMonthChip,
   formatMonthSubLabel,
   formatMonthTitle,
   localizeDefaultName,
@@ -415,7 +416,7 @@ export function PlannerPage({
 
         {/* Frosted Calendar & Timeline Container */}
         <section
-          aria-label="Lịch trình theo ngày và tháng"
+          aria-label={pick('Lịch trình theo ngày và tháng', 'Daily and monthly schedule')}
           className="rounded-[24px] p-4 sm:p-6 glass-panel shadow-sm min-w-0"
         >
           {/* Compact Editorial Toolbar (2 clean rows max on 390px mobile) */}
@@ -430,7 +431,7 @@ export function PlannerPage({
                 <button
                   type="button"
                   onClick={() => stepMonth(-1)}
-                  aria-label="Tháng trước"
+                  aria-label={pick('Tháng trước', 'Previous month')}
                   className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -512,7 +513,7 @@ export function PlannerPage({
                             : undefined
                         }
                       >
-                        Th {m}
+                        {formatMonthChip(m, lang)}
                       </button>
                     ))}
                   </div>
@@ -524,7 +525,7 @@ export function PlannerPage({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div
                 role="tablist"
-                aria-label="Chế độ xem lịch"
+                aria-label={pick('Chế độ xem lịch', 'Calendar view mode')}
                 onKeyDown={(e) =>
                   handleTabListKeyDown(e, ['timeline', 'month'] as const, calendarMode, setCalendarMode)
                 }
@@ -765,7 +766,10 @@ export function PlannerPage({
                       <button
                         type="button"
                         onClick={() => setSelectedMobileDate(cell.dateStr)}
-                        aria-label={`Chọn ngày ${cell.dateStr} (${cellItems.length} mục)`}
+                        aria-label={pick(
+                          `Chọn ngày ${cell.dateStr} (${cellItems.length} mục)`,
+                          `Select ${cell.dateStr} (${cellItems.length} items)`
+                        )}
                         aria-pressed={isSelectedMobile}
                         className="sm:hidden w-full min-h-[56px] py-2 px-1 flex flex-col items-center justify-between cursor-pointer"
                       >
@@ -820,7 +824,7 @@ export function PlannerPage({
                                 defaultDate: cell.dateStr,
                               })
                             }
-                            aria-label={`Thêm mục ngày ${cell.dateStr}`}
+                            aria-label={pick(`Thêm mục ngày ${cell.dateStr}`, `Add item for ${cell.dateStr}`)}
                             className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -859,7 +863,7 @@ export function PlannerPage({
                               className="text-[0.75rem] px-1 font-medium tabular-nums"
                               style={{ color: 'var(--muted)' }}
                             >
-                              +{cellItems.length - 3} mục nữa
+                              {pick(`+${cellItems.length - 3} mục nữa`, `+${cellItems.length - 3} more`)}
                             </div>
                           )}
                         </div>

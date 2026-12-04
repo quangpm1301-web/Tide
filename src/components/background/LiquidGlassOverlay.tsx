@@ -259,8 +259,11 @@ export function LiquidGlassOverlay({
     let blurH = 64;
     let disposed = false;
     let rafId: number | null = null;
+    let lastDrawTs = 0;
     let backdropDirty = true;
+    let layoutDirty = true;
     let staticImgSrc = '';
+    let cachedPanels: { cx: number; cy: number; w: number; h: number; radius: number; zRadius: number }[] = [];
 
     const resizeBuffers = () => {
       const cRect = canvas.getBoundingClientRect();
@@ -371,24 +374,7 @@ export function LiquidGlassOverlay({
       return blurTexB;
     };
 
-    const renderFrame = () => {
-      if (disposed || document.hidden) return;
-      const canvasRect = canvas.getBoundingClientRect();
-      const liveW = Math.max(1, Math.round(canvasRect.width));
-      const liveH = Math.max(1, Math.round(canvasRect.height));
-      if (liveW !== vw || liveH !== vh) {
-        resizeBuffers();
-      }
-      if (!uploadBackdropTexture()) return;
-
-      const cfg = configRef.current;
-      const blurredTex = runBlurPasses(cfg.glassBlur);
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-
+    const collectPanelGeometry = (canvasRect: DOMRect, pad: number) => {
       const container: ParentNode =
         scope === 'relax'
           ? (document.querySelector('[data-tide-relax-root="true"]') ?? document)
@@ -397,44 +383,7 @@ export function LiquidGlassOverlay({
         '.glass-panel, .glass-panel-strong, .glass-sidebar'
       );
 
-      if (panels.length === 0) return;
-
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-      gl.useProgram(progGlass);
-      gl.bindBuffer(gl.ARRAY_BUFFER, panelQuadBuf);
-      gl.enableVertexAttribArray(glassPosLoc);
-      gl.vertexAttribPointer(glassPosLoc, 2, gl.FLOAT, false, 0, 0);
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, bgTex);
-      gl.uniform1i(loc.bgTex, 0);
-
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, blurredTex);
-      gl.uniform1i(loc.blurTex, 1);
-
-      gl.uniform2f(loc.res, vw, vh);
-
-      const refrNorm = Math.max(0, Math.min(1, cfg.refractionStrength / 100));
-      const pad = 16;
-      gl.uniform1f(loc.pad, pad);
-      gl.uniform1f(loc.refract, 0.14 + refrNorm * 0.72);
-      gl.uniform1f(loc.chroma, 0.012 + refrNorm * 0.048);
-      gl.uniform1f(loc.edgeHL, cfg.night ? 0.22 : 0.28);
-      gl.uniform1f(loc.spec, cfg.night ? 0.24 : 0.32);
-      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.75);
-      gl.uniform1f(loc.distort, 0.0);
-      gl.uniform1f(loc.alpha, 0.94);
-      gl.uniform1f(loc.sat, cfg.night ? 0.16 : 0.12);
-      gl.uniform1f(loc.tint, cfg.night ? 0.18 : 0.08);
-      gl.uniform1f(loc.brightness, cfg.night ? 0.05 : 0.1);
-      gl.uniform1f(loc.shadowAlpha, cfg.night ? 0.22 : 0.1);
-      gl.uniform1f(loc.shadowSpread, 11.0);
-      gl.uniform1f(loc.shadowOffY, 2.0);
-      gl.uniform1f(loc.bevelMode, 0.0);
-
+      const next: typeof cachedPanels = [];
       for (let i = 0; i < panels.length; i++) {
         const el = panels[i]!;
         if (scope === 'main' && el.closest('[data-tide-relax-root="true"]')) continue;
@@ -454,7 +403,7 @@ export function LiquidGlassOverlay({
         }
 
         const style = window.getComputedStyle(el);
-        if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) < 0.05) {
+        if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) {
           continue;
         }
 
@@ -465,10 +414,88 @@ export function LiquidGlassOverlay({
 
         const localLeft = rect.left - canvasRect.left;
         const localTop = rect.top - canvasRect.top;
-        gl.uniform2f(loc.center, localLeft + rect.width * 0.5, localTop + rect.height * 0.5);
-        gl.uniform2f(loc.size, rect.width, rect.height);
-        gl.uniform1f(loc.radius, radius);
-        gl.uniform1f(loc.zRadius, zRadius);
+        next.push({
+          cx: localLeft + rect.width * 0.5,
+          cy: localTop + rect.height * 0.5,
+          w: rect.width,
+          h: rect.height,
+          radius,
+          zRadius,
+        });
+      }
+      cachedPanels = next;
+      layoutDirty = false;
+    };
+
+    const renderFrame = () => {
+      if (disposed || document.hidden) return;
+      const canvasRect = canvas.getBoundingClientRect();
+      const liveW = Math.max(1, Math.round(canvasRect.width));
+      const liveH = Math.max(1, Math.round(canvasRect.height));
+      if (liveW !== vw || liveH !== vh) {
+        resizeBuffers();
+        layoutDirty = true;
+      }
+
+      const pad = 16;
+      if (layoutDirty) {
+        collectPanelGeometry(canvasRect, pad);
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      if (cachedPanels.length === 0) return;
+      if (!uploadBackdropTexture()) return;
+
+      const cfg = configRef.current;
+      const blurredTex = runBlurPasses(cfg.glassBlur);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      gl.useProgram(progGlass);
+      gl.bindBuffer(gl.ARRAY_BUFFER, panelQuadBuf);
+      gl.enableVertexAttribArray(glassPosLoc);
+      gl.vertexAttribPointer(glassPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, bgTex);
+      gl.uniform1i(loc.bgTex, 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, blurredTex);
+      gl.uniform1i(loc.blurTex, 1);
+
+      gl.uniform2f(loc.res, vw, vh);
+
+      const refrNorm = Math.max(0, Math.min(1, cfg.refractionStrength / 100));
+      gl.uniform1f(loc.pad, pad);
+      gl.uniform1f(loc.refract, 0.14 + refrNorm * 0.72);
+      gl.uniform1f(loc.chroma, 0.012 + refrNorm * 0.048);
+      gl.uniform1f(loc.edgeHL, cfg.night ? 0.22 : 0.28);
+      gl.uniform1f(loc.spec, cfg.night ? 0.24 : 0.32);
+      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.75);
+      gl.uniform1f(loc.distort, 0.0);
+      gl.uniform1f(loc.alpha, 0.94);
+      gl.uniform1f(loc.sat, cfg.night ? 0.16 : 0.12);
+      gl.uniform1f(loc.tint, cfg.night ? 0.18 : 0.08);
+      gl.uniform1f(loc.brightness, cfg.night ? 0.05 : 0.1);
+      gl.uniform1f(loc.shadowAlpha, cfg.night ? 0.22 : 0.1);
+      gl.uniform1f(loc.shadowSpread, 11.0);
+      gl.uniform1f(loc.shadowOffY, 2.0);
+      gl.uniform1f(loc.bevelMode, 0.0);
+
+      for (let i = 0; i < cachedPanels.length; i++) {
+        const p = cachedPanels[i]!;
+        gl.uniform2f(loc.center, p.cx, p.cy);
+        gl.uniform2f(loc.size, p.w, p.h);
+        gl.uniform1f(loc.radius, p.radius);
+        gl.uniform1f(loc.zRadius, p.zRadius);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -484,9 +511,11 @@ export function LiquidGlassOverlay({
     };
 
     const scheduleSingleRender = () => {
+      layoutDirty = true;
       if (disposed || rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
+      rafId = window.requestAnimationFrame((now) => {
         rafId = null;
+        lastDrawTs = now;
         renderFrame();
         if (shouldRunLiveLoop()) {
           startLoop();
@@ -496,12 +525,16 @@ export function LiquidGlassOverlay({
 
     const startLoop = () => {
       if (disposed || rafId !== null) return;
-      const step = () => {
+      const step = (now: number) => {
         if (disposed || document.hidden) {
           rafId = null;
           return;
         }
-        renderFrame();
+        // Throttle live ocean refraction to ~30fps (or immediate on layout change) so React route/tab transitions never stall
+        if (layoutDirty || now - lastDrawTs >= 33) {
+          lastDrawTs = now;
+          renderFrame();
+        }
         if (shouldRunLiveLoop()) {
           rafId = window.requestAnimationFrame(step);
         } else {
@@ -549,6 +582,7 @@ export function LiquidGlassOverlay({
 
     redrawRef.current = () => {
       backdropDirty = true;
+      layoutDirty = true;
       if (shouldRunLiveLoop()) {
         startLoop();
       } else {
@@ -556,7 +590,13 @@ export function LiquidGlassOverlay({
       }
     };
 
+    const onLayoutSettled = () => {
+      layoutDirty = true;
+      scheduleSingleRender();
+    };
+
     const mutationObserver = new MutationObserver(() => {
+      layoutDirty = true;
       scheduleSingleRender();
     });
     mutationObserver.observe(document.body, {
@@ -570,6 +610,7 @@ export function LiquidGlassOverlay({
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
             resizeBuffers();
+            layoutDirty = true;
             scheduleSingleRender();
           })
         : null;
@@ -577,6 +618,8 @@ export function LiquidGlassOverlay({
 
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    document.addEventListener('transitionend', onLayoutSettled, { passive: true, capture: true });
+    document.addEventListener('animationend', onLayoutSettled, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
     canvas.addEventListener('webglcontextlost', onContextLost);
 
@@ -591,6 +634,8 @@ export function LiquidGlassOverlay({
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, { capture: true });
+      document.removeEventListener('transitionend', onLayoutSettled, { capture: true });
+      document.removeEventListener('animationend', onLayoutSettled, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onContextLost);
 

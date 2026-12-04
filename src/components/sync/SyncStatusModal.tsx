@@ -13,6 +13,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { isCloudConfigured, signInWithGoogleOAuth, signOutCloud } from '../../lib/supabase';
 import { resolveSyncConflict } from '../../lib/syncEngine';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
   EpochRecoveryItem,
@@ -52,6 +53,7 @@ export function SyncStatusModal({
   epochStash,
 }: SyncStatusModalProps) {
   const { showNotice } = useUiStore();
+  const { pick, locale } = useI18n();
   const [busyId, setBusyId] = useState<string | null>(null);
   const cloudConfigured = isCloudConfigured();
   const openConflicts = conflicts.filter((c) => c.status === 'open');
@@ -64,12 +66,15 @@ export function SyncStatusModal({
     setBusyId(conflictId);
     try {
       await resolveSyncConflict(db, conflictId, action);
-      showNotice('success', 'Đã xử lý xung đột bản ghi.');
+      showNotice('success', pick('Đã xử lý xung đột bản ghi.', 'Record conflict resolved.'));
       if (userEmail) {
         await onTriggerSync();
       }
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xử lý xung đột.');
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : pick('Không thể xử lý xung đột.', 'Could not resolve conflict.')
+      );
     } finally {
       setBusyId(null);
     }
@@ -88,38 +93,41 @@ export function SyncStatusModal({
     a.download = `tide-epoch-recovery-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showNotice('success', 'Đã xuất vùng đối chiếu dữ liệu chưa đồng bộ.');
+    showNotice('success', pick('Đã xuất vùng đối chiếu dữ liệu chưa đồng bộ.', 'Exported recovery stash JSON.'));
   };
 
   const handleClearStash = async () => {
     await db.epochRecoveryStash.clear();
-    showNotice('info', 'Đã dọn vùng đối chiếu sau Replace.');
+    showNotice('info', pick('Đã dọn vùng đối chiếu sau Replace.', 'Cleared epoch recovery stash.'));
   };
 
   const handleGoogleLogin = async () => {
     try {
       await signInWithGoogleOAuth();
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể khởi động đăng nhập Google.');
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : pick('Không thể khởi động đăng nhập Google.', 'Could not start Google sign-in.')
+      );
     }
   };
 
   const handleSignOut = async () => {
     await signOutCloud();
     onClose();
-    showNotice('info', 'Đã đăng xuất và chuyển về không gian Local-First cô lập.');
+    showNotice('info', pick('Đã đăng xuất và chuyển về không gian Local-First cô lập.', 'Signed out and switched back to isolated Local-First mode.'));
   };
 
   return (
     <ModalDialog open={open} onClose={onClose} titleId="sync-status-title" wide>
       <div className="flex items-center justify-between mb-4">
-        <h1 id="sync-status-title" className="font-title font-bold text-[20px] tracking-[-0.03em]">
-          Đồng bộ & Xung đột
-        </h1>
+        <h2 id="sync-status-title" className="font-title font-bold text-[20px] tracking-[-0.03em]">
+          {pick('Đồng bộ & Xung đột', 'Cloud Sync & Conflicts')}
+        </h2>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng cửa sổ đồng bộ"
+          aria-label={pick('Đóng cửa sổ đồng bộ', 'Close sync dialog')}
           className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
         >
           <X className="w-4 h-4" />
@@ -141,14 +149,19 @@ export function SyncStatusModal({
               )}
               <div>
                 <div className="font-semibold text-[14px]">
-                  {userEmail ? `Đang đồng bộ: ${userEmail}` : 'Chế độ Local-First (Chưa đăng nhập)'}
+                  {userEmail
+                    ? pick(`Đang đồng bộ: ${userEmail}`, `Syncing: ${userEmail}`)
+                    : pick('Chế độ Local-First (Chưa đăng nhập)', 'Local-First Mode (Not signed in)')}
                 </div>
                 <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
                   {cursorMeta?.lastSyncedAt
-                    ? `Đồng bộ gần nhất lúc ${new Date(cursorMeta.lastSyncedAt).toLocaleTimeString('vi-VN')}`
+                    ? pick(
+                        `Đồng bộ gần nhất lúc ${new Date(cursorMeta.lastSyncedAt).toLocaleTimeString(locale)}`,
+                        `Last synced at ${new Date(cursorMeta.lastSyncedAt).toLocaleTimeString(locale)}`
+                      )
                     : userEmail
-                      ? 'Tự động đồng bộ khi có thay đổi'
-                      : 'Dữ liệu đang lưu riêng trên thiết bị này'}
+                      ? pick('Tự động đồng bộ khi có thay đổi', 'Auto-syncs whenever changes occur')
+                      : pick('Dữ liệu đang lưu riêng trên thiết bị này', 'Data is stored locally on this device')}
                 </div>
               </div>
             </div>
@@ -164,7 +177,7 @@ export function SyncStatusModal({
                     style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                    Đồng bộ ngay
+                    {pick('Đồng bộ ngay', 'Sync now')}
                   </button>
                   <button
                     type="button"
@@ -173,7 +186,7 @@ export function SyncStatusModal({
                     style={{ borderColor: 'var(--line-strong)' }}
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    Đăng xuất
+                    {pick('Đăng xuất', 'Sign out')}
                   </button>
                 </>
               ) : cloudConfigured ? (
@@ -184,11 +197,11 @@ export function SyncStatusModal({
                   style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                 >
                   <LogIn className="w-4 h-4" />
-                  Đăng nhập với Google
+                  {pick('Đăng nhập với Google', 'Sign in with Google')}
                 </button>
               ) : (
                 <span className="text-[12px] px-2.5 py-1 rounded-full border" style={{ borderColor: 'var(--line-strong)', color: 'var(--muted)' }}>
-                  Chưa cấu hình .env Supabase
+                  {pick('Chưa cấu hình .env Supabase', 'Supabase .env not configured')}
                 </span>
               )}
             </div>
@@ -196,9 +209,14 @@ export function SyncStatusModal({
 
           {!cloudConfigured && (
             <div className="text-[12px] leading-relaxed" style={{ color: 'var(--muted)' }}>
-              Để bật Google OAuth & Cloud Sync đa thiết bị, chạy <code>supabase/schema.sql</code> trên
-              dự án Supabase của bạn và điền <code>VITE_SUPABASE_URL</code>,{' '}
-              <code>VITE_SUPABASE_ANON_KEY</code> (xem chi tiết tại <code>docs/SETUP_CLOUD_AND_DEPLOY.md</code>).
+              {pick(
+                <>
+                  Để bật Google OAuth &amp; Cloud Sync đa thiết bị, chạy <code>supabase/schema.sql</code> trên dự án Supabase của bạn và điền <code>VITE_SUPABASE_URL</code>, <code>VITE_SUPABASE_ANON_KEY</code>.
+                </>,
+                <>
+                  To enable Google OAuth &amp; multi-device Cloud Sync, run <code>supabase/schema.sql</code> on your Supabase project and set <code>VITE_SUPABASE_URL</code> &amp; <code>VITE_SUPABASE_ANON_KEY</code>.
+                </>
+              )}
             </div>
           )}
 
@@ -208,7 +226,7 @@ export function SyncStatusModal({
               className="rounded-xl px-3 py-2 text-[12.5px] font-medium"
               style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
             >
-              Lỗi đồng bộ: {lastSyncError}
+              {pick('Lỗi đồng bộ:', 'Sync error:')} {lastSyncError}
             </div>
           )}
 
@@ -218,13 +236,18 @@ export function SyncStatusModal({
               className="rounded-xl px-3 py-2 text-[12.5px] font-medium flex items-center justify-between gap-2"
               style={{ background: 'var(--accent-coral-soft)', color: 'var(--accent-coral)' }}
             >
-              <span>Phiên đăng nhập đã hết hạn. Dữ liệu cục bộ vẫn được giữ an toàn — đăng nhập lại để đồng bộ.</span>
+              <span>
+                {pick(
+                  'Phiên đăng nhập đã hết hạn. Dữ liệu cục bộ vẫn được giữ an toàn — đăng nhập lại để đồng bộ.',
+                  'Session expired. Local data remains safe — sign in again to sync.'
+                )}
+              </span>
               <button
                 type="button"
                 onClick={() => void handleGoogleLogin()}
                 className="underline font-semibold shrink-0 cursor-pointer"
               >
-                Đăng nhập lại
+                {pick('Đăng nhập lại', 'Sign in again')}
               </button>
             </div>
           )}
@@ -236,16 +259,16 @@ export function SyncStatusModal({
           style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
         >
           <div>
-            <div className="font-semibold text-[13.5px]">Hàng đợi đồng bộ</div>
+            <div className="font-semibold text-[13.5px]">{pick('Hàng đợi đồng bộ', 'Sync Outbox Queue')}</div>
             <div className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-              Đang chờ gửi: <strong>{outbox.length - rejectedOps.length}</strong>, từ chối:{' '}
-              <strong>{rejectedOps.length}</strong>
+              {pick('Đang chờ gửi:', 'Pending:')} <strong>{outbox.length - rejectedOps.length}</strong>,{' '}
+              {pick('từ chối:', 'rejected:')} <strong>{rejectedOps.length}</strong>
             </div>
           </div>
           {outbox.length === 0 && openConflicts.length === 0 && (
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-4 h-4" />
-              Đã đồng bộ hết
+              {pick('Đã đồng bộ hết', 'All synced')}
             </span>
           )}
         </div>
@@ -254,19 +277,19 @@ export function SyncStatusModal({
         {rejectedOps.length > 0 && (
           <div className="p-4 rounded-2xl border border-red-500/35 bg-red-500/8 space-y-2">
             <div className="font-semibold text-[13.5px] text-red-700 dark:text-red-300">
-              Thao tác bị máy chủ từ chối ({rejectedOps.length})
+              {pick(`Thao tác bị máy chủ từ chối (${rejectedOps.length})`, `Operations rejected by server (${rejectedOps.length})`)}
             </div>
             {rejectedOps.map((op) => (
               <div key={op.opId} className="text-[12px] flex items-center justify-between gap-2">
                 <span>
-                  <code>{op.commandType}</code>: {op.lastError ?? 'Lỗi kiểm tra dữ liệu'}
+                  <code>{op.commandType}</code>: {op.lastError ?? pick('Lỗi kiểm tra dữ liệu', 'Validation error')}
                 </span>
                 <button
                   type="button"
                   onClick={() => void db.syncOutbox.delete(op.opId)}
                   className="text-red-600 dark:text-red-400 font-semibold hover:underline cursor-pointer"
                 >
-                  Bỏ khỏi hàng đợi
+                  {pick('Bỏ khỏi hàng đợi', 'Dismiss')}
                 </button>
               </div>
             ))}
@@ -278,7 +301,7 @@ export function SyncStatusModal({
           <div className="space-y-3">
             <div className="font-semibold text-[14px] flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4" />
-              Xung đột cần đối chiếu ({openConflicts.length})
+              {pick(`Xung đột cần đối chiếu (${openConflicts.length})`, `Conflicts requiring review (${openConflicts.length})`)}
             </div>
             {openConflicts.map((c) => {
               const serverObj = (c.serverSnapshot ?? {}) as Record<string, unknown>;
@@ -294,8 +317,8 @@ export function SyncStatusModal({
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="font-bold">
                       {isEditDelete
-                        ? 'Xung đột Sửa – Xóa (Máy chủ đang ở trạng thái đã xóa)'
-                        : 'Xung đột Sửa – Sửa (2 thiết bị cùng sửa)'}
+                        ? pick('Xung đột Sửa – Xóa (Máy chủ đang ở trạng thái đã xóa)', 'Edit-Delete Conflict (Deleted on server)')
+                        : pick('Xung đột Sửa – Sửa (2 thiết bị cùng sửa)', 'Edit-Edit Conflict (Modified on 2 devices)')}
                     </span>
                     <span className="tabular-nums" style={{ color: 'var(--muted)' }}>
                       v{c.baseVersion} vs server v{c.serverVersion}
@@ -305,10 +328,12 @@ export function SyncStatusModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12.5px]">
                     <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--line)' }}>
                       <div className="text-[11px] font-semibold uppercase opacity-65 mb-1">
-                        Bản hiện hành trên máy chủ
+                        {pick('Bản hiện hành trên máy chủ', 'Current Server Version')}
                       </div>
                       <div className="font-semibold">
-                        {isEditDelete ? '(Đã xóa trên thiết bị khác)' : String(serverObj.title ?? serverObj.name ?? '—')}
+                        {isEditDelete
+                          ? pick('(Đã xóa trên thiết bị khác)', '(Deleted on another device)')
+                          : String(serverObj.title ?? serverObj.name ?? '—')}
                       </div>
                       {serverObj.notes ? (
                         <div className="text-[11.5px] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
@@ -319,7 +344,7 @@ export function SyncStatusModal({
 
                     <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--line)' }}>
                       <div className="text-[11px] font-semibold uppercase opacity-65 mb-1">
-                        Bản sửa trên máy này
+                        {pick('Bản sửa trên máy này', 'Local Edit on This Device')}
                       </div>
                       <div className="font-semibold">
                         {String(localObj.title ?? localObj.name ?? '—')}
@@ -340,7 +365,9 @@ export function SyncStatusModal({
                       className="px-3 py-1.5 rounded-full text-[12px] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                       style={{ borderColor: 'var(--line-strong)' }}
                     >
-                      {isEditDelete ? 'Giữ trạng thái đã xóa' : 'Giữ bản máy chủ'}
+                      {isEditDelete
+                        ? pick('Giữ trạng thái đã xóa', 'Keep deleted')
+                        : pick('Giữ bản máy chủ', 'Keep server version')}
                     </button>
                     <button
                       type="button"
@@ -349,7 +376,9 @@ export function SyncStatusModal({
                       className="px-3 py-1.5 rounded-full text-[12px] font-semibold cursor-pointer"
                       style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
                     >
-                      {isEditDelete ? 'Khôi phục kèm bản sửa này' : 'Ghi đè bằng bản máy này'}
+                      {isEditDelete
+                        ? pick('Khôi phục kèm bản sửa này', 'Restore with local edit')
+                        : pick('Ghi đè bằng bản máy này', 'Use local version')}
                     </button>
                     {!isEditDelete && c.entityType === 'work_items' && (
                       <button
@@ -359,7 +388,7 @@ export function SyncStatusModal({
                         className="px-3 py-1.5 rounded-full text-[12px] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                         style={{ borderColor: 'var(--line-strong)' }}
                       >
-                        Tạo thành bản sao mới
+                        {pick('Tạo thành bản sao mới', 'Save as duplicate')}
                       </button>
                     )}
                   </div>
@@ -373,11 +402,16 @@ export function SyncStatusModal({
         {epochStash.length > 0 && (
           <div className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 space-y-2.5">
             <div className="font-semibold text-[13.5px]">
-              Vùng phục hồi sau Replace ({epochStash.length} thay đổi chưa gửi từ epoch cũ)
+              {pick(
+                `Vùng phục hồi sau Replace (${epochStash.length} thay đổi chưa gửi từ epoch cũ)`,
+                `Epoch Recovery Stash (${epochStash.length} unsent local change(s))`
+              )}
             </div>
             <p className="text-[12px]" style={{ color: 'var(--muted)' }}>
-              Một thiết bị khác đã thực hiện Thay thế workspace. Các thay đổi cục bộ chưa kịp đồng bộ
-              trên máy này được giữ an toàn tại đây để bạn tải về đối chiếu.
+              {pick(
+                'Một thiết bị khác đã thực hiện Thay thế workspace. Các thay đổi cục bộ chưa kịp đồng bộ trên máy này được giữ an toàn tại đây để bạn tải về đối chiếu.',
+                'Another device replaced the workspace. Unsynced local changes from this device are preserved here for review.'
+              )}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -387,7 +421,7 @@ export function SyncStatusModal({
                 style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
               >
                 <Download className="w-3.5 h-3.5" />
-                Xuất JSON vùng phục hồi
+                {pick('Xuất JSON vùng phục hồi', 'Export recovery JSON')}
               </button>
               <button
                 type="button"
@@ -395,7 +429,7 @@ export function SyncStatusModal({
                 className="px-3 py-1.5 rounded-full text-[12px] font-medium border cursor-pointer"
                 style={{ borderColor: 'var(--line-strong)' }}
               >
-                Đã đối chiếu xong, dọn vùng tạm
+                {pick('Đã đối chiếu xong, dọn vùng tạm', 'Done reviewing, clear stash')}
               </button>
             </div>
           </div>

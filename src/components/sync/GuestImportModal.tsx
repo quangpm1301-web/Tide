@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HardDrive, Upload } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { importGuestPlannerToAccount, type GuestPlannerSummary } from '../../lib/guestImport';
+import { useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -23,6 +24,7 @@ export function GuestImportModal({
   onImported,
 }: GuestImportModalProps) {
   const { showNotice } = useUiStore();
+  const { pick } = useI18n();
   const [busy, setBusy] = useState(false);
 
   const handleImport = async () => {
@@ -31,12 +33,18 @@ export function GuestImportModal({
       const res = await importGuestPlannerToAccount(targetDb, targetUserId);
       showNotice(
         'success',
-        `Đã nhập ${res.importedItems} việc/nhắc và ${res.importedGroups} nhóm vào tài khoản (bản Guest gốc vẫn được giữ nguyên an toàn).`
+        pick(
+          `Đã nhập ${res.importedItems} việc/nhắc và ${res.importedGroups} nhóm vào tài khoản (bản Guest gốc vẫn được giữ nguyên an toàn).`,
+          `Imported ${res.importedItems} item(s) and ${res.importedGroups} group(s) into your account (original local guest copy kept safe).`
+        )
       );
       await onImported();
       onClose();
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Lỗi khi nhập dữ liệu Guest.');
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : pick('Lỗi khi nhập dữ liệu Guest.', 'Failed to import guest data.')
+      );
     } finally {
       setBusy(false);
     }
@@ -46,15 +54,22 @@ export function GuestImportModal({
     <ModalDialog open={open} onClose={onClose} titleId="guest-import-title">
       <div className="flex items-center gap-2.5 mb-3">
         <HardDrive className="w-5 h-5 text-sky-600" />
-        <h1 id="guest-import-title" className="font-title font-bold text-[19px]">
-          Phát hiện dữ liệu Local trên máy này
-        </h1>
+        <h2 id="guest-import-title" className="font-title font-bold text-[19px]">
+          {pick('Phát hiện dữ liệu Local trên máy này', 'Local Data Detected on This Device')}
+        </h2>
       </div>
 
       <p className="text-[13.5px] leading-relaxed mb-4" style={{ color: 'var(--muted)' }}>
-        Trước khi đăng nhập, bạn có <strong>{summary.workItemCount} công việc / lời nhắc</strong> và{' '}
-        <strong>{summary.customGroupCount} nhóm tùy biến</strong> trong không gian Local. Bạn muốn
-        xử lý thế nào?
+        {pick(
+          <>
+            Trước khi đăng nhập, bạn có <strong>{summary.workItemCount} công việc / lời nhắc</strong> và{' '}
+            <strong>{summary.customGroupCount} nhóm tùy biến</strong> trong không gian Local. Bạn muốn xử lý thế nào?
+          </>,
+          <>
+            Before signing in, you created <strong>{summary.workItemCount} task(s) / reminder(s)</strong> and{' '}
+            <strong>{summary.customGroupCount} custom group(s)</strong> locally. How would you like to handle them?
+          </>
+        )}
       </p>
 
       <div className="space-y-2.5">
@@ -66,7 +81,9 @@ export function GuestImportModal({
           style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
         >
           <Upload className="w-4 h-4" />
-          {busy ? 'Đang nhập an toàn...' : 'Nhập dữ liệu trên máy vào tài khoản'}
+          {busy
+            ? pick('Đang nhập an toàn...', 'Importing safely...')
+            : pick('Nhập dữ liệu trên máy vào tài khoản', 'Import local data into account')}
         </button>
 
         <button
@@ -76,13 +93,15 @@ export function GuestImportModal({
           className="w-full py-2.5 px-4 rounded-full text-[13px] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
           style={{ borderColor: 'var(--line-strong)' }}
         >
-          Giữ riêng (chỉ dùng dữ liệu tài khoản)
+          {pick('Giữ riêng (chỉ dùng dữ liệu tài khoản)', 'Keep separate (use account data only)')}
         </button>
       </div>
 
       <p className="text-[11.5px] mt-3" style={{ color: 'var(--muted)' }}>
-        Dữ liệu Guest gốc vẫn được giữ nguyên đến khi quá trình nhập hoàn tất và không tự gộp chỉ vì
-        trùng tên.
+        {pick(
+          'Dữ liệu Guest gốc vẫn được giữ nguyên đến khi quá trình nhập hoàn tất và không tự gộp chỉ vì trùng tên.',
+          'Your original local guest data stays intact until import completes and is never merged automatically by name.'
+        )}
       </p>
     </ModalDialog>
   );

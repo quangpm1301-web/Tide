@@ -9,6 +9,8 @@ import {
   formatLocalDate,
   todayLocalDate,
 } from '../../domain/recurrence';
+import { handleTabListKeyDown } from '../../lib/a11y';
+import { formatMonthTitle, localizeDefaultName, useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import type {
   AccountPreferences,
@@ -49,6 +51,7 @@ export function PlanningReviewModal({
   exceptions,
 }: PlanningReviewModalProps) {
   const { reviewModalOpen, closeReviewModal } = useUiStore();
+  const { lang, pick } = useI18n();
   const today = todayLocalDate();
 
   const [tab, setTab] = useState<ReviewTab>('plan');
@@ -77,9 +80,9 @@ export function PlanningReviewModal({
     return {
       rangeStart: start,
       rangeEnd: end,
-      periodLabel: `Tháng ${m}, ${y}`,
+      periodLabel: formatMonthTitle(y, m, lang),
     };
-  }, [period, offsetSteps, today]);
+  }, [period, offsetSteps, today, lang]);
 
   const report = useMemo(
     () =>
@@ -134,13 +137,13 @@ export function PlanningReviewModal({
   return (
     <ModalDialog open={reviewModalOpen} onClose={closeReviewModal} titleId="review-modal-title" wide>
       <div className="flex items-center justify-between mb-4">
-        <h1 id="review-modal-title" className="font-title font-bold text-[20px] tracking-[-0.03em]">
-          Nhìn lại
-        </h1>
+        <h2 id="review-modal-title" className="font-title font-bold text-[20px] tracking-[-0.03em]">
+          {pick('Nhìn lại', 'Planning Review')}
+        </h2>
         <button
           type="button"
           onClick={closeReviewModal}
-          aria-label="Đóng cửa sổ Nhìn lại"
+          aria-label={pick('Đóng cửa sổ Nhìn lại', 'Close review dialog')}
           className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
         >
           <X className="w-4 h-4" />
@@ -166,7 +169,7 @@ export function PlanningReviewModal({
                 : { color: 'var(--muted)' }
             }
           >
-            Tuần
+            {pick('Tuần', 'Week')}
           </button>
           <button
             type="button"
@@ -181,7 +184,7 @@ export function PlanningReviewModal({
                 : { color: 'var(--muted)' }
             }
           >
-            Tháng
+            {pick('Tháng', 'Month')}
           </button>
         </div>
 
@@ -189,7 +192,7 @@ export function PlanningReviewModal({
           <button
             type="button"
             onClick={() => setOffsetSteps((s) => s - 1)}
-            aria-label="Kỳ trước"
+            aria-label={pick('Kỳ trước', 'Previous period')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -200,7 +203,7 @@ export function PlanningReviewModal({
           <button
             type="button"
             onClick={() => setOffsetSteps((s) => s + 1)}
-            aria-label="Kỳ sau"
+            aria-label={pick('Kỳ sau', 'Next period')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
@@ -211,15 +214,22 @@ export function PlanningReviewModal({
       {/* 3 Sub-Tabs */}
       <div
         role="tablist"
-        aria-label="Các góc nhìn thống kê"
+        aria-label={pick('Các góc nhìn thống kê', 'Review tabs')}
+        onKeyDown={(e) => handleTabListKeyDown(e, ['plan', 'habits', 'select'] as const, tab, setTab)}
         className="grid grid-cols-3 p-1 rounded-full border mb-5"
         style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
       >
         {(
           [
-            { id: 'plan', label: 'Kế hoạch' },
-            { id: 'habits', label: 'Thói quen lặp lại' },
-            { id: 'select', label: `Chọn đầu việc (${includedCount}/${report.selectableItems.length})` },
+            { id: 'plan', label: pick('Kế hoạch', 'Plan') },
+            { id: 'habits', label: pick('Thói quen lặp lại', 'Habits') },
+            {
+              id: 'select',
+              label: pick(
+                `Chọn đầu việc (${includedCount}/${report.selectableItems.length})`,
+                `Select items (${includedCount}/${report.selectableItems.length})`
+              ),
+            },
           ] as const
         ).map((t) => (
           <button
@@ -227,6 +237,7 @@ export function PlanningReviewModal({
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
             className="py-1.5 px-2 rounded-full text-[12px] sm:text-[12.5px] font-semibold truncate cursor-pointer"
             style={
@@ -242,12 +253,17 @@ export function PlanningReviewModal({
 
       {/* Tab 1: Kế hoạch (Donut + Group Breakdown) */}
       {tab === 'plan' && (
-        <div className="space-y-5">
+        <div key="review-plan" className="space-y-5 tide-view-enter">
           {report.overall.total === 0 ? (
             <div className="py-10 text-center">
-              <div className="font-semibold text-[15px]">Chưa có đầu việc được tính trong kỳ này</div>
+              <div className="font-semibold text-[15px]">
+                {pick('Chưa có đầu việc được tính trong kỳ này', 'No tracked items in this period')}
+              </div>
               <div className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
-                Hãy thêm công việc hoặc kiểm tra tab Chọn đầu việc để xem thống kê.
+                {pick(
+                  'Hãy thêm công việc hoặc kiểm tra tab Chọn đầu việc để xem thống kê.',
+                  'Add tasks or check the Select items tab to view completion metrics.'
+                )}
               </div>
             </div>
           ) : (
@@ -281,7 +297,7 @@ export function PlanningReviewModal({
                     {report.overall.percent}%
                   </span>
                   <span className="text-[11.5px] mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>
-                    {report.overall.completed}/{report.overall.total} xong
+                    {report.overall.completed}/{report.overall.total} {pick('xong', 'done')}
                   </span>
                 </div>
               </div>
@@ -298,7 +314,7 @@ export function PlanningReviewModal({
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: g.color }}
                           />
-                          {g.name}
+                          {localizeDefaultName(g.name, lang)}
                         </span>
                         <span className="tabular-nums text-[12px]" style={{ color: 'var(--muted)' }}>
                           {g.completed}/{g.total} ({pct}%)
@@ -321,13 +337,18 @@ export function PlanningReviewModal({
 
       {/* Tab 2: Thói quen lặp lại */}
       {tab === 'habits' && (
-        <div className="space-y-3">
+        <div key="review-habits" className="space-y-3 tide-view-enter">
           {report.recurringHabits.length === 0 ? (
             <div className="py-10 text-center">
               <Repeat className="w-7 h-7 mx-auto mb-2 opacity-40" />
-              <div className="font-semibold text-[15px]">Chưa có chuỗi lặp nào trong kỳ này</div>
+              <div className="font-semibold text-[15px]">
+                {pick('Chưa có chuỗi lặp nào trong kỳ này', 'No recurring habits in this period')}
+              </div>
               <div className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
-                Tạo công việc hoặc lời nhắc có chế độ lặp lại để theo dõi nhịp duy trì tại đây.
+                {pick(
+                  'Tạo công việc hoặc lời nhắc có chế độ lặp lại để theo dõi nhịp duy trì tại đây.',
+                  'Create a recurring task or reminder to track streaks and consistency here.'
+                )}
               </div>
             </div>
           ) : (
@@ -343,7 +364,7 @@ export function PlanningReviewModal({
                     {h.streak > 0 && (
                       <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums">
                         <Flame className="w-3 h-3" />
-                        Chuỗi {h.streak}
+                        {pick(`Chuỗi ${h.streak}`, `Streak ${h.streak}`)}
                       </span>
                     )}
                     <span className="text-[12.5px] font-bold tabular-nums">
@@ -365,10 +386,13 @@ export function PlanningReviewModal({
 
       {/* Tab 3: Chọn đầu việc được tính */}
       {tab === 'select' && (
-        <div className="space-y-3">
+        <div key="review-select" className="space-y-3 tide-view-enter">
           <div className="flex items-center justify-between gap-2 text-[12.5px]">
             <span style={{ color: 'var(--muted)' }}>
-              Đang tính <strong>{includedCount}/{report.selectableItems.length}</strong> đầu việc (loại trừ không làm xóa việc).
+              {pick(
+                <>Đang tính <strong>{includedCount}/{report.selectableItems.length}</strong> đầu việc (loại trừ không làm xóa việc).</>,
+                <>Tracking <strong>{includedCount}/{report.selectableItems.length}</strong> item(s) (excluding does not delete tasks).</>
+              )}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -376,7 +400,7 @@ export function PlanningReviewModal({
                 onClick={() => void setAllSelectable(true)}
                 className="font-semibold hover:underline cursor-pointer"
               >
-                Chọn tất cả
+                {pick('Chọn tất cả', 'Select all')}
               </button>
               <button
                 type="button"
@@ -384,14 +408,14 @@ export function PlanningReviewModal({
                 className="font-semibold hover:underline cursor-pointer"
                 style={{ color: 'var(--muted)' }}
               >
-                Bỏ tất cả
+                {pick('Bỏ tất cả', 'Deselect all')}
               </button>
             </div>
           </div>
 
           {report.selectableItems.length === 0 ? (
             <div className="py-8 text-center text-[13px]" style={{ color: 'var(--muted)' }}>
-              Không có đầu việc nào xuất hiện trong kỳ này.
+              {pick('Không có đầu việc nào xuất hiện trong kỳ này.', 'No items appear in this period.')}
             </div>
           ) : (
             <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">

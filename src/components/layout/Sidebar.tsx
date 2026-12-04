@@ -20,6 +20,7 @@ import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { DeviceSettings } from '../../types/models';
 
 export function TideLogo({ compact = false }: { compact?: boolean }) {
+  const { pick } = useI18n();
   return (
     <div className="flex items-center gap-2 sm:gap-3 select-none">
       {/* Geometric 2x2 Ocean Glyph: wave, sun, sail, droplet */}
@@ -29,7 +30,7 @@ export function TideLogo({ compact = false }: { compact?: boolean }) {
         viewBox="0 0 26 26"
         fill="none"
         role="img"
-        aria-label="Biểu tượng Tide"
+        aria-label={pick('Biểu tượng Tide', 'Tide logo')}
         className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
       >
         <title>Tide</title>

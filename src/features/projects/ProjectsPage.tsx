@@ -49,7 +49,7 @@ export function ProjectsPage({
       setNewProjectTitle('');
       setOpenProjectId(created.id);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể tạo dự án.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể tạo dự án.', 'Could not create project.'));
     }
   };
 
@@ -59,7 +59,7 @@ export function ProjectsPage({
       setActiveUndo(undo);
       if (openProjectId === proj.id) setOpenProjectId(null);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa dự án.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa dự án.', 'Could not delete project.'));
     }
   };
 

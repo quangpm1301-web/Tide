@@ -194,33 +194,42 @@ export function App() {
           setAuthExpired(false);
           if (res.networkError) {
             setLastSyncError(res.networkError);
-            if (opts?.manual) showNotice('error', `Lỗi đồng bộ: ${res.networkError}`);
+            if (opts?.manual) showNotice('error', pick(`Lỗi đồng bộ: ${res.networkError}`, `Sync error: ${res.networkError}`));
           } else if (res.epochResetCount > 0) {
             showNotice(
               'info',
-              'Workspace đã được cập nhật từ epoch mới. Thay đổi chưa gửi (nếu có) được lưu tại Vùng phục hồi.'
+              pick(
+                'Workspace đã được cập nhật từ epoch mới. Thay đổi chưa gửi (nếu có) được lưu tại Vùng phục hồi.',
+                'Workspace updated from a newer epoch. Any unsent local edits were saved in the Recovery Stash.'
+              )
             );
           } else if (res.conflictsCreated > 0) {
             showNotice(
               'info',
-              `Phát hiện ${res.conflictsCreated} xung đột cần đối chiếu (các dữ liệu khác vẫn đồng bộ bình thường).`
+              pick(
+                `Phát hiện ${res.conflictsCreated} xung đột cần đối chiếu (các dữ liệu khác vẫn đồng bộ bình thường).`,
+                `Detected ${res.conflictsCreated} conflict(s) to review (other items synced normally).`
+              )
             );
           } else if (opts?.manual && (res.pushedCount > 0 || res.pulledCommitCount > 0)) {
             showNotice(
               'success',
-              `Đồng bộ thành công (đẩy ${res.pushedCount}, nhận ${res.pulledCommitCount}).`
+              pick(
+                `Đồng bộ thành công (đẩy ${res.pushedCount}, nhận ${res.pulledCommitCount}).`,
+                `Synced successfully (pushed ${res.pushedCount}, pulled ${res.pulledCommitCount}).`
+              )
             );
           }
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Lỗi không xác định khi đồng bộ';
+        const msg = err instanceof Error ? err.message : pick('Lỗi không xác định khi đồng bộ', 'Unknown sync error');
         setLastSyncError(msg);
-        if (opts?.manual) showNotice('error', `Lỗi đồng bộ: ${msg}`);
+        if (opts?.manual) showNotice('error', pick(`Lỗi đồng bộ: ${msg}`, `Sync error: ${msg}`));
       } finally {
         setSyncing(false);
       }
     },
-    [db, userId, showNotice]
+    [db, userId, showNotice, pick]
   );
 
   // Periodic 30s + online/focus sync loop when authenticated

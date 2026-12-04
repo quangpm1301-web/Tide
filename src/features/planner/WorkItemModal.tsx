@@ -10,6 +10,7 @@ import {
   upsertOccurrenceException,
 } from '../../domain/recurrence';
 import { softDeleteWorkItemWithUndo } from '../../domain/trash';
+import { localizeDefaultName, useI18n } from '../../lib/i18n';
 import { maybeEnqueueException, maybeEnqueueWorkItem } from '../../lib/plannerOutboxHook';
 import { useUiStore } from '../../store/uiStore';
 import type {
@@ -23,21 +24,21 @@ import type {
 } from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
 
-const ADVANCE_ALERT_OPTIONS: { id: AdvanceAlertOffset; label: string }[] = [
-  { id: '1d', label: '1 ngày' },
-  { id: '2d', label: '2 ngày' },
-  { id: '3d', label: '3 ngày' },
-  { id: '1w', label: '1 tuần' },
+const ADVANCE_ALERT_OPTIONS: { id: AdvanceAlertOffset; vi: string; en: string }[] = [
+  { id: '1d', vi: '1 ngày', en: '1 day' },
+  { id: '2d', vi: '2 ngày', en: '2 days' },
+  { id: '3d', vi: '3 ngày', en: '3 days' },
+  { id: '1w', vi: '1 tuần', en: '1 week' },
 ];
 
-const WEEKDAY_CHIPS: { day: number; label: string }[] = [
-  { day: 1, label: 'T2' },
-  { day: 2, label: 'T3' },
-  { day: 3, label: 'T4' },
-  { day: 4, label: 'T5' },
-  { day: 5, label: 'T6' },
-  { day: 6, label: 'T7' },
-  { day: 0, label: 'CN' },
+const WEEKDAY_CHIPS: { day: number; vi: string; en: string }[] = [
+  { day: 1, vi: 'T2', en: 'Mo' },
+  { day: 2, vi: 'T3', en: 'Tu' },
+  { day: 3, vi: 'T4', en: 'We' },
+  { day: 4, vi: 'T5', en: 'Th' },
+  { day: 5, vi: 'T6', en: 'Fr' },
+  { day: 6, vi: 'T7', en: 'Sa' },
+  { day: 0, vi: 'CN', en: 'Su' },
 ];
 
 interface WorkItemModalProps {
@@ -54,6 +55,7 @@ export function WorkItemModal({
   exceptions,
 }: WorkItemModalProps) {
   const { workItemModal, closeWorkItemModal, setActiveUndo, showNotice } = useUiStore();
+  const { lang, pick } = useI18n();
   const { open, editingId, editingOccurrenceDate, defaultKind, defaultGroupId, defaultDate } =
     workItemModal;
 
@@ -177,16 +179,26 @@ export function WorkItemModal({
     if (submitting) return;
     const trimmed = title.trim();
     if (!trimmed) {
-      setError('Vui lòng nhập tiêu đề.');
+      setError(pick('Vui lòng nhập tiêu đề.', 'Please enter a title.'));
       return;
     }
     const targetRecurrence = buildRecurrenceRule();
     if ((kind === 'reminder' || targetRecurrence !== null) && !dueDate) {
-      setError('Lời nhắc hoặc mục lặp lại bắt buộc phải chọn ngày đến hạn.');
+      setError(
+        pick(
+          'Lời nhắc hoặc mục lặp lại bắt buộc phải chọn ngày đến hạn.',
+          'Reminders and recurring items require a due date.'
+        )
+      );
       return;
     }
     if (seriesEndDate && dueDate && seriesEndDate < dueDate) {
-      setError('Ngày kết thúc chuỗi phải lớn hơn hoặc bằng ngày bắt đầu.');
+      setError(
+        pick(
+          'Ngày kết thúc chuỗi phải lớn hơn hoặc bằng ngày bắt đầu.',
+          'Series end date must be on or after the start date.'
+        )
+      );
       return;
     }
 
@@ -215,7 +227,13 @@ export function WorkItemModal({
           if (targetDueDate !== editingOccurrenceDate || targetDueTime !== editingItem.dueTime) {
             await clearFutureNotificationDispatches(db, editingItem.id, editingOccurrenceDate);
           }
-          showNotice('success', `Đã cập nhật riêng lần ngày ${editingOccurrenceDate}.`);
+          showNotice(
+            'success',
+            pick(
+              `Đã cập nhật riêng lần ngày ${editingOccurrenceDate}.`,
+              `Updated only the ${editingOccurrenceDate} occurrence.`
+            )
+          );
           closeWorkItemModal();
           return;
         }
@@ -236,7 +254,13 @@ export function WorkItemModal({
           await maybeEnqueueWorkItem(db, splitRes.oldSeries, false);
           await maybeEnqueueWorkItem(db, splitRes.newSeries, true);
           await clearFutureNotificationDispatches(db, editingItem.id, editingOccurrenceDate);
-          showNotice('success', 'Đã tách chuỗi từ lần này trở đi và bảo toàn lịch sử cũ.');
+          showNotice(
+            'success',
+            pick(
+              'Đã tách chuỗi từ lần này trở đi và bảo toàn lịch sử cũ.',
+              'Split the series from this date forward while preserving history.'
+            )
+          );
           closeWorkItemModal();
           return;
         }
@@ -304,7 +328,7 @@ export function WorkItemModal({
       }
       closeWorkItemModal();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu mục.');
+      setError(err instanceof Error ? err.message : pick('Không thể lưu mục.', 'Could not save item.'));
     } finally {
       setSubmitting(false);
     }
@@ -321,7 +345,13 @@ export function WorkItemModal({
           });
           await maybeEnqueueException(db, savedEx, isNewEx);
           closeWorkItemModal();
-          showNotice('info', `Đã bỏ qua riêng lần ngày ${editingOccurrenceDate}.`);
+          showNotice(
+            'info',
+            pick(
+              `Đã bỏ qua riêng lần ngày ${editingOccurrenceDate}.`,
+              `Skipped only the ${editingOccurrenceDate} occurrence.`
+            )
+          );
           return;
         }
         const itemAnchor = editingItem.anchorDate ?? editingItem.dueDate ?? editingOccurrenceDate;
@@ -329,7 +359,13 @@ export function WorkItemModal({
           const ended = await endRecurringSeriesFromDate(db, editingItem.id, editingOccurrenceDate);
           await maybeEnqueueWorkItem(db, ended, false);
           closeWorkItemModal();
-          showNotice('info', 'Đã kết thúc chuỗi lặp từ lần này trở đi (giữ lịch sử trước đó).');
+          showNotice(
+            'info',
+            pick(
+              'Đã kết thúc chuỗi lặp từ lần này trở đi (giữ lịch sử trước đó).',
+              'Ended the recurring series from this date forward (history kept).'
+            )
+          );
           return;
         }
       }
@@ -342,20 +378,24 @@ export function WorkItemModal({
       closeWorkItemModal();
       setActiveUndo(undo);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa mục.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa mục.', 'Could not delete item.'));
     }
   };
 
   return (
     <ModalDialog open={open} onClose={closeWorkItemModal} titleId="work-item-modal-title">
       <div className="flex items-center justify-between mb-4">
-        <h1 id="work-item-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
-          {editingItem ? 'Chỉnh sửa mục' : kind === 'reminder' ? 'Lời nhắc mới' : 'Công việc mới'}
-        </h1>
+        <h2 id="work-item-modal-title" className="font-title font-bold text-[1.375rem] tracking-[-0.02em]">
+          {editingItem
+            ? pick('Chỉnh sửa mục', 'Edit Item')
+            : kind === 'reminder'
+            ? pick('Lời nhắc mới', 'New Reminder')
+            : pick('Công việc mới', 'New Task')}
+        </h2>
         <button
           type="button"
           onClick={closeWorkItemModal}
-          aria-label="Đóng cửa sổ"
+          aria-label={pick('Đóng cửa sổ', 'Close dialog')}
           className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -370,7 +410,10 @@ export function WorkItemModal({
         >
           <div className="flex items-center gap-1.5 text-[12px] font-semibold">
             <Repeat className="w-3.5 h-3.5" />
-            Phạm vi áp dụng cho chuỗi lặp (ngày {editingOccurrenceDate})
+            {pick(
+              `Phạm vi áp dụng cho chuỗi lặp (ngày ${editingOccurrenceDate})`,
+              `Recurring series scope (${editingOccurrenceDate})`
+            )}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
@@ -383,7 +426,7 @@ export function WorkItemModal({
                   : { borderColor: 'var(--line-strong)' }
               }
             >
-              Chỉ lần này
+              {pick('Chỉ lần này', 'This occurrence only')}
             </button>
             <button
               type="button"
@@ -395,7 +438,7 @@ export function WorkItemModal({
                   : { borderColor: 'var(--line-strong)' }
               }
             >
-              Lần này và các lần sau
+              {pick('Lần này và các lần sau', 'This and following')}
             </button>
           </div>
         </div>
@@ -417,7 +460,7 @@ export function WorkItemModal({
                 : { color: 'var(--muted)' }
             }
           >
-            Công việc
+            {pick('Công việc', 'Task')}
           </button>
           <button
             type="button"
@@ -432,7 +475,7 @@ export function WorkItemModal({
                 : { color: 'var(--muted)' }
             }
           >
-            Lời nhắc
+            {pick('Lời nhắc', 'Reminder')}
           </button>
         </div>
       )}
@@ -440,7 +483,7 @@ export function WorkItemModal({
       <div className="space-y-4">
         <div>
           <label htmlFor="wi-title" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
-            Tiêu đề
+            {pick('Tiêu đề', 'Title')}
           </label>
           <input
             id="wi-title"
@@ -453,7 +496,11 @@ export function WorkItemModal({
                 void handleSave();
               }
             }}
-            placeholder={kind === 'reminder' ? 'Ví dụ: Đóng tiền điện tháng này...' : 'Ví dụ: Hoàn thiện giao diện Tide...'}
+            placeholder={
+              kind === 'reminder'
+                ? pick('Ví dụ: Đóng tiền điện tháng này...', 'e.g. Pay monthly electricity bill...')
+                : pick('Ví dụ: Hoàn thiện giao diện Tide...', 'e.g. Polish Tide workspace...')
+            }
             autoFocus
             className="w-full rounded-xl px-4 py-2.5 text-[1rem] border bg-white/85 dark:bg-slate-900/75"
             style={{ borderColor: 'var(--line-strong)' }}
@@ -463,7 +510,7 @@ export function WorkItemModal({
         {kind === 'task' && (!isEditingRecurringInstance || editScope === 'following') && (
           <div>
             <label htmlFor="wi-group" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
-              Nhóm công việc
+              {pick('Nhóm công việc', 'Task Group')}
             </label>
             <select
               id="wi-group"
@@ -474,7 +521,7 @@ export function WorkItemModal({
             >
               {activeGroups.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.name}
+                  {localizeDefaultName(g.name, lang)}
                 </option>
               ))}
             </select>
@@ -484,7 +531,8 @@ export function WorkItemModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="wi-date" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
-              Ngày đến hạn {kind === 'reminder' || freq !== 'none' ? '*' : '(tùy chọn)'}
+              {pick('Ngày đến hạn', 'Due Date')}{' '}
+              {kind === 'reminder' || freq !== 'none' ? '*' : pick('(tùy chọn)', '(optional)')}
             </label>
             <input
               id="wi-date"
@@ -498,7 +546,7 @@ export function WorkItemModal({
 
           <div>
             <label htmlFor="wi-time" className="block text-[0.8125rem] font-semibold uppercase tracking-[0.06em] mb-1.5" style={{ color: 'var(--muted)' }}>
-              Giờ đến hạn
+              {pick('Giờ đến hạn', 'Due Time')}
             </label>
             <input
               id="wi-time"
@@ -514,12 +562,12 @@ export function WorkItemModal({
         {/* Quick Date Chips */}
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { label: 'Hôm nay', val: today },
-            { label: 'Ngày mai', val: tomorrow },
-            { label: 'Ngày mốt', val: dayAfter },
+            { label: pick('Hôm nay', 'Today'), val: today },
+            { label: pick('Ngày mai', 'Tomorrow'), val: tomorrow },
+            { label: pick('Ngày mốt', 'In 2 days'), val: dayAfter },
           ].map((chip) => (
             <button
-              key={chip.label}
+              key={chip.val}
               type="button"
               onClick={() => setDueDate(chip.val)}
               className={`px-3 py-1 rounded-full text-[12px] font-medium border cursor-pointer transition-colors ${
@@ -546,7 +594,7 @@ export function WorkItemModal({
               className="px-2.5 py-1 rounded-full text-[12px] hover:underline cursor-pointer"
               style={{ color: 'var(--muted)' }}
             >
-              Bỏ ngày
+              {pick('Bỏ ngày', 'Clear date')}
             </button>
           )}
         </div>
@@ -561,7 +609,7 @@ export function WorkItemModal({
               <div>
                 <label htmlFor="wi-freq" className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
                   <Repeat className="w-3 h-3" />
-                  Lặp lại (cố định gốc)
+                  {pick('Lặp lại (cố định gốc)', 'Recurrence (fixed anchor)')}
                 </label>
                 <select
                   id="wi-freq"
@@ -574,18 +622,18 @@ export function WorkItemModal({
                   className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/75"
                   style={{ borderColor: 'var(--line-strong)' }}
                 >
-                  <option value="none">Không lặp lại</option>
-                  <option value="daily">Hằng ngày</option>
-                  <option value="weekly">Hằng tuần</option>
-                  <option value="monthly">Hằng tháng (bám ngày gốc)</option>
-                  <option value="yearly">Hằng năm</option>
+                  <option value="none">{pick('Không lặp lại', 'Does not repeat')}</option>
+                  <option value="daily">{pick('Hằng ngày', 'Daily')}</option>
+                  <option value="weekly">{pick('Hằng tuần', 'Weekly')}</option>
+                  <option value="monthly">{pick('Hằng tháng (bám ngày gốc)', 'Monthly (anchor day)')}</option>
+                  <option value="yearly">{pick('Hằng năm', 'Yearly')}</option>
                 </select>
               </div>
 
               {freq !== 'none' && (
                 <div>
                   <label htmlFor="wi-interval" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-                    Khoảng cách (Mỗi N kỳ)
+                    {pick('Khoảng cách (Mỗi N kỳ)', 'Interval (Every N)')}
                   </label>
                   <input
                     id="wi-interval"
@@ -604,7 +652,7 @@ export function WorkItemModal({
             {freq === 'weekly' && (
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.1em] mb-1.5" style={{ color: 'var(--muted)' }}>
-                  Các thứ trong tuần
+                  {pick('Các thứ trong tuần', 'Days of Week')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {WEEKDAY_CHIPS.map((wd) => {
@@ -613,6 +661,7 @@ export function WorkItemModal({
                       <button
                         key={wd.day}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => toggleWeekday(wd.day)}
                         className="w-8 h-8 rounded-full text-[11.5px] font-semibold border cursor-pointer"
                         style={
@@ -621,7 +670,7 @@ export function WorkItemModal({
                             : { borderColor: 'var(--line-strong)' }
                         }
                       >
-                        {wd.label}
+                        {pick(wd.vi, wd.en)}
                       </button>
                     );
                   })}
@@ -632,7 +681,7 @@ export function WorkItemModal({
             {freq !== 'none' && (
               <div>
                 <label htmlFor="wi-end-date" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-                  Ngày kết thúc chuỗi (tùy chọn)
+                  {pick('Ngày kết thúc chuỗi (tùy chọn)', 'Series End Date (optional)')}
                 </label>
                 <input
                   id="wi-end-date"
@@ -652,7 +701,7 @@ export function WorkItemModal({
           <div>
             <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.1em] mb-1.5" style={{ color: 'var(--muted)' }}>
               <Bell className="w-3 h-3" />
-              Báo trước hạn (khi đang mở app)
+              {pick('Báo trước hạn (khi đang mở app)', 'Advance Alerts (while app is open)')}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {ADVANCE_ALERT_OPTIONS.map((opt) => {
@@ -661,6 +710,7 @@ export function WorkItemModal({
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleAdvanceAlert(opt.id)}
                     className="px-3 py-1 rounded-full text-[12px] font-medium border cursor-pointer"
                     style={
@@ -669,7 +719,7 @@ export function WorkItemModal({
                         : { borderColor: 'var(--line-strong)' }
                     }
                   >
-                    {opt.label}
+                    {pick(opt.vi, opt.en)}
                   </button>
                 );
               })}
@@ -679,14 +729,14 @@ export function WorkItemModal({
 
         <div>
           <label htmlFor="wi-notes" className="block text-[11px] font-semibold uppercase tracking-[0.1em] mb-1" style={{ color: 'var(--muted)' }}>
-            Ghi chú
+            {pick('Ghi chú', 'Notes')}
           </label>
           <textarea
             id="wi-notes"
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Chi tiết cần nhớ..."
+            placeholder={pick('Chi tiết cần nhớ...', 'Additional details...')}
             className="w-full rounded-xl px-3.5 py-2 text-[13.5px] border bg-white/80 dark:bg-slate-900/70 resize-y"
             style={{ borderColor: 'var(--line-strong)' }}
           />
@@ -701,7 +751,7 @@ export function WorkItemModal({
               className="w-4 h-4 accent-amber-500"
             />
             <Star className={`w-3.5 h-3.5 ${isImportant ? 'fill-amber-400 text-amber-500' : 'opacity-60'}`} />
-            <span>Quan trọng</span>
+            <span>{pick('Quan trọng', 'Important')}</span>
           </label>
 
           {(!isEditingRecurringInstance || editScope === 'this') && (
@@ -712,7 +762,7 @@ export function WorkItemModal({
                 onChange={(e) => setCompleted(e.target.checked)}
                 className="w-4 h-4 accent-emerald-600"
               />
-              <span>Đã hoàn thành</span>
+              <span>{pick('Đã hoàn thành', 'Completed')}</span>
             </label>
           )}
         </div>
@@ -737,9 +787,9 @@ export function WorkItemModal({
               <Trash2 className="w-4 h-4" />
               {isEditingRecurringInstance
                 ? editScope === 'this'
-                  ? 'Bỏ qua lần này'
-                  : 'Xóa từ lần này trở đi'
-                : 'Chuyển vào Thùng rác'}
+                  ? pick('Bỏ qua lần này', 'Skip this occurrence')
+                  : pick('Xóa từ lần này trở đi', 'Delete this & following')
+                : pick('Chuyển vào Thùng rác', 'Move to Trash')}
             </button>
           ) : (
             <div />
@@ -751,7 +801,7 @@ export function WorkItemModal({
               onClick={closeWorkItemModal}
               className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
-              Hủy
+              {pick('Hủy', 'Cancel')}
             </button>
             <button
               type="button"
@@ -760,7 +810,7 @@ export function WorkItemModal({
               className="px-5 py-2 rounded-full text-[13px] font-semibold shadow-sm cursor-pointer disabled:opacity-50"
               style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
             >
-              {editingItem ? 'Cập nhật' : 'Lưu'}
+              {editingItem ? pick('Cập nhật', 'Update') : pick('Lưu', 'Save')}
             </button>
           </div>
         </div>

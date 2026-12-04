@@ -82,6 +82,7 @@ interface SpotifyPlayerCardProps {
   leaving: boolean;
   initialOpenNowPlaying?: boolean;
   bottomDockExpanded?: boolean;
+  bottomDockExtraTall?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }
 
@@ -89,6 +90,7 @@ export function SpotifyPlayerCard({
   leaving,
   initialOpenNowPlaying = false,
   bottomDockExpanded = true,
+  bottomDockExtraTall = false,
   onExpandedChange,
 }: SpotifyPlayerCardProps) {
   const { pick } = useI18n();
@@ -122,6 +124,7 @@ export function SpotifyPlayerCard({
   const embedHostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
   const embedReadyRef = useRef(false);
+  const embedPlayingRef = useRef(false);
   const loadedUriRef = useRef<string | null>(null);
   const pendingUriRef = useRef<string | null>(null);
 
@@ -141,15 +144,16 @@ export function SpotifyPlayerCard({
   // Persist mode selection
   const handleSelectMode = (nextMode: SpotifyPlayerMode) => {
     if (nextMode === mode) return;
-    // Pause Tide Embed immediately when switching from Playlist to Now Playing (never touches Spotify app)
+    // Pause Tide Embed immediately when switching from Playlist to Now Playing (only if actually playing)
     if (mode === 'playlist' && nextMode === 'now-playing') {
-      if (embedReadyRef.current) {
+      if (embedReadyRef.current && embedPlayingRef.current) {
         try {
           controllerRef.current?.pause();
         } catch {
           // ignore if controller not ready
         }
       }
+      embedPlayingRef.current = false;
       setEmbedPlaying(false);
     }
     setMode(nextMode);
@@ -159,13 +163,14 @@ export function SpotifyPlayerCard({
   // Pause Tide Embed cleanly whenever leaving Relax
   useEffect(() => {
     if (!leaving) return;
-    if (embedReadyRef.current) {
+    if (embedReadyRef.current && embedPlayingRef.current) {
       try {
         controllerRef.current?.pause();
       } catch {
         // ignore
       }
     }
+    embedPlayingRef.current = false;
     setEmbedPlaying(false);
   }, [leaving]);
 
@@ -240,12 +245,16 @@ export function SpotifyPlayerCard({
 
             controller.addListener('ready', markReady);
             // Safe fallback if a Spotify Embed build omits the ready event
-            readyFallbackTimer = window.setTimeout(markReady, 2500);
+            readyFallbackTimer = window.setTimeout(markReady, 5000);
 
             controller.addListener('playback_update', (evt) => {
               if (!evt?.data) return;
-              markReady();
-              setEmbedPlaying(!evt.data.isPaused);
+              const nowPlaying = !evt.data.isPaused;
+              if (nowPlaying || (evt.data.duration ?? 0) > 0) {
+                markReady();
+              }
+              embedPlayingRef.current = nowPlaying;
+              setEmbedPlaying(nowPlaying);
               if (evt.data.playingURI) {
                 setActiveTrackUri(evt.data.playingURI);
               }
@@ -254,6 +263,7 @@ export function SpotifyPlayerCard({
             controller.addListener('playback_started', (evt) => {
               if (!evt?.data) return;
               markReady();
+              embedPlayingRef.current = true;
               setEmbedPlaying(true);
               if (evt.data.playingURI) {
                 setActiveTrackUri(evt.data.playingURI);
@@ -344,7 +354,7 @@ export function SpotifyPlayerCard({
   useEffect(() => {
     return () => {
       try {
-        if (embedReadyRef.current) {
+        if (embedReadyRef.current && embedPlayingRef.current) {
           controllerRef.current?.pause();
         }
         controllerRef.current?.destroy?.();
@@ -353,6 +363,7 @@ export function SpotifyPlayerCard({
       }
       controllerRef.current = null;
       embedReadyRef.current = false;
+      embedPlayingRef.current = false;
       loadedUriRef.current = null;
       pendingUriRef.current = null;
     };
@@ -700,13 +711,15 @@ export function SpotifyPlayerCard({
           </div>
         </div>
 
-        {/* Expanded Body (Compact so all controls + Embed + Vinyl fit cleanly without showing a scrollbar) */}
+        {/* Expanded Body (Adapts cleanly so card NEVER touches Bottom Dock on 390x844, 1024x800, or 1280x800 — even when waves are paused) */}
         <div
           className={`transition-all duration-200 ${
             expanded
               ? `${
                   bottomDockExpanded
-                    ? 'max-h-[min(560px,calc(100dvh-265px))] sm:max-h-[min(585px,calc(100dvh-255px))]'
+                    ? bottomDockExtraTall
+                      ? 'max-h-[calc(100dvh-476px)] sm:max-h-[min(510px,calc(100dvh-332px))]'
+                      : 'max-h-[calc(100dvh-396px)] sm:max-h-[min(550px,calc(100dvh-296px))]'
                     : 'max-h-[min(640px,calc(100dvh-165px))] sm:max-h-[min(660px,calc(100dvh-150px))]'
                 } opacity-100 border-t overflow-y-auto overflow-x-hidden tide-no-scrollbar`
               : 'max-h-0 opacity-0 overflow-hidden pointer-events-none'

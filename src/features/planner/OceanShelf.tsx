@@ -208,7 +208,7 @@ export function OceanShelf({
       }
       setActiveUndo(undo);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa nhóm.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa nhóm.', 'Could not delete group.'));
     }
   };
 
@@ -231,7 +231,7 @@ export function OceanShelf({
   return (
     <section
       ref={shelfRef}
-      aria-label="Danh mục công việc và lời nhắc"
+      aria-label={pick('Danh mục công việc và lời nhắc', 'Tasks and reminders sidebar')}
       className="relative overflow-hidden rounded-[24px] border shadow-sm lg:sticky lg:top-5"
       style={{
         borderColor: 'var(--line)',
@@ -443,7 +443,7 @@ export function OceanShelf({
                           <button
                             type="button"
                             onClick={() => void handleRenameGroup(group)}
-                            aria-label="Lưu tên nhóm"
+                            aria-label={pick('Lưu tên nhóm', 'Save group name')}
                             className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
                           >
                             <Check className="w-4 h-4" />
@@ -476,7 +476,7 @@ export function OceanShelf({
                             setColorPickerGroupId(null);
                             setMenuGroupId(menuOpen ? null : group.id);
                           }}
-                          aria-label={`Tùy chọn nhóm ${group.name}`}
+                          aria-label={pick(`Tùy chọn nhóm ${group.name}`, `Options for ${localizeDefaultName(group.name, lang)}`)}
                           aria-expanded={menuOpen}
                           aria-haspopup="menu"
                           className={`p-1.5 rounded-xl transition-opacity cursor-pointer shrink-0 hover:bg-black/10 dark:hover:bg-white/12 ${
@@ -494,7 +494,7 @@ export function OceanShelf({
                     {menuOpen && (
                       <div
                         role="menu"
-                        aria-label={`Hành động cho nhóm ${group.name}`}
+                        aria-label={pick(`Hành động cho nhóm ${group.name}`, `Actions for ${localizeDefaultName(group.name, lang)}`)}
                         onKeyDown={handleMenuKeyDown}
                         className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-popover z-50 space-y-0.5 tide-pop-in"
                         style={{ borderColor: 'var(--line-strong)' }}
@@ -567,7 +567,7 @@ export function OceanShelf({
                             key={hex}
                             type="button"
                             onClick={() => void handleChangeColor(group, hex)}
-                            aria-label={`Chọn màu ${hex}`}
+                            aria-label={pick(`Chọn màu ${hex}`, `Select color ${hex}`)}
                             className="w-6 h-6 rounded-full cursor-pointer transition-transform hover:scale-110"
                             style={{
                               backgroundColor: hex,
@@ -577,7 +577,7 @@ export function OceanShelf({
                           />
                         ))}
                         <label className="ml-1 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium cursor-pointer">
-                          <span>Tùy chọn</span>
+                          <span>{pick('Tùy chọn', 'Custom')}</span>
                           <input
                             type="color"
                             value={group.color}

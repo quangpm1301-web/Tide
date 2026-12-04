@@ -29,7 +29,7 @@ import {
 } from '../../domain/finance';
 import { useUiStore } from '../../store/uiStore';
 import { handleTabListKeyDown } from '../../lib/a11y';
-import { formatYearMonthLabel, useI18n } from '../../lib/i18n';
+import { formatYearMonthLabel, localizeDefaultName, useI18n } from '../../lib/i18n';
 import {
   STAGE_SWATCHES,
   type FinanceFund,
@@ -79,39 +79,38 @@ function shiftYearMonth(ym: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function formatMonthLabel(ym: string): string {
-  const [yStr, mStr] = ym.split('-');
-  return `Tháng ${Number(mStr)}, ${yStr}`;
-}
-
 function normalizeVndInput(raw: string): string {
   return raw.replace(/[\s.,_₫]/g, '');
 }
 
 const KIND_META: Record<
   FinanceTxKind,
-  { label: string; sign: string; color: string; bg: string }
+  { label: string; labelEn: string; sign: string; color: string; bg: string }
 > = {
   income: {
     label: 'Thu nhập',
+    labelEn: 'Income',
     sign: '+',
     color: '#0f766e',
     bg: 'rgba(20, 184, 166, 0.14)',
   },
   expense: {
     label: 'Chi tiêu',
+    labelEn: 'Expense',
     sign: '-',
     color: '#dc2626',
     bg: 'rgba(239, 68, 68, 0.13)',
   },
   transfer: {
     label: 'Chuyển quỹ',
+    labelEn: 'Transfer',
     sign: '⇄',
     color: '#2563eb',
     bg: 'rgba(37, 99, 235, 0.13)',
   },
   refund: {
     label: 'Hoàn tiền',
+    labelEn: 'Refund',
     sign: '↩',
     color: '#d97706',
     bg: 'rgba(245, 158, 11, 0.15)',
@@ -387,7 +386,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
     try {
       const cleaned = normalizeVndInput(txAmount);
       parseTransactionAmountVnd(cleaned);
-      if (!txFundId) throw new Error('Hãy tạo ít nhất một quỹ trước khi ghi giao dịch.');
+      if (!txFundId) {
+        throw new Error(pick('Hãy tạo ít nhất một quỹ trước khi ghi giao dịch.', 'Create at least one fund before recording a transaction.'));
+      }
       const saved = await saveFinanceTransaction(db, {
         id: editingTxId ?? createUuid(),
         fundId: txFundId,
@@ -404,11 +405,14 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
       showNotice(
         'success',
         editingTxId
-          ? `Đã cập nhật giao dịch "${saved.title}".`
-          : `Đã ghi giao dịch "${saved.title}" (${formatVnd(saved.amountVnd)}).`
+          ? pick(`Đã cập nhật giao dịch "${saved.title}".`, `Updated transaction "${saved.title}".`)
+          : pick(
+              `Đã ghi giao dịch "${saved.title}" (${formatVnd(saved.amountVnd)}).`,
+              `Recorded "${saved.title}" (${formatVnd(saved.amountVnd)}).`
+            )
       );
     } catch (err) {
-      setTxError(err instanceof Error ? err.message : 'Không thể lưu giao dịch.');
+      setTxError(err instanceof Error ? err.message : pick('Không thể lưu giao dịch.', 'Could not save transaction.'));
     }
   };
 
@@ -425,7 +429,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
       const snap = await softDeleteFinanceTransactionWithUndo(db, tx.id);
       setActiveUndo(snap);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa giao dịch.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa giao dịch.', 'Could not delete transaction.'));
     }
   };
 
@@ -437,7 +441,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
       });
       setActiveUndo(snap);
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể xóa đợt giao dịch.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa đợt giao dịch.', 'Could not delete transaction batch.'));
     } finally {
       setConfirmBatchDeleteTx(null);
     }
@@ -468,7 +472,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
     setFundError(null);
     try {
       const trimmed = fundName.trim();
-      if (!trimmed) throw new Error('Tên quỹ không được để trống.');
+      if (!trimmed) throw new Error(pick('Tên quỹ không được để trống.', 'Fund name cannot be empty.'));
       const cleanedOpening = normalizeVndInput(fundOpening || '0');
       const parsed = parseOpeningBalanceVnd(cleanedOpening);
       const now = new Date().toISOString();
@@ -483,7 +487,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           localRev: editingFund.localRev + 1,
           updatedAt: now,
         });
-        showNotice('success', `Đã cập nhật quỹ "${trimmed}".`);
+        showNotice('success', pick(`Đã cập nhật quỹ "${trimmed}".`, `Updated fund "${trimmed}".`));
       } else {
         await db.financeFunds.put({
           id: createUuid(),
@@ -498,16 +502,17 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           lastOpId: null,
           updatedAt: now,
         });
-        showNotice('success', `Đã thêm quỹ "${trimmed}".`);
+        showNotice('success', pick(`Đã thêm quỹ "${trimmed}".`, `Added fund "${trimmed}".`));
       }
       setFundModalOpen(false);
     } catch (err) {
-      setFundError(err instanceof Error ? err.message : 'Không thể lưu quỹ.');
+      setFundError(err instanceof Error ? err.message : pick('Không thể lưu quỹ.', 'Could not save fund.'));
     }
   };
 
   const handleFundAction = async (fund: FinanceFund, action: 'archive' | 'unarchive' | 'delete') => {
     try {
+      const displayFund = localizeDefaultName(fund.name, lang);
       if (action === 'unarchive') {
         await db.financeFunds.put({
           ...fund,
@@ -515,18 +520,18 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           localRev: fund.localRev + 1,
           updatedAt: new Date().toISOString(),
         });
-        showNotice('success', `Đã bỏ lưu trữ quỹ "${fund.name}".`);
+        showNotice('success', pick(`Đã bỏ lưu trữ quỹ "${fund.name}".`, `Unarchived fund "${displayFund}".`));
         return;
       }
       await deleteOrArchiveFinanceFund(db, fund.id, action);
       showNotice(
         'info',
         action === 'archive'
-          ? `Đã lưu trữ/ẩn quỹ "${fund.name}".`
-          : `Đã xóa quỹ "${fund.name}".`
+          ? pick(`Đã lưu trữ/ẩn quỹ "${fund.name}".`, `Archived fund "${displayFund}".`)
+          : pick(`Đã xóa quỹ "${fund.name}".`, `Deleted fund "${displayFund}".`)
       );
     } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Không thể thực hiện thao tác trên quỹ.');
+      showNotice('error', err instanceof Error ? err.message : pick('Không thể thực hiện thao tác trên quỹ.', 'Could not update fund.'));
     }
   };
 
@@ -550,15 +555,24 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         updatedAt: now,
       });
       setBudgetLimit('');
-      showNotice('success', `Đã đặt hạn mức ${formatVnd(parsed)} cho "${budgetCategory}" (${formatMonthLabel(yearMonth)}).`);
+      showNotice(
+        'success',
+        pick(
+          `Đã đặt hạn mức ${formatVnd(parsed)} cho "${budgetCategory}" (${formatYearMonthLabel(yearMonth, lang)}).`,
+          `Set ${formatVnd(parsed)} budget for "${localizeDefaultName(budgetCategory, lang)}" (${formatYearMonthLabel(yearMonth, lang)}).`
+        )
+      );
     } catch (err) {
-      setBudgetError(err instanceof Error ? err.message : 'Hạn mức không hợp lệ.');
+      setBudgetError(err instanceof Error ? err.message : pick('Hạn mức không hợp lệ.', 'Invalid budget limit.'));
     }
   };
 
   const handleDeleteBudget = async (b: FinanceMonthlyBudget) => {
     await db.financeMonthlyBudgets.delete(b.id);
-    showNotice('info', `Đã xóa hạn mức "${b.category}".`);
+    showNotice(
+      'info',
+      pick(`Đã xóa hạn mức "${b.category}".`, `Deleted budget for "${localizeDefaultName(b.category, lang)}".`)
+    );
   };
 
   const savingsRatePct =
@@ -644,7 +658,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         className="inline-flex flex-wrap p-1 rounded-2xl sm:rounded-full border gap-1"
         style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         role="tablist"
-        aria-label={pick('Phân mục Finance', 'Finance sections')}
+        aria-label={pick('Phân mục Tài chính', 'Finance sections')}
         onKeyDown={(e) =>
           handleTabListKeyDown(e, ['overview', 'monthly', 'funds'] as const, tab, setTab)
         }
@@ -826,10 +840,10 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <div className="min-w-0">
                           <div className="font-semibold text-[14px] truncate">{tx.title}</div>
                           <div className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>
-                            {tx.txDate} — {tx.category} ({' '}
+                            {tx.txDate} — {localizeDefaultName(tx.category, lang)} (
                             {tx.kind === 'transfer'
-                              ? `${fromFund?.name ?? '?'} → ${toFund?.name ?? '?'}`
-                              : fromFund?.name ?? pick('Quỹ', 'Fund')}
+                              ? `${fromFund ? localizeDefaultName(fromFund.name, lang) : '?'} → ${toFund ? localizeDefaultName(toFund.name, lang) : '?'}`
+                              : fromFund ? localizeDefaultName(fromFund.name, lang) : pick('Quỹ', 'Fund')}
                             )
                           </div>
                         </div>
@@ -846,7 +860,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <button
                           type="button"
                           onClick={() => openEditTx(tx)}
-                          aria-label={`Sửa ${tx.title}`}
+                          aria-label={pick(`Sửa ${tx.title}`, `Edit ${tx.title}`)}
                           className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -854,7 +868,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <button
                           type="button"
                           onClick={() => void handleRequestDeleteTx(tx)}
-                          aria-label={`Xóa ${tx.title}`}
+                          aria-label={pick(`Xóa ${tx.title}`, `Delete ${tx.title}`)}
                           className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -876,7 +890,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           <div className="rounded-3xl p-5 glass-panel-strong grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <div className="text-[12px] font-medium" style={{ color: 'var(--muted)' }}>
-                Tổng thu ({formatMonthLabel(yearMonth)})
+                {pick('Tổng thu', 'Total Income')} ({formatYearMonthLabel(yearMonth, lang)})
               </div>
               <div className="font-title font-bold text-[22px] mt-1 tabular-nums text-teal-700 dark:text-teal-300">
                 {formatVnd(monthSummary.totalIncomeVnd)}
@@ -884,7 +898,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
             <div>
               <div className="text-[12px] font-medium" style={{ color: 'var(--muted)' }}>
-                Chi ròng (đã trừ hoàn tiền)
+                {pick('Chi ròng (đã trừ hoàn tiền)', 'Net Expense (after refunds)')}
               </div>
               <div className="font-title font-bold text-[22px] mt-1 tabular-nums text-amber-700 dark:text-amber-300">
                 {formatVnd(monthSummary.netExpenseVnd)}
@@ -892,7 +906,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
             <div>
               <div className="text-[12px] font-medium" style={{ color: 'var(--muted)' }}>
-                Tiết kiệm ròng & Tỷ lệ
+                {pick('Tiết kiệm ròng & Tỷ lệ', 'Net Savings & Rate')}
               </div>
               <div className="font-title font-bold text-[22px] mt-1 tabular-nums">
                 {formatVnd(monthSummary.netSavingsVnd)}{' '}
@@ -910,7 +924,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             <div className="flex flex-wrap items-end gap-2.5">
               <div className="flex-1 min-w-[160px]">
                 <label className="block text-[11.5px] font-semibold mb-1 opacity-75">
-                  Danh mục chi tiêu
+                  {pick('Danh mục chi tiêu', 'Expense Category')}
                 </label>
                 <select
                   value={budgetCategory}
@@ -920,14 +934,14 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 >
                   {EXPENSE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {localizeDefaultName(c, lang)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="flex-1 min-w-[180px]">
                 <label className="block text-[11.5px] font-semibold mb-1 opacity-75">
-                  Hạn mức (VND)
+                  {pick('Hạn mức (VND)', 'Budget Limit (VND)')}
                 </label>
                 <input
                   type="text"
@@ -940,7 +954,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       void handleSaveBudget();
                     }
                   }}
-                  placeholder="VD: 5000000"
+                  placeholder={pick('VD: 5000000', 'e.g. 5000000')}
                   className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/80 dark:bg-slate-900/80 tabular-nums"
                   style={{ borderColor: 'var(--line-strong)' }}
                 />
@@ -951,7 +965,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
                 style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
               >
-                Lưu hạn mức
+                {pick('Lưu hạn mức', 'Save Limit')}
               </button>
             </div>
 
@@ -963,7 +977,10 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
             {monthBudgets.length === 0 ? (
               <p className="text-[13px] py-4" style={{ color: 'var(--muted)' }}>
-                Chưa đặt hạn mức nào cho {formatMonthLabel(yearMonth)}. Chọn danh mục và nhập số tiền VND ở trên để bắt đầu theo dõi.
+                {pick(
+                  `Chưa đặt hạn mức nào cho ${formatYearMonthLabel(yearMonth, lang)}. Chọn danh mục và nhập số tiền VND ở trên để bắt đầu theo dõi.`,
+                  `No budgets set for ${formatYearMonthLabel(yearMonth, lang)} yet. Pick a category and enter a VND limit above to start tracking.`
+                )}
               </p>
             ) : (
               <div className="space-y-3 pt-1">
@@ -986,7 +1003,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
                     >
                       <div className="flex items-center justify-between gap-2 text-[13px] mb-1.5">
-                        <span className="font-semibold">{b.category}</span>
+                        <span className="font-semibold">{localizeDefaultName(b.category, lang)}</span>
                         <div className="flex items-center gap-2 tabular-nums">
                           <span className={over ? 'font-bold text-red-600 dark:text-red-400' : 'font-semibold'}>
                             {formatVnd(spent)} / {formatVnd(limit)}
@@ -994,7 +1011,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                           <button
                             type="button"
                             onClick={() => void handleDeleteBudget(b)}
-                            aria-label={`Xóa hạn mức ${b.category}`}
+                            aria-label={pick(`Xóa hạn mức ${b.category}`, `Delete budget ${localizeDefaultName(b.category, lang)}`)}
                             className="p-1 rounded-full hover:bg-red-500/12 text-red-600 dark:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1012,7 +1029,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       </div>
                       {over && (
                         <div className="text-[11.5px] mt-1 font-medium text-red-600 dark:text-red-400 tabular-nums">
-                          Vượt ngân sách {formatVnd(spent - limit)}
+                          {pick(`Vượt ngân sách ${formatVnd(spent - limit)}`, `Over budget by ${formatVnd(spent - limit)}`)}
                         </div>
                       )}
                     </div>
@@ -1030,14 +1047,16 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           {/* Funds Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <h2 className="font-title font-bold text-[18px]">Danh sách quỹ ({visibleFunds.length})</h2>
+              <h2 className="font-title font-bold text-[18px]">
+                {pick(`Danh sách quỹ (${visibleFunds.length})`, `Funds (${visibleFunds.length})`)}
+              </h2>
               <label className="inline-flex items-center gap-1.5 text-[12.5px] cursor-pointer" style={{ color: 'var(--muted)' }}>
                 <input
                   type="checkbox"
                   checked={showArchivedFunds}
                   onChange={(e) => setShowArchivedFunds(e.target.checked)}
                 />
-                Hiện quỹ đã lưu trữ
+                {pick('Hiện quỹ đã lưu trữ', 'Show archived funds')}
               </label>
             </div>
             <button
@@ -1047,7 +1066,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               style={{ borderColor: 'var(--line-strong)' }}
             >
               <Wallet className="w-3.5 h-3.5" />
-              Thêm quỹ mới
+              {pick('Thêm quỹ mới', 'Add Fund')}
             </button>
           </div>
 
@@ -1055,6 +1074,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {visibleFunds.map((f) => {
               const bal = byFundId.get(f.id) ?? 0n;
+              const fundLabel = localizeDefaultName(f.name, lang);
               return (
                 <div
                   key={f.id}
@@ -1068,7 +1088,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         style={{ background: f.color }}
                       />
                       <div className="min-w-0">
-                        <div className="font-semibold text-[14.5px] truncate">{f.name}</div>
+                        <div className="font-semibold text-[14.5px] truncate">{fundLabel}</div>
                         <div className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
                           {f.bankCode || pick('QUỸ', 'FUND')} {f.isArchived ? pick('(Đã lưu trữ)', '(Archived)') : ''}
                         </div>
@@ -1078,7 +1098,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       <button
                         type="button"
                         onClick={() => openEditFund(f)}
-                        aria-label={`Sửa quỹ ${f.name}`}
+                        aria-label={pick(`Sửa quỹ ${f.name}`, `Edit fund ${fundLabel}`)}
                         className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -1087,8 +1107,8 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <button
                           type="button"
                           onClick={() => void handleFundAction(f, 'unarchive')}
-                          aria-label={`Bỏ lưu trữ quỹ ${f.name}`}
-                          title="Bỏ lưu trữ"
+                          aria-label={pick(`Bỏ lưu trữ quỹ ${f.name}`, `Unarchive fund ${fundLabel}`)}
+                          title={pick('Bỏ lưu trữ', 'Unarchive')}
                           className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
                           <ArchiveRestore className="w-3.5 h-3.5" />
@@ -1097,8 +1117,8 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <button
                           type="button"
                           onClick={() => void handleFundAction(f, 'archive')}
-                          aria-label={`Lưu trữ quỹ ${f.name}`}
-                          title="Lưu trữ/Ẩn quỹ"
+                          aria-label={pick(`Lưu trữ quỹ ${f.name}`, `Archive fund ${fundLabel}`)}
+                          title={pick('Lưu trữ/Ẩn quỹ', 'Archive / Hide fund')}
                           className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
                           <Archive className="w-3.5 h-3.5" />
@@ -1107,8 +1127,8 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       <button
                         type="button"
                         onClick={() => void handleFundAction(f, 'delete')}
-                        aria-label={`Xóa quỹ ${f.name}`}
-                        title="Xóa quỹ (chỉ khi chưa có giao dịch)"
+                        aria-label={pick(`Xóa quỹ ${f.name}`, `Delete fund ${fundLabel}`)}
+                        title={pick('Xóa quỹ (chỉ khi chưa có giao dịch)', 'Delete fund (only if empty)')}
                         className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1121,7 +1141,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                       {formatVnd(bal)}
                     </div>
                     <div className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-                      Số dư đầu kỳ: {formatVnd(f.openingBalanceVnd)}
+                      {pick('Số dư đầu kỳ:', 'Opening balance:')} {formatVnd(f.openingBalanceVnd)}
                     </div>
                   </div>
                 </div>
@@ -1133,21 +1153,21 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           <div className="rounded-3xl p-5 glass-panel-strong space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-title font-bold text-[16px]">
-                Sổ giao dịch ({filteredLedger.length})
+                {pick(`Sổ giao dịch (${filteredLedger.length})`, `Transaction Ledger (${filteredLedger.length})`)}
               </h2>
 
               <div className="flex flex-wrap items-center gap-2">
                 <select
-                  aria-label="Lọc theo quỹ"
+                  aria-label={pick('Lọc theo quỹ', 'Filter by fund')}
                   value={filterFundId}
                   onChange={(e) => setFilterFundId(e.target.value)}
                   className="rounded-full px-3 py-1.5 text-[12.5px] border bg-white/80 dark:bg-slate-900/80"
                   style={{ borderColor: 'var(--line-strong)' }}
                 >
-                  <option value="all">Tất cả quỹ</option>
+                  <option value="all">{pick('Tất cả quỹ', 'All funds')}</option>
                   {funds.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.name}
+                      {localizeDefaultName(f.name, lang)}
                     </option>
                   ))}
                 </select>
@@ -1158,7 +1178,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm giao dịch..."
+                    placeholder={pick('Tìm giao dịch...', 'Search transactions...')}
                     className="pl-8 pr-3 py-1.5 rounded-full text-[12.5px] border bg-white/80 dark:bg-slate-900/80 w-44"
                     style={{ borderColor: 'var(--line-strong)' }}
                   />
@@ -1169,11 +1189,11 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'income', label: 'Thu nhập' },
-                  { id: 'expense', label: 'Chi tiêu' },
-                  { id: 'transfer', label: 'Chuyển quỹ' },
-                  { id: 'refund', label: 'Hoàn tiền' },
+                  { id: 'all', label: pick('Tất cả', 'All') },
+                  { id: 'income', label: pick('Thu nhập', 'Income') },
+                  { id: 'expense', label: pick('Chi tiêu', 'Expense') },
+                  { id: 'transfer', label: pick('Chuyển quỹ', 'Transfer') },
+                  { id: 'refund', label: pick('Hoàn tiền', 'Refund') },
                 ] as const
               ).map((k) => (
                 <button
@@ -1194,7 +1214,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
             {filteredLedger.length === 0 ? (
               <div className="py-8 text-center text-[13px]" style={{ color: 'var(--muted)' }}>
-                Không có giao dịch nào khớp bộ lọc hiện tại.
+                {pick('Không có giao dịch nào khớp bộ lọc hiện tại.', 'No transactions match your current filter.')}
               </div>
             ) : (
               <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
@@ -1216,15 +1236,15 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                             className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                             style={{ background: meta.bg, color: meta.color }}
                           >
-                            {meta.label}
+                            {pick(meta.label, meta.labelEn)}
                           </span>
                           <span className="font-semibold text-[14px]">{tx.title}</span>
                         </div>
                         <div className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                          {tx.txDate} — {tx.category} (
+                          {tx.txDate} — {localizeDefaultName(tx.category, lang)} (
                           {tx.kind === 'transfer'
-                            ? `${fromFund?.name ?? '?'} → ${toFund?.name ?? '?'}`
-                            : fromFund?.name ?? pick('Quỹ', 'Fund')}
+                            ? `${fromFund ? localizeDefaultName(fromFund.name, lang) : '?'} → ${toFund ? localizeDefaultName(toFund.name, lang) : '?'}`
+                            : fromFund ? localizeDefaultName(fromFund.name, lang) : pick('Quỹ', 'Fund')}
                           )
                           {parentExp && pick(` — Hoàn cho "${parentExp.title}"`, ` — Refund for "${parentExp.title}"`)}
                           {tx.notes && ` — ${tx.notes}`}
@@ -1242,7 +1262,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <button
                           type="button"
                           onClick={() => openEditTx(tx)}
-                          aria-label={`Sửa ${tx.title}`}
+                          aria-label={pick(`Sửa ${tx.title}`, `Edit ${tx.title}`)}
                           className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -1250,7 +1270,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                         <button
                           type="button"
                           onClick={() => void handleRequestDeleteTx(tx)}
-                          aria-label={`Xóa ${tx.title}`}
+                          aria-label={pick(`Xóa ${tx.title}`, `Delete ${tx.title}`)}
                           className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1273,13 +1293,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         wide
       >
         <div className="flex items-center justify-between mb-4">
-          <h1 id="finance-tx-modal-title" className="font-title font-bold text-[19px]">
-            {editingTxId ? 'Chỉnh sửa giao dịch' : 'Ghi giao dịch mới'}
-          </h1>
+          <h2 id="finance-tx-modal-title" className="font-title font-bold text-[19px]">
+            {editingTxId ? pick('Chỉnh sửa giao dịch', 'Edit Transaction') : pick('Ghi giao dịch mới', 'New Transaction')}
+          </h2>
           <button
             type="button"
             onClick={() => setTxModalOpen(false)}
-            aria-label="Đóng"
+            aria-label={pick('Đóng', 'Close')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -1301,7 +1321,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                   : { borderColor: 'var(--line-strong)' }
               }
             >
-              {KIND_META[k].label}
+              {pick(KIND_META[k].label, KIND_META[k].labelEn)}
             </button>
           ))}
         </div>
@@ -1310,11 +1330,11 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           {txKind === 'refund' && (
             <div>
               <label className="block text-[12px] font-semibold mb-1">
-                Khoản chi gốc cần hoàn tiền
+                {pick('Khoản chi gốc cần hoàn tiền', 'Original Expense to Refund')}
               </label>
               {activeExpenses.length === 0 ? (
                 <div className="text-[12.5px] text-amber-700 dark:text-amber-300">
-                  Chưa có khoản chi nào đang hoạt động để liên kết hoàn tiền.
+                  {pick('Chưa có khoản chi nào đang hoạt động để liên kết hoàn tiền.', 'No active expenses available to link a refund.')}
                 </div>
               ) : (
                 <select
@@ -1325,7 +1345,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                     const p = activeExpenses.find((x) => x.id === id);
                     if (p) {
                       setTxCategory(p.category);
-                      if (!editingTxId && !txTitle.trim()) setTxTitle(`Hoàn tiền: ${p.title}`);
+                      if (!editingTxId && !txTitle.trim()) {
+                        setTxTitle(pick(`Hoàn tiền: ${p.title}`, `Refund: ${p.title}`));
+                      }
                     }
                   }}
                   className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
@@ -1344,8 +1366,9 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               )}
               {selectedRefundParent && (
                 <div className="text-[11.5px] mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>
-                  Hạn mức còn được hoàn cho khoản chi này:{' '}
-                  <strong>{formatVnd(selectedRefundRemaining)}</strong> (có thể nhận về quỹ khác trong cùng tài khoản).
+                  {pick('Hạn mức còn được hoàn cho khoản chi này:', 'Remaining refundable balance:')}{' '}
+                  <strong>{formatVnd(selectedRefundRemaining)}</strong>{' '}
+                  {pick('(có thể nhận về quỹ khác trong cùng tài khoản).', '(can be credited to any fund).')}
                 </div>
               )}
             </div>
@@ -1353,17 +1376,17 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Tiêu đề</label>
+              <label className="block text-[12px] font-semibold mb-1">{pick('Tiêu đề', 'Title')}</label>
               <input
                 type="text"
                 value={txTitle}
                 onChange={(e) => setTxTitle(e.target.value)}
                 placeholder={
                   txKind === 'transfer'
-                    ? 'VD: Chuyển sang ngân hàng'
+                    ? pick('VD: Chuyển sang ngân hàng', 'e.g. Move to bank')
                     : txKind === 'income'
-                      ? 'VD: Lương tháng'
-                      : 'VD: Ăn trưa, Tiền điện...'
+                      ? pick('VD: Lương tháng', 'e.g. Monthly salary')
+                      : pick('VD: Ăn trưa, Tiền điện...', 'e.g. Lunch, Utility bill...')
                 }
                 className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
                 style={{ borderColor: 'var(--line-strong)' }}
@@ -1371,13 +1394,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Số tiền (VND)</label>
+              <label className="block text-[12px] font-semibold mb-1">{pick('Số tiền (VND)', 'Amount (VND)')}</label>
               <input
                 type="text"
                 inputMode="numeric"
                 value={txAmount}
                 onChange={(e) => setTxAmount(e.target.value)}
-                placeholder="VD: 250000"
+                placeholder={pick('VD: 250000', 'e.g. 250000')}
                 className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85 tabular-nums"
                 style={{ borderColor: 'var(--line-strong)' }}
               />
@@ -1393,10 +1416,10 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             <div>
               <label className="block text-[12px] font-semibold mb-1">
                 {txKind === 'transfer'
-                  ? 'Từ quỹ (nguồn)'
+                  ? pick('Từ quỹ (nguồn)', 'From Fund (Source)')
                   : txKind === 'refund'
-                    ? 'Quỹ nhận hoàn tiền'
-                    : 'Quỹ'}
+                    ? pick('Quỹ nhận hoàn tiền', 'Refund Receiving Fund')
+                    : pick('Quỹ', 'Fund')}
               </label>
               <select
                 value={txFundId}
@@ -1406,7 +1429,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               >
                 {funds.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.name} {f.isArchived ? '(Đã lưu trữ)' : ''}
+                    {localizeDefaultName(f.name, lang)} {f.isArchived ? pick('(Đã lưu trữ)', '(Archived)') : ''}
                   </option>
                 ))}
               </select>
@@ -1414,26 +1437,26 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
             {txKind === 'transfer' ? (
               <div>
-                <label className="block text-[12px] font-semibold mb-1">Sang quỹ (đích)</label>
+                <label className="block text-[12px] font-semibold mb-1">{pick('Sang quỹ (đích)', 'To Fund (Destination)')}</label>
                 <select
                   value={txCounterpartyFundId}
                   onChange={(e) => setTxCounterpartyFundId(e.target.value)}
                   className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
                   style={{ borderColor: 'var(--line-strong)' }}
                 >
-                  <option value="">-- Chọn quỹ đích --</option>
+                  <option value="">{pick('-- Chọn quỹ đích --', '-- Select destination fund --')}</option>
                   {funds
                     .filter((f) => f.id !== txFundId)
                     .map((f) => (
                       <option key={f.id} value={f.id}>
-                        {f.name} {f.isArchived ? '(Đã lưu trữ)' : ''}
+                        {localizeDefaultName(f.name, lang)} {f.isArchived ? pick('(Đã lưu trữ)', '(Archived)') : ''}
                       </option>
                     ))}
                 </select>
               </div>
             ) : (
               <div>
-                <label className="block text-[12px] font-semibold mb-1">Danh mục</label>
+                <label className="block text-[12px] font-semibold mb-1">{pick('Danh mục', 'Category')}</label>
                 <select
                   value={txCategory}
                   onChange={(e) => setTxCategory(e.target.value)}
@@ -1442,7 +1465,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 >
                   {(txKind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {localizeDefaultName(c, lang)}
                     </option>
                   ))}
                 </select>
@@ -1452,7 +1475,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Ngày giao dịch</label>
+              <label className="block text-[12px] font-semibold mb-1">{pick('Ngày giao dịch', 'Transaction Date')}</label>
               <input
                 type="date"
                 value={txDate}
@@ -1463,12 +1486,12 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Ghi chú (tùy chọn)</label>
+              <label className="block text-[12px] font-semibold mb-1">{pick('Ghi chú (tùy chọn)', 'Notes (optional)')}</label>
               <input
                 type="text"
                 value={txNote}
                 onChange={(e) => setTxNote(e.target.value)}
-                placeholder="Ghi chú thêm..."
+                placeholder={pick('Ghi chú thêm...', 'Additional details...')}
                 className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
                 style={{ borderColor: 'var(--line-strong)' }}
               />
@@ -1491,7 +1514,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               onClick={() => setTxModalOpen(false)}
               className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
-              Hủy
+              {pick('Hủy', 'Cancel')}
             </button>
             <button
               type="button"
@@ -1499,7 +1522,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
               style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
             >
-              {editingTxId ? 'Lưu thay đổi' : 'Lưu giao dịch'}
+              {editingTxId ? pick('Lưu thay đổi', 'Save Changes') : pick('Lưu giao dịch', 'Save Entry')}
             </button>
           </div>
         </div>
@@ -1512,13 +1535,13 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         titleId="finance-fund-modal-title"
       >
         <div className="flex items-center justify-between mb-4">
-          <h1 id="finance-fund-modal-title" className="font-title font-bold text-[18px]">
-            {editingFund ? 'Chỉnh sửa quỹ' : 'Thêm quỹ mới'}
-          </h1>
+          <h2 id="finance-fund-modal-title" className="font-title font-bold text-[18px]">
+            {editingFund ? pick('Chỉnh sửa quỹ', 'Edit Fund') : pick('Thêm quỹ mới', 'Add Fund')}
+          </h2>
           <button
             type="button"
             onClick={() => setFundModalOpen(false)}
-            aria-label="Đóng"
+            aria-label={pick('Đóng', 'Close')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -1527,12 +1550,12 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-[12px] font-semibold mb-1">Tên quỹ</label>
+            <label className="block text-[12px] font-semibold mb-1">{pick('Tên quỹ', 'Fund Name')}</label>
             <input
               type="text"
               value={fundName}
               onChange={(e) => setFundName(e.target.value)}
-              placeholder="VD: Vietcombank, Quỹ dự phòng..."
+              placeholder={pick('VD: Vietcombank, Quỹ dự phòng...', 'e.g. Checking, Emergency Fund...')}
               className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
               style={{ borderColor: 'var(--line-strong)' }}
             />
@@ -1540,19 +1563,19 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Mã viết tắt / Ngân hàng</label>
+              <label className="block text-[12px] font-semibold mb-1">{pick('Mã viết tắt / Ngân hàng', 'Code / Bank')}</label>
               <input
                 type="text"
                 value={fundBankCode}
                 onChange={(e) => setFundBankCode(e.target.value)}
-                placeholder="VD: VCB, CASH..."
+                placeholder={pick('VD: VCB, CASH...', 'e.g. VCB, CASH...')}
                 className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
                 style={{ borderColor: 'var(--line-strong)' }}
               />
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Số dư đầu kỳ (VND)</label>
+              <label className="block text-[12px] font-semibold mb-1">{pick('Số dư đầu kỳ (VND)', 'Opening Balance (VND)')}</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -1566,14 +1589,14 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold mb-1.5">Màu đại diện</label>
+            <label className="block text-[12px] font-semibold mb-1.5">{pick('Màu đại diện', 'Accent Color')}</label>
             <div className="flex flex-wrap gap-2">
               {STAGE_SWATCHES.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setFundColor(c)}
-                  aria-label={`Chọn màu ${c}`}
+                  aria-label={pick(`Chọn màu ${c}`, `Select color ${c}`)}
                   className="w-7 h-7 rounded-full cursor-pointer border-2"
                   style={{
                     background: c,
@@ -1600,7 +1623,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               onClick={() => setFundModalOpen(false)}
               className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
             >
-              Hủy
+              {pick('Hủy', 'Cancel')}
             </button>
             <button
               type="button"
@@ -1608,7 +1631,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               className="px-5 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
               style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
             >
-              Lưu quỹ
+              {pick('Lưu quỹ', 'Save Fund')}
             </button>
           </div>
         </div>
@@ -1620,14 +1643,23 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
         onClose={() => setConfirmBatchDeleteTx(null)}
         titleId="confirm-batch-delete-tx-title"
       >
-        <h1 id="confirm-batch-delete-tx-title" className="font-title font-bold text-[18px] mb-2">
-          Khoản chi có hoàn tiền liên kết
-        </h1>
+        <h2 id="confirm-batch-delete-tx-title" className="font-title font-bold text-[18px] mb-2">
+          {pick('Khoản chi có hoàn tiền liên kết', 'Expense has linked refunds')}
+        </h2>
         <p className="text-[13.5px] mb-5 leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Khoản chi <strong>{confirmBatchDeleteTx?.tx.title}</strong> đang gắn với{' '}
-          <strong>{confirmBatchDeleteTx?.linkedCount} khoản hoàn tiền</strong> đang hoạt động. Bạn
-          có muốn xóa cả khoản chi và các khoản hoàn tiền liên kết theo cùng một đợt (có thể hoàn
-          tác trong 8 giây hoặc khôi phục lại cùng nhau từ Thùng rác)?
+          {pick('Khoản chi ', 'Expense ')}
+          <strong>{confirmBatchDeleteTx?.tx.title}</strong>
+          {pick(' đang gắn với ', ' is linked to ')}
+          <strong>
+            {pick(
+              `${confirmBatchDeleteTx?.linkedCount} khoản hoàn tiền`,
+              `${confirmBatchDeleteTx?.linkedCount} active refund(s)`
+            )}
+          </strong>
+          {pick(
+            ' đang hoạt động. Bạn có muốn xóa cả khoản chi và các khoản hoàn tiền liên kết theo cùng một đợt (có thể hoàn tác trong 8 giây hoặc khôi phục lại cùng nhau từ Thùng rác)?',
+            '. Delete this expense and its linked refunds together (undoable for 8 seconds or restorable together from Trash)?'
+          )}
         </p>
         <div className="flex justify-end gap-2">
           <button
@@ -1636,14 +1668,17 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
             onClick={() => setConfirmBatchDeleteTx(null)}
             className="px-4 py-2 rounded-full text-[13px] font-medium hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
-            Giữ lại
+            {pick('Giữ lại', 'Keep')}
           </button>
           <button
             type="button"
             onClick={() => void handleConfirmBatchDeleteTx()}
             className="px-4 py-2 rounded-full text-[13px] font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
           >
-            Xóa cả đợt ({(confirmBatchDeleteTx?.linkedCount ?? 0) + 1} mục)
+            {pick(
+              `Xóa cả đợt (${(confirmBatchDeleteTx?.linkedCount ?? 0) + 1} mục)`,
+              `Delete batch (${(confirmBatchDeleteTx?.linkedCount ?? 0) + 1} items)`
+            )}
           </button>
         </div>
       </ModalDialog>
