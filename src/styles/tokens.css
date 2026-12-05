@@ -31,7 +31,7 @@
 
   /* Calm Mist-Ocean Day Palette — low-glare coastal ivory/slate tints with crisp glass depth */
   --ink: #0c1d28;
-  --muted: #2c4758;
+  --muted: #223c4c;
   --line: rgb(14 38 54 / 0.15);
   --line-strong: rgb(14 38 54 / 0.25);
   --paper: #eef4f7;
@@ -41,11 +41,15 @@
 
   --glass-surface: rgb(238 246 250 / clamp(0.56, calc(var(--glass-opacity) + 0.08), 0.78));
   --glass-surface-strong: rgb(243 249 252 / clamp(0.68, calc(var(--glass-opacity) + 0.18), 0.86));
-  --glass-navbar: rgb(241 248 251 / 0.70);
+  --glass-navbar: rgb(242 249 252 / 0.58);
+  --glass-calm: rgb(234 244 249 / 0.44);
+  --glass-calm-hover: rgb(241 248 252 / 0.64);
+  --glass-liquid-focus: rgb(243 249 253 / 0.68);
+  --glass-reading: rgb(244 249 252 / 0.86);
   --glass-sidebar: rgb(232 242 247 / clamp(0.54, calc(var(--glass-opacity) + 0.06), 0.76));
-  --glass-scrim: rgb(218 232 240 / clamp(0.14, calc(var(--glass-opacity) * 0.34), 0.38));
-  --glass-rim-top: rgb(255 255 255 / 0.84);
-  --glass-rim-bottom: rgb(14 68 92 / 0.10);
+  --glass-scrim: rgb(214 229 238 / clamp(0.12, calc(var(--glass-opacity) * 0.30), 0.34));
+  --glass-rim-top: rgb(255 255 255 / 0.88);
+  --glass-rim-bottom: rgb(14 78 104 / 0.12);
 
   --accent-cobalt: #2563eb;
   --accent-teal: #0e7490;
@@ -78,7 +82,11 @@
 
   --glass-surface: rgb(13 30 47 / clamp(0.78, calc(var(--glass-opacity) + 0.24), 0.95));
   --glass-surface-strong: rgb(11 26 42 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
-  --glass-navbar: rgb(11 26 42 / 0.84);
+  --glass-navbar: rgb(11 26 42 / 0.82);
+  --glass-calm: rgb(12 29 46 / 0.68);
+  --glass-calm-hover: rgb(15 35 55 / 0.82);
+  --glass-liquid-focus: rgb(12 28 45 / 0.88);
+  --glass-reading: rgb(11 26 42 / 0.92);
   --glass-sidebar: rgb(10 24 39 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
   --glass-scrim: rgb(7 18 30 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
   --glass-rim-top: rgb(224 242 254 / 0.14);
@@ -220,21 +228,246 @@ textarea::placeholder {
 
 .glass-navbar {
   background: var(--glass-navbar);
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid var(--glass-rim-top);
   box-shadow:
-    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 1.5px 0 var(--glass-rim-top),
     inset 0 -1px 0 var(--glass-rim-bottom),
-    0 0 0 1px var(--line),
-    0 10px 30px rgb(12 36 52 / 0.10);
+    0 0 0 1px rgb(12 36 52 / 0.11),
+    0 12px 32px rgb(12 36 52 / 0.11);
 }
 
 :root[data-theme='night'] .glass-navbar {
-  border-color: var(--line);
+  border-color: rgb(186 230 253 / 0.20);
+  box-shadow:
+    inset 0 1.5px 0 rgb(224 242 254 / 0.18),
+    inset 0 -1px 0 rgb(0 8 18 / 0.32),
+    0 12px 34px rgb(0 8 18 / 0.38);
+}
+
+/* Layer 2a: Quiet resting surface — lets the living ocean breathe gently behind secondary cards */
+.glass-calm-card {
+  background: var(--glass-calm);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  border: 1px solid rgb(14 38 54 / 0.12);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.62),
+    0 4px 16px rgb(12 36 52 / 0.05);
+}
+
+.glass-calm-card:hover {
+  background: var(--glass-calm-hover);
+}
+
+:root[data-theme='night'] .glass-calm-card {
+  border-color: rgb(206 232 246 / 0.16);
+  box-shadow:
+    inset 0 1px 0 rgb(224 242 254 / 0.09),
+    0 6px 20px rgb(0 8 18 / 0.24);
+}
+
+/* Layer 2b: Pronounced Liquid Glass reserved for active/expanded focus surfaces */
+.glass-liquid-focus {
+  background: var(--glass-liquid-focus);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--glass-rim-top);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.94),
+    inset 0 -1.5px 1px var(--glass-rim-bottom),
+    0 0 0 1px rgb(14 116 144 / 0.24),
+    0 16px 38px rgb(10 34 50 / 0.14);
+}
+
+:root[data-theme='night'] .glass-liquid-focus {
+  border-color: rgb(186 230 253 / 0.28);
+  box-shadow:
+    inset 0 1.5px 0 rgb(224 242 254 / 0.22),
+    inset 0 -1.5px 1px rgb(56 189 248 / 0.12),
+    0 0 0 1px rgb(45 212 191 / 0.24),
+    0 18px 42px rgb(0 8 18 / 0.44);
+}
+
+/* Layer 3: High-legibility reading card surface (FAQ open, dense text panels) */
+.glass-reading-surface {
+  background: var(--glass-reading);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--line);
   box-shadow:
     inset 0 1px 0 var(--glass-rim-top),
-    0 12px 32px rgb(0 8 18 / 0.34);
+    0 8px 24px rgb(12 36 52 / 0.08);
+}
+
+/* Single thin frame for tight-cropped real product visuals (no double-nested bulky borders) */
+.tide-shot-frame {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgb(12 36 52 / 0.16);
+  box-shadow:
+    0 18px 44px rgb(10 30 46 / 0.15),
+    0 2px 8px rgb(10 30 46 / 0.06),
+    inset 0 1px 0 rgb(255 255 255 / 0.65);
+}
+
+:root[data-theme='night'] .tide-shot-frame {
+  border-color: rgb(186 230 253 / 0.22);
+  box-shadow:
+    0 20px 50px rgb(0 6 16 / 0.48),
+    inset 0 1px 0 rgb(224 242 254 / 0.14);
+}
+
+/* Native HTML/CSS landing product previews (Hero Today & Planner 7-day strip — shared tokens) */
+.tide-preview-card {
+  background: var(--glass-reading);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    inset 0 1.5px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bottom),
+    0 18px 44px rgb(10 30 46 / 0.13),
+    0 2px 8px rgb(10 30 46 / 0.05);
+}
+
+:root[data-theme='night'] .tide-preview-card {
+  border-color: rgb(186 230 253 / 0.22);
+  box-shadow:
+    inset 0 1.5px 0 rgb(224 242 254 / 0.16),
+    inset 0 -1px 0 rgb(0 8 18 / 0.34),
+    0 20px 50px rgb(0 6 16 / 0.46);
+}
+
+.tide-preview-item {
+  background: rgb(255 255 255 / 0.78);
+  border: 1px solid rgb(14 38 54 / 0.11);
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    transform var(--motion-fast) var(--ease-tide);
+}
+
+button.tide-preview-item:hover {
+  background: rgb(255 255 255 / 0.94);
+  border-color: rgb(14 116 144 / 0.3);
+}
+
+button.tide-preview-item:active {
+  transform: scale(0.992);
+}
+
+:root[data-theme='night'] .tide-preview-item {
+  background: rgb(15 34 54 / 0.76);
+  border-color: rgb(206 232 246 / 0.14);
+}
+
+:root[data-theme='night'] button.tide-preview-item:hover {
+  background: rgb(20 44 68 / 0.9);
+  border-color: rgb(94 234 212 / 0.34);
+}
+
+/* 7-day week, branch & fund selector cells: crisp instant active ink/fill (zero mid-fade flash) + non-color indicator */
+.tide-week-day {
+  position: relative;
+  background-color: rgb(255 255 255 / 0.56);
+  border: 1px solid rgb(14 38 54 / 0.1);
+  color: var(--ink);
+  transition: border-color var(--motion-fast) ease;
+}
+
+.tide-week-day:not([aria-selected='true']):hover {
+  background-color: rgb(255 255 255 / 0.88);
+  border-color: rgb(14 38 54 / 0.24);
+}
+
+.tide-week-day[aria-selected='true'] {
+  background-color: var(--active-pill-bg);
+  color: var(--active-pill-ink);
+  border-color: transparent;
+}
+
+.tide-week-day[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 24% 4px;
+  border-block-end: 2px solid currentColor;
+  border-radius: 9999px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+:root[data-theme='night'] .tide-week-day {
+  background-color: rgb(15 34 54 / 0.58);
+  border-color: rgb(206 232 246 / 0.14);
+}
+
+:root[data-theme='night'] .tide-week-day:not([aria-selected='true']):hover {
+  background-color: rgb(22 46 72 / 0.84);
+  border-color: rgb(206 232 246 / 0.3);
+}
+
+:root[data-theme='night'] .tide-week-day[aria-selected='true'] {
+  background-color: var(--active-pill-bg);
+  color: var(--active-pill-ink);
+  border-color: transparent;
+}
+
+@media (forced-colors: active) {
+  .tide-week-day[aria-selected='true'],
+  .tide-weather-btn[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}
+
+/* Shared interactive demo action pill inside HTML/CSS previews (e.g. Kanban move) */
+.tide-preview-action {
+  background-color: var(--soft);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  transition: border-color var(--motion-fast) ease;
+}
+
+.tide-preview-action:hover {
+  background-color: var(--active-pill-bg);
+  color: var(--active-pill-ink);
+  border-color: transparent;
+}
+
+/* Segmented weather toggle buttons inside Relax ocean preview */
+.tide-weather-btn {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  transition: border-color var(--motion-fast) ease;
+}
+
+.tide-weather-btn:not([aria-pressed='true']):hover {
+  color: var(--ink);
+  background-color: rgb(14 38 54 / 0.06);
+}
+
+:root[data-theme='night'] .tide-weather-btn:not([aria-pressed='true']):hover {
+  color: var(--ink);
+  background-color: rgb(224 242 254 / 0.1);
+}
+
+.tide-weather-btn[aria-pressed='true'],
+:root[data-theme='night'] .tide-weather-btn[aria-pressed='true'] {
+  background-color: var(--active-pill-bg);
+  color: var(--active-pill-ink);
+  border-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.tide-preview-item:active {
+    transform: none;
+  }
+}
+
+:root[data-motion='reduced'] button.tide-preview-item:active {
+  transform: none;
 }
 
 .glass-sidebar {
@@ -286,6 +519,10 @@ textarea::placeholder {
   .glass-panel,
   .glass-panel-strong,
   .glass-navbar,
+  .glass-calm-card,
+  .glass-liquid-focus,
+  .glass-reading-surface,
+  .tide-preview-card,
   .glass-sidebar,
   .glass-popover {
     background: #edf4f8;
@@ -294,6 +531,10 @@ textarea::placeholder {
   :root[data-theme='night'] .glass-panel,
   :root[data-theme='night'] .glass-panel-strong,
   :root[data-theme='night'] .glass-navbar,
+  :root[data-theme='night'] .glass-calm-card,
+  :root[data-theme='night'] .glass-liquid-focus,
+  :root[data-theme='night'] .glass-reading-surface,
+  :root[data-theme='night'] .tide-preview-card,
   :root[data-theme='night'] .glass-sidebar,
   :root[data-theme='night'] .glass-popover {
     background: #0f2336;
@@ -702,7 +943,8 @@ summary:focus,
   outline-offset: 2px;
 }
 
-#main-content:focus {
+#main-content:focus,
+#welcome-main:focus {
   outline: none;
 }
 
@@ -1360,6 +1602,12 @@ select:not(.tide-bare-input):focus-visible {
 /* Native <details> smooth open/close accordion via Modern Web Guidance ::details-content + allow-discrete */
 .tide-welcome-faq {
   interpolate-size: allow-keywords;
+  transition: background-color var(--motion-open) ease, border-color var(--motion-open) ease, box-shadow var(--motion-open) ease;
+}
+
+.tide-welcome-faq[open] {
+  background: var(--glass-reading);
+  border-color: var(--line-strong);
 }
 
 .tide-welcome-faq::details-content {

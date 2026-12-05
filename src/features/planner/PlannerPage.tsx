@@ -842,10 +842,23 @@ export function PlannerPage({
                                 defaultDate: dateStr,
                               })
                             }
-                            className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                            className={`inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold px-3.5 py-1.5 rounded-full cursor-pointer transition-colors ${
+                              dateStr === today
+                                ? 'shadow-xs'
+                                : 'hover:bg-black/8 dark:hover:bg-white/12'
+                            }`}
+                            style={
+                              dateStr === today
+                                ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                                : undefined
+                            }
                           >
                             <Plus className="w-4 h-4" />
-                            {pick(`Thêm mục ngày ${dayNum}/${monthNum}`, `Add item for ${monthNum}/${dayNum}`)}
+                            {dateStr === today
+                              ? shelfTab === 'reminders'
+                                ? pick('Thêm lời nhắc', 'Add Reminder')
+                                : pick('Thêm công việc', 'Add Task')
+                              : pick(`Thêm mục ngày ${dayNum}/${monthNum}`, `Add item for ${monthNum}/${dayNum}`)}
                           </button>
                         </>
                       )}

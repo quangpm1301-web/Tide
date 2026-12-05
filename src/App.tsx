@@ -89,7 +89,7 @@ export function App({
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
   const readyNotifiedRef = useRef(false);
-  const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand, theme: uiTheme, setTheme: setUiTheme } = useUiStore();
+  const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand, theme: uiTheme } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
@@ -203,21 +203,17 @@ export function App({
         throw new Error('Mô phỏng lỗi khởi tạo kho dữ liệu cục bộ.');
       }
       await ensureWorkspaceDefaults(db);
-      // Reconcile stored device theme BEFORE first workspace paint so Welcome -> Loading -> Workspace NEVER flips unexpectedly!
-      const storedTheme = readStoredTheme();
+      // Reconcile active device theme into Dexie BEFORE first workspace paint so Welcome -> Loading -> Workspace -> Welcome NEVER flips unexpectedly!
+      const activeTheme = readStoredTheme() ?? useUiStore.getState().theme;
       const meta = await db.accountMeta.get('account');
       if (meta) {
-        if (storedTheme) {
-          const expectedNight = storedTheme === 'night';
-          if (meta.preferences.oceanNight !== expectedNight) {
-            await db.accountMeta.put({
-              ...meta,
-              preferences: { ...meta.preferences, oceanNight: expectedNight },
-              updatedAt: new Date().toISOString(),
-            });
-          }
-        } else {
-          setUiTheme(meta.preferences.oceanNight ? 'night' : 'light', { persist: false });
+        const expectedNight = activeTheme === 'night';
+        if (meta.preferences.oceanNight !== expectedNight) {
+          await db.accountMeta.put({
+            ...meta,
+            preferences: { ...meta.preferences, oceanNight: expectedNight },
+            updatedAt: new Date().toISOString(),
+          });
         }
       }
     };
@@ -257,7 +253,7 @@ export function App({
     return () => {
       active = false;
     };
-  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick, setUiTheme]);
+  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick]);
 
   // Trigger Cloud Sync cycle (only when authenticated & Supabase configured)
   const triggerSync = useCallback(
