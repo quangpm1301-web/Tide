@@ -16,7 +16,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
-import { useI18n } from '../../lib/i18n';
+import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { signOutCloud } from '../../lib/supabase';
 import { applyThemeToDocument } from '../../lib/theme';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
@@ -511,6 +511,28 @@ export function AppShell({
               </a>
               <a href="/help" className="tide-line-link">
                 {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
+              </a>
+              <a href="/help#contact" className="tide-line-link">
+                {pick('Liên hệ', 'Contact')}
+              </a>
+              <a
+                href={SOCIAL_LINKS.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tide-line-link"
+              >
+                Facebook
+              </a>
+              <a
+                href={SOCIAL_LINKS.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tide-line-link"
+              >
+                Instagram
+              </a>
+              <a href="/terms" className="tide-line-link">
+                {pick('Điều khoản sử dụng', 'Terms of Use')}
               </a>
               <a href="/privacy" className="tide-line-link">
                 {pick('Quyền riêng tư', 'Privacy')}

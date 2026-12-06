@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Điều khoản sử dụng | Tide</title>
+    <meta
+      name="description"
+      content="Điều khoản sử dụng ứng dụng Tide: quyền và nghĩa vụ hai bên, chính sách sử dụng miễn phí, đóng góp ủng hộ, hoàn tiền chuyển nhầm và quy trình khiếu nại."
+    />
+    <link rel="canonical" href="https://tide-bobby.vercel.app/terms" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#cedee6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1929" media="(prefers-color-scheme: dark)" />
+    <script src="/boot-theme.js"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: linear-gradient(160deg, #dce8ee 0%, #c6dbe4 48%, #a6c7d5 100%);
+        --card: rgba(242, 248, 252, 0.78);
+        --card-rim: rgba(255, 255, 255, 0.82);
+        --line: rgba(12, 29, 40, 0.14);
+        --ink: #0c1d28;
+        --muted: #223c4c;
+        --pill-bg: #0f202c;
+        --pill-ink: #f4f9fc;
+        --focus: #0c6b7a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
+          --card: rgba(13, 30, 47, 0.86);
+          --card-rim: rgba(255, 255, 255, 0.12);
+          --line: rgba(206, 232, 246, 0.2);
+          --ink: #f2f8fc;
+          --muted: #c6dce9;
+          --pill-bg: #f2f8fc;
+          --pill-ink: #0b1929;
+          --focus: #5eead4;
+        }
+      }
+      :root[data-theme='night'] {
+        color-scheme: dark;
+        --bg: linear-gradient(155deg, #0b1929 0%, #122a42 55%, #173a54 100%);
+        --card: rgba(13, 30, 47, 0.86);
+        --card-rim: rgba(255, 255, 255, 0.12);
+        --line: rgba(206, 232, 246, 0.2);
+        --ink: #f2f8fc;
+        --muted: #c6dce9;
+        --pill-bg: #f2f8fc;
+        --pill-ink: #0b1929;
+        --focus: #5eead4;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+        font-size: 1rem;
+      }
+      .skip:not(:focus):not(:focus-visible) {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+      }
+      .skip:focus,
+      .skip:focus-visible {
+        position: fixed; top: 12px; left: 12px; z-index: 50; padding: 10px 18px;
+        border-radius: 9999px; background: var(--pill-bg); color: var(--pill-ink);
+        font-weight: 700; text-decoration: none; outline: 3px solid var(--focus);
+      }
+      .shell { max-width: 780px; margin: 0 auto; padding: 1.5rem 1.25rem 3.5rem; }
+      header {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        margin-bottom: 1.75rem; flex-wrap: wrap;
+      }
+      .brand {
+        display: inline-flex; align-items: center; gap: 0.65rem;
+        color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.04em;
+      }
+      header nav { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+      header nav a {
+        color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.9375rem;
+        padding: 0.45rem 0.9rem; border-radius: 9999px; border: 1px solid var(--line);
+        background: var(--card);
+      }
+      header nav a.cta { background: var(--pill-bg); color: var(--pill-ink); border-color: transparent; }
+      a:focus, button:focus { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      :focus:not(:focus-visible) { outline: none; }
+      a:focus-visible, button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+      main {
+        background: var(--card);
+        backdrop-filter: blur(18px) saturate(140%);
+        -webkit-backdrop-filter: blur(18px) saturate(140%);
+        border: 1px solid var(--line);
+        box-shadow: 0 12px 34px rgba(10, 29, 44, 0.12), inset 0 1px 0 var(--card-rim);
+        border-radius: 26px;
+        padding: clamp(1.5rem, 3vw, 2.5rem);
+      }
+      h1 { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 1.4rem + 1vw, 2.2rem); letter-spacing: -0.03em; line-height: 1.2; }
+      .meta { margin: 0 0 1.75rem; color: var(--muted); font-size: 0.9375rem; }
+      h2 { margin: 1.75rem 0 0.5rem; font-size: 1.25rem; letter-spacing: -0.02em; }
+      p, li { color: var(--muted); }
+      main a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+      strong { color: var(--ink); }
+      ul { padding-left: 1.25rem; margin: 0.5rem 0; }
+      li + li { margin-top: 0.45rem; }
+      footer {
+        margin-top: 1.75rem; display: flex; flex-wrap: wrap; justify-content: space-between;
+        gap: 0.75rem; font-size: 0.875rem; color: var(--muted);
+      }
+      footer a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <a href="#main-content" class="skip">Bỏ qua đến nội dung chính</a>
+    <div class="shell">
+      <header role="banner" aria-label="Đầu trang Điều khoản sử dụng Tide">
+        <a href="/" class="brand" aria-label="Mở ứng dụng Tide">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" role="img" aria-label="Biểu tượng Tide">
+            <title>Tide</title>
+            <rect width="32" height="32" rx="8" fill="currentColor" />
+            <rect x="6" y="6" width="9" height="9" rx="2.5" fill="#d8ebf0" />
+            <circle cx="21.5" cy="10.5" r="4.5" fill="#38bdf8" />
+            <path d="M6 26L10.5 17L15 26H6Z" fill="#bae6fd" />
+            <path d="M17 22C18.5 20.2 20.2 20.2 21.5 22C22.8 23.8 24.5 23.8 26 22V26H17V22Z" fill="#0ea5e9" />
+          </svg>
+          <span>Tide</span>
+        </a>
+        <nav aria-label="Trang công khai">
+          <a href="/welcome">Giới thiệu</a>
+          <a href="/help">Hướng dẫn</a>
+          <a href="/privacy">Quyền riêng tư</a>
+          <a href="/" class="cta">Mở Tide</a>
+        </nav>
+      </header>
+
+      <main id="main-content" tabindex="-1" aria-labelledby="terms-page-title">
+        <h1 id="terms-page-title">Điều khoản sử dụng</h1>
+        <p class="meta">Hiệu lực từ: 06/12/2026 — Áp dụng cho website và ứng dụng web Tide tại tide-bobby.vercel.app.</p>
+
+        <h2>1. Phạm vi dịch vụ &amp; Chấp nhận điều khoản</h2>
+        <p>
+          Tide là không gian làm việc cá nhân trên trình duyệt hỗ trợ lập kế hoạch, lời nhắc, ghi chú, sơ đồ dự án,
+          theo dõi tài chính cá nhân theo VND và góc thư giãn. Khi truy cập, đăng ký tài khoản hoặc sử dụng Tide,
+          bạn đồng ý tuân thủ Điều khoản sử dụng này cùng <a href="/privacy">Chính sách Quyền riêng tư</a>.
+        </p>
+
+        <h2>2. Quyền và nghĩa vụ của người dùng</h2>
+        <ul>
+          <li><strong>Quyền sở hữu dữ liệu:</strong> Bạn giữ toàn quyền sở hữu đối với công việc, ghi chú, dự án và bản ghi tài chính do mình tạo ra, đồng thời có thể xuất sao lưu <strong>JSON/CSV</strong> hoặc xóa dữ liệu bất kỳ lúc nào.</li>
+          <li><strong>Bảo mật tài khoản:</strong> Bạn chịu trách nhiệm giữ an toàn thông tin đăng nhập (tài khoản Google hoặc tài khoản Tide) và thiết bị đang dùng ứng dụng.</li>
+          <li><strong>Trách nhiệm nội dung &amp; sao lưu:</strong> Phần lớn dữ liệu được lưu cục bộ trong trình duyệt của bạn. Bạn tự chịu trách nhiệm về tính chính xác của các ghi chép tài chính cá nhân và nên xuất bản sao JSON định kỳ để tránh mất dữ liệu khi xóa bộ nhớ trình duyệt hoặc đổi thiết bị.</li>
+          <li><strong>Sử dụng hợp pháp:</strong> Không sử dụng Tide cho mục đích vi phạm pháp luật, không tấn công kỹ thuật, dò quét trái phép hay gây gián đoạn trải nghiệm của người dùng khác.</li>
+        </ul>
+
+        <h2>3. Quyền và nghĩa vụ của Tide</h2>
+        <ul>
+          <li><strong>Duy trì &amp; bảo vệ hệ thống:</strong> Tide nỗ lực duy trì ứng dụng vận hành ổn định, tách biệt dữ liệu đồng bộ Kế hoạch theo từng tài khoản bằng Row Level Security (RLS) và không chèn quảng cáo hay bán dữ liệu người dùng.</li>
+          <li><strong>Giới hạn trách nhiệm:</strong> Ứng dụng được cung cấp theo nguyên trạng (<em>as-is</em>). Tide không chịu trách nhiệm đối với thiệt hại gián tiếp phát sinh từ việc người dùng tự xóa bộ nhớ trình duyệt mà chưa sao lưu, gián đoạn mạng hoặc sự cố từ dịch vụ bên thứ ba (như Google, Supabase, Spotify).</li>
+          <li><strong>Tạm ngừng hoặc điều chỉnh dịch vụ:</strong> Tide có quyền cập nhật tính năng, bảo trì định kỳ hoặc tạm khóa truy cập đối với tài khoản có hành vi lạm dụng, vi phạm nghiêm trọng điều khoản này.</li>
+        </ul>
+
+        <h2>4. Giá sử dụng &amp; Chính sách hoàn tiền</h2>
+        <ul>
+          <li><strong>Miễn phí sử dụng (0 VND):</strong> Toàn bộ tính năng cốt lõi của Tide hiện được cung cấp hoàn toàn miễn phí, không có gói cước tự động gia hạn hay phí ẩn.</li>
+          <li><strong>Đóng góp ủng hộ tự nguyện:</strong> Mục <strong>Ủng hộ</strong> trong ứng dụng (chuyển khoản ngân hàng hoặc MoMo) là khoản đóng góp tự nguyện giúp duy trì và phát triển Tide, không phải giao dịch mua gói thuê bao bắt buộc.</li>
+          <li><strong>Chính sách hoàn tiền khi chuyển nhầm:</strong> Nếu bạn chuyển nhầm số tiền, chuyển trùng giao dịch hoặc phát sinh lỗi kỹ thuật khi ủng hộ, hãy gửi yêu cầu trong vòng <strong>7 ngày</strong> kể từ thời điểm giao dịch kèm ảnh chụp biên lai chuyển khoản. Tide sẽ đối soát và hoàn trả lại đúng khoản chuyển nhầm qua chuyển khoản ngân hàng trong vòng <strong>3–7 ngày làm việc</strong>.</li>
+        </ul>
+
+        <h2>5. Quy trình tiếp nhận &amp; giải quyết khiếu nại</h2>
+        <ul>
+          <li><strong>Kênh tiếp nhận:</strong> Mọi thắc mắc, phản hồi lỗi, yêu cầu liên quan đến dữ liệu hoặc khiếu nại giao dịch được tiếp nhận trực tiếp qua <a href="https://www.facebook.com/pham.quang.812951" target="_blank" rel="noopener noreferrer">Facebook</a>, <a href="https://www.instagram.com/_miq.quagnn/" target="_blank" rel="noopener noreferrer">Instagram (@_miq.quagnn)</a> hoặc mục <a href="/help#contact">Liên hệ</a>.</li>
+          <li><strong>Thời gian xử lý:</strong> Tide xác nhận tiếp nhận và phản hồi ban đầu trong vòng <strong>48 giờ làm việc</strong>, đồng thời phối hợp giải quyết dứt điểm trong vòng <strong>7 ngày làm việc</strong> trên tinh thần minh bạch, ưu tiên thương lượng thiện chí.</li>
+        </ul>
+
+        <h2>6. Sở hữu trí tuệ &amp; Cập nhật điều khoản</h2>
+        <p>
+          Thiết kế giao diện, biểu tượng, mã nguồn và tài liệu hướng dẫn của Tide thuộc quyền sở hữu của nhà phát triển Tide.
+          Khi có thay đổi về điều khoản, ngày hiệu lực mới sẽ được cập nhật rõ ràng ở đầu trang này.
+        </p>
+      </main>
+
+      <footer role="contentinfo" aria-label="Chân trang Điều khoản sử dụng Tide">
+        <span>Tide — Nhẹ nhàng theo nhịp riêng của bạn</span>
+        <nav aria-label="Liên kết cuối trang">
+          <a href="/">Quay lại ứng dụng</a> |
+          <a href="/welcome">Giới thiệu</a> |
+          <a href="/help#contact">Liên hệ</a> |
+          <a href="/privacy">Quyền riêng tư</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>

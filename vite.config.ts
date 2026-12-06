@@ -11,8 +11,11 @@ export default defineConfig({
       name: 'tide-dev-clean-urls',
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
-          if (req.url === '/help' || req.url === '/help/') req.url = '/help.html';
-          else if (req.url === '/privacy' || req.url === '/privacy/') req.url = '/privacy.html';
+          const [pathname, query] = (req.url ?? '').split('?');
+          const suffix = query ? `?${query}` : '';
+          if (pathname === '/help' || pathname === '/help/') req.url = `/help.html${suffix}`;
+          else if (pathname === '/privacy' || pathname === '/privacy/') req.url = `/privacy.html${suffix}`;
+          else if (pathname === '/terms' || pathname === '/terms/') req.url = `/terms.html${suffix}`;
           next();
         });
       },
@@ -83,7 +86,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         globIgnores: ['landing/**', 'welcome.html'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/help/, /^\/privacy/, /^\/404/, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
+        navigateFallbackDenylist: [/^\/help/, /^\/privacy/, /^\/terms/, /^\/404/, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
       },
     }),
   ],

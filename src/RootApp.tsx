@@ -66,10 +66,18 @@ export function RootApp() {
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
 
-  // Keep DOM <html data-theme> + <meta name="color-scheme"> + cross-tab storage & OS preference synced across Welcome, Loading, and Workspace
+  // Keep DOM <html data-theme> + <meta name="color-scheme"> + document title & lang synced across Welcome, Loading, and Workspace
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title =
+      lang === 'en'
+        ? 'Personal Planner, Notes & Finance Workspace | Tide'
+        : 'Lập kế hoạch, ghi chú và tài chính cá nhân | Tide';
+  }, [lang]);
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {

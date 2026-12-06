@@ -148,10 +148,13 @@ export function App({
     }
   }, [activeSection, relaxMounted]);
 
-  // Keep html lang & crisp minimal browser tab title synchronized
+  // Keep html lang & descriptive browser tab title synchronized (10-70 chars)
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = 'Tide';
+    document.title =
+      lang === 'en'
+        ? 'Personal Planner, Notes & Finance Workspace | Tide'
+        : 'Lập kế hoạch, ghi chú và tài chính cá nhân | Tide';
   }, [lang]);
 
   // Listen to Supabase Auth session when configured (fallback if App mounts without root session)

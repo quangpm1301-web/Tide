@@ -60,6 +60,8 @@ describe('Tide Auth Flow — Return-To Sanitization, Validation & Error Mapping'
     // Public or untrusted paths fall back cleanly to '/'
     expect(sanitizeInternalReturnPath('/welcome')).toBe('/');
     expect(sanitizeInternalReturnPath('/help')).toBe('/');
+    expect(sanitizeInternalReturnPath('/terms')).toBe('/');
+    expect(sanitizeInternalReturnPath('/privacy')).toBe('/');
     expect(sanitizeInternalReturnPath('https://evil.example/notes')).toBe('/');
     expect(sanitizeInternalReturnPath('//evil.example/finance')).toBe('/');
     expect(sanitizeInternalReturnPath('/\\evil.example')).toBe('/');

@@ -13,7 +13,7 @@ import {
   inspectGuestPlannerData,
   type GuestPlannerSummary,
 } from '../../lib/guestImport';
-import { useI18n } from '../../lib/i18n';
+import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { useUiStore } from '../../store/uiStore';
 import {
   buildMorphParticles,
@@ -1590,6 +1590,43 @@ export function TideOpeningScreen({
                   returnPath={returnPath}
                 />
               </div>
+              <footer
+                role="contentinfo"
+                aria-label={pick('Liên hệ và pháp lý Tide', 'Tide contact and legal links')}
+                className="w-full mt-4 select-text"
+              >
+                <nav
+                  aria-label={pick('Liên kết liên hệ và điều khoản', 'Contact and terms links')}
+                  className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 text-[0.78rem] font-medium"
+                  style={{ color: activeCaptionInk }}
+                >
+                  <a href="/help#contact" className="tide-line-link hover:opacity-100 opacity-90">
+                    {pick('Liên hệ', 'Contact')}
+                  </a>
+                  <a
+                    href={SOCIAL_LINKS.facebook}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tide-line-link hover:opacity-100 opacity-90"
+                  >
+                    Facebook
+                  </a>
+                  <a
+                    href={SOCIAL_LINKS.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tide-line-link hover:opacity-100 opacity-90"
+                  >
+                    Instagram
+                  </a>
+                  <a href="/terms" className="tide-line-link hover:opacity-100 opacity-90">
+                    {pick('Điều khoản sử dụng', 'Terms of Use')}
+                  </a>
+                  <a href="/privacy" className="tide-line-link hover:opacity-100 opacity-90">
+                    {pick('Quyền riêng tư', 'Privacy')}
+                  </a>
+                </nav>
+              </footer>
             </div>
           </div>
         )}

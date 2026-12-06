@@ -31,7 +31,7 @@ import {
 import { OceanCanvas } from '../../components/background/OceanCanvas';
 import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { TideLogo } from '../../components/ui/TideLogo';
-import { useI18n } from '../../lib/i18n';
+import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { isCloudConfigured } from '../../lib/supabase';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
@@ -120,10 +120,13 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
 
   const motionActive = !prefersReduced && !oceanPaused && !tabHidden;
 
-  // Sync document lang & crisp browser tab title
+  // Sync document lang & descriptive SEO browser tab title (10-70 chars)
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = 'Tide';
+    document.title =
+      lang === 'en'
+        ? 'Personal Planner, Notes & Finance Workspace | Tide'
+        : 'Lập kế hoạch, ghi chú và tài chính cá nhân | Tide';
   }, [lang]);
 
   // Sync reduced motion preference & tab visibility
@@ -1220,8 +1223,8 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
         </section>
       </main>
 
-      {/* Clean Minimal Footer */}
-      <footer className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-8">
+      {/* Clean Minimal Footer with Contact & Legal Links */}
+      <footer role="contentinfo" className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-8">
         <div
           className="pt-5 border-t flex flex-wrap items-center justify-between gap-3 text-[0.875rem]"
           style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}
@@ -1230,7 +1233,11 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
             <TideLogo compact />
             <span>{pick('Tide — Nhẹ nhàng theo nhịp riêng của bạn', 'Tide — Move gently at your own rhythm')}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-5 font-semibold" style={{ color: 'var(--ink)' }}>
+          <nav
+            aria-label={pick('Liên kết hỗ trợ, liên hệ và pháp lý', 'Support, contact and legal links')}
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold"
+            style={{ color: 'var(--ink)' }}
+          >
             <a
               href="/"
               onClick={(e) => {
@@ -1244,10 +1251,32 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
             <a href="/help" className="tide-line-link">
               {pick('Hướng dẫn', 'Help')}
             </a>
+            <a href="/help#contact" className="tide-line-link">
+              {pick('Liên hệ', 'Contact')}
+            </a>
+            <a
+              href={SOCIAL_LINKS.facebook}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tide-line-link"
+            >
+              Facebook
+            </a>
+            <a
+              href={SOCIAL_LINKS.instagram}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tide-line-link"
+            >
+              Instagram
+            </a>
+            <a href="/terms" className="tide-line-link">
+              {pick('Điều khoản sử dụng', 'Terms of Use')}
+            </a>
             <a href="/privacy" className="tide-line-link">
               {pick('Quyền riêng tư', 'Privacy')}
             </a>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>
