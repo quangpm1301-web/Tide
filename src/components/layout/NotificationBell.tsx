@@ -137,30 +137,26 @@ export function NotificationBell({ db }: NotificationBellProps) {
             </div>
           )}
 
-          <div className="pt-2 border-t text-[11.5px] space-y-1.5" style={{ borderColor: 'var(--line)' }}>
-            {permission === 'default' && (
-              <button
-                type="button"
-                onClick={() => void requestBrowserPermission()}
-                className="w-full py-1.5 px-3 rounded-xl font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-                style={{ borderColor: 'var(--line-strong)' }}
-              >
-                {pick('Bật thông báo trình duyệt', 'Enable browser notifications')}
-              </button>
-            )}
-            {permission === 'granted' && (
-              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-                <Check className="w-3.5 h-3.5" />
-                {pick('Thông báo trình duyệt đang bật', 'Browser notifications enabled')}
-              </div>
-            )}
-            <div style={{ color: 'var(--muted)' }}>
-              {pick(
-                'Phạm vi: hoạt động khi ứng dụng đang mở (không gửi Push khi đã đóng trình duyệt).',
-                'Scope: active while Tide is open (no background Push when closed).'
+          {(permission === 'default' || permission === 'granted') && (
+            <div className="pt-2 border-t text-[11.5px] space-y-1.5" style={{ borderColor: 'var(--line)' }}>
+              {permission === 'default' && (
+                <button
+                  type="button"
+                  onClick={() => void requestBrowserPermission()}
+                  className="w-full py-1.5 px-3 rounded-xl font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ borderColor: 'var(--line-strong)' }}
+                >
+                  {pick('Bật thông báo trình duyệt', 'Enable browser notifications')}
+                </button>
+              )}
+              {permission === 'granted' && (
+                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <Check className="w-3.5 h-3.5" />
+                  {pick('Thông báo trình duyệt đang bật', 'Browser notifications enabled')}
+                </div>
               )}
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

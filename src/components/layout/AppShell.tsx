@@ -4,7 +4,6 @@ import {
   Camera,
   Cloud,
   CloudOff,
-  Download,
   HardDrive,
   LogOut,
   Menu,
@@ -14,7 +13,6 @@ import {
   Settings,
 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
-import { exportBackupJson } from '../../domain/backup';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { signOutCloud } from '../../lib/supabase';
@@ -161,23 +159,6 @@ export function AppShell({
         ? pick('Đã quay về ảnh đại diện Google.', 'Reverted to your Google profile picture.')
         : pick('Đã xóa ảnh đại diện tùy chỉnh.', 'Removed custom avatar.')
     );
-  };
-
-  const handleQuickJsonBackup = async () => {
-    try {
-      const json = await exportBackupJson(db);
-      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tide-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setAccountOpen(false);
-      showNotice('success', pick('Đã tải xuống bản sao lưu JSON (v1).', 'Downloaded JSON backup (v1).'));
-    } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : pick('Không thể xuất sao lưu.', 'Could not export backup.'));
-    }
   };
 
   return (
@@ -340,7 +321,7 @@ export function AppShell({
               onClick={() => setAccountOpen((v) => !v)}
               aria-expanded={accountOpen}
               aria-haspopup="menu"
-              aria-label={pick('Tài khoản và sao lưu Tide', 'Tide account and backup')}
+              aria-label={pick('Tài khoản Tide', 'Tide account')}
               className="rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-[1.05] active:scale-[0.96]"
             >
               <UserAvatar
@@ -354,7 +335,7 @@ export function AppShell({
             {accountPopover.mounted && (
               <div
                 role="menu"
-                aria-label={pick('Tài khoản và sao lưu', 'Account and backup')}
+                aria-label={pick('Tài khoản', 'Account')}
                 onKeyDown={handleMenuKeyDown}
                 data-closing={accountPopover.closing ? 'true' : undefined}
                 className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-popover z-50 tide-pop-in"
@@ -409,21 +390,6 @@ export function AppShell({
                   </button>
                 )}
 
-                <div className="my-1 border-t" style={{ borderColor: 'var(--line)' }} />
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    onOpenSyncModal();
-                  }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
-                >
-                  <Cloud className="w-4 h-4 opacity-75 shrink-0" />
-                  {pick('Đồng bộ Cloud & Xung đột', 'Cloud Sync & Conflicts')}
-                </button>
-
                 <button
                   type="button"
                   role="menuitem"
@@ -435,29 +401,6 @@ export function AppShell({
                 >
                   <Settings className="w-4 h-4 opacity-75 shrink-0" />
                   {pick('Cài đặt nền & giao diện', 'Appearance & Language')}
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    openSettings('backup');
-                  }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
-                >
-                  <Download className="w-4 h-4 opacity-75 shrink-0" />
-                  {pick('Sao lưu JSON & Xuất CSV', 'JSON Backup & CSV Export')}
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={handleQuickJsonBackup}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
-                >
-                  <Download className="w-4 h-4 opacity-75 shrink-0" />
-                  {pick('Tải nhanh bản sao (.json)', 'Quick Backup (.json)')}
                 </button>
 
                 {userEmail && (
