@@ -1,9 +1,11 @@
 :root {
   color-scheme: light dark;
 
-  /* Unified modern rounded sans-serif with complete Vietnamese diacritics */
-  --font-title: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
-  --font-body: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  /* Unified single-font stack (overridden by :root[data-font='...']) */
+  --font-title: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-body);
+  accent-color: var(--accent-teal);
 
   /* Shared rem typography scale */
   --text-xs: 0.8125rem;      /* 13px — subtle tags, compact badges */
@@ -60,6 +62,13 @@
 
   --shadow-soft: 0 12px 32px rgb(12 36 52 / 0.11), 0 2px 8px rgb(12 36 52 / 0.06);
   --shadow-modal: 0 24px 64px rgb(10 30 46 / 0.22), 0 4px 16px rgb(10 30 46 / 0.09);
+
+  /* Palette-aware preview & landing veil tokens (Ocean Day default) */
+  --welcome-veil: linear-gradient(180deg, rgb(212 228 237 / 0.14) 0%, rgb(202 221 232 / 0.24) 55%, rgb(192 214 227 / 0.34) 100%);
+  --preview-item-bg: rgb(255 255 255 / 0.78);
+  --preview-item-hover: rgb(255 255 255 / 0.94);
+  --preview-day-bg: rgb(255 255 255 / 0.56);
+  --preview-day-hover: rgb(255 255 255 / 0.88);
 }
 
 :root:has(> head > meta[name='color-scheme'][content='light']),
@@ -101,6 +110,391 @@
 
   --shadow-soft: 0 16px 40px rgb(0 8 18 / 0.35), 0 2px 10px rgb(0 8 18 / 0.22);
   --shadow-modal: 0 26px 74px rgb(0 6 16 / 0.56);
+
+  --welcome-veil: linear-gradient(180deg, rgb(7 18 30 / 0.56) 0%, rgb(7 18 30 / 0.72) 55%, rgb(7 18 30 / 0.86) 100%);
+  --preview-item-bg: rgb(15 34 54 / 0.76);
+  --preview-item-hover: rgb(20 44 68 / 0.9);
+  --preview-day-bg: rgb(15 34 54 / 0.58);
+  --preview-day-hover: rgb(22 46 72 / 0.84);
+}
+
+/* =============================================================================
+   6 CURATED UI COLOR PALETTES (Day & Night pairs, WCAG AA+ verified contrast)
+   Default 'ocean' inherits :root / :root[data-theme='night'] above.
+   ============================================================================= */
+
+/* 2. Pine Forest (Rừng Thông) */
+:root[data-palette='forest'] {
+  --ink: #10241b;
+  --muted: #29493b;
+  --line: rgb(18 52 36 / 0.16);
+  --line-strong: rgb(18 52 36 / 0.28);
+  --paper: #eef5f0;
+  --soft: rgb(232 243 237 / 0.68);
+  --active-pill-bg: #153226;
+  --active-pill-ink: #ffffff;
+
+  --glass-surface: rgb(240 248 243 / clamp(0.58, calc(var(--glass-opacity) + 0.08), 0.8));
+  --glass-surface-strong: rgb(245 251 247 / clamp(0.7, calc(var(--glass-opacity) + 0.18), 0.88));
+  --glass-navbar: rgb(244 250 246 / 0.62);
+  --glass-calm: rgb(236 246 240 / 0.48);
+  --glass-calm-hover: rgb(243 250 245 / 0.68);
+  --glass-liquid-focus: rgb(245 251 247 / 0.72);
+  --glass-reading: rgb(246 251 248 / 0.88);
+  --glass-sidebar: rgb(234 244 238 / clamp(0.56, calc(var(--glass-opacity) + 0.06), 0.78));
+  --glass-scrim: rgb(214 232 222 / clamp(0.12, calc(var(--glass-opacity) * 0.3), 0.34));
+  --glass-rim-top: rgb(255 255 255 / 0.88);
+  --glass-rim-bottom: rgb(22 72 50 / 0.12);
+
+  --accent-cobalt: #2d6a4f;
+  --accent-teal: #2d6a4f;
+  --focus-ring: #2d6a4f;
+
+  --welcome-veil: linear-gradient(180deg, rgb(214 232 222 / 0.14) 0%, rgb(202 224 212 / 0.24) 55%, rgb(188 214 200 / 0.34) 100%);
+}
+
+:root[data-theme='night'][data-palette='forest'] {
+  --ink: #eef8f3;
+  --muted: #c2dfd0;
+  --line: rgb(196 236 217 / 0.22);
+  --line-strong: rgb(196 236 217 / 0.36);
+  --paper: #10241c;
+  --soft: rgb(17 39 30 / 0.88);
+  --active-pill-bg: #eef8f3;
+  --active-pill-ink: #0d2018;
+
+  --glass-surface: rgb(14 33 26 / clamp(0.78, calc(var(--glass-opacity) + 0.24), 0.95));
+  --glass-surface-strong: rgb(11 27 21 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-navbar: rgb(11 27 21 / 0.84);
+  --glass-calm: rgb(13 31 24 / 0.68);
+  --glass-calm-hover: rgb(17 39 30 / 0.82);
+  --glass-liquid-focus: rgb(13 30 23 / 0.88);
+  --glass-reading: rgb(12 28 22 / 0.92);
+  --glass-sidebar: rgb(10 25 19 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-scrim: rgb(8 20 15 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
+  --glass-rim-top: rgb(209 250 229 / 0.14);
+  --glass-rim-bottom: rgb(0 12 8 / 0.3);
+
+  --accent-cobalt: #52b788;
+  --accent-teal: #52b788;
+  --focus-ring: #6ee7b7;
+
+  --welcome-veil: linear-gradient(180deg, rgb(8 20 15 / 0.56) 0%, rgb(8 20 15 / 0.72) 55%, rgb(8 20 15 / 0.86) 100%);
+  --preview-item-bg: rgb(18 42 33 / 0.78);
+  --preview-item-hover: rgb(24 54 42 / 0.92);
+  --preview-day-bg: rgb(18 42 33 / 0.6);
+  --preview-day-hover: rgb(26 58 45 / 0.86);
+}
+
+/* 3. Warm Sand (Cát Ấm) */
+:root[data-palette='sand'] {
+  --ink: #261b12;
+  --muted: #554030;
+  --line: rgb(66 44 24 / 0.16);
+  --line-strong: rgb(66 44 24 / 0.28);
+  --paper: #f7f1e8;
+  --soft: rgb(246 239 229 / 0.72);
+  --active-pill-bg: #2e1f14;
+  --active-pill-ink: #fffaf2;
+
+  --glass-surface: rgb(251 247 240 / clamp(0.6, calc(var(--glass-opacity) + 0.1), 0.82));
+  --glass-surface-strong: rgb(253 250 245 / clamp(0.72, calc(var(--glass-opacity) + 0.2), 0.9));
+  --glass-navbar: rgb(252 248 242 / 0.66);
+  --glass-calm: rgb(248 242 233 / 0.52);
+  --glass-calm-hover: rgb(252 248 241 / 0.72);
+  --glass-liquid-focus: rgb(253 249 243 / 0.76);
+  --glass-reading: rgb(253 250 245 / 0.9);
+  --glass-sidebar: rgb(246 239 229 / clamp(0.58, calc(var(--glass-opacity) + 0.08), 0.8));
+  --glass-scrim: rgb(232 220 204 / clamp(0.12, calc(var(--glass-opacity) * 0.3), 0.34));
+  --glass-rim-top: rgb(255 253 249 / 0.9);
+  --glass-rim-bottom: rgb(88 56 30 / 0.12);
+
+  --accent-cobalt: #9a5b32;
+  --accent-teal: #9a5b32;
+  --focus-ring: #9a5b32;
+
+  --welcome-veil: linear-gradient(180deg, rgb(236 226 212 / 0.14) 0%, rgb(228 215 198 / 0.24) 55%, rgb(216 200 180 / 0.34) 100%);
+}
+
+:root[data-theme='night'][data-palette='sand'] {
+  --ink: #faf3e8;
+  --muted: #dfd0be;
+  --line: rgb(244 224 198 / 0.22);
+  --line-strong: rgb(244 224 198 / 0.36);
+  --paper: #221a14;
+  --soft: rgb(38 29 22 / 0.88);
+  --active-pill-bg: #faf3e8;
+  --active-pill-ink: #1c140e;
+
+  --glass-surface: rgb(33 25 19 / clamp(0.8, calc(var(--glass-opacity) + 0.24), 0.95));
+  --glass-surface-strong: rgb(27 20 15 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-navbar: rgb(27 20 15 / 0.84);
+  --glass-calm: rgb(31 24 18 / 0.7);
+  --glass-calm-hover: rgb(42 32 24 / 0.84);
+  --glass-liquid-focus: rgb(30 23 17 / 0.89);
+  --glass-reading: rgb(28 21 16 / 0.93);
+  --glass-sidebar: rgb(25 19 14 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-scrim: rgb(20 15 11 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
+  --glass-rim-top: rgb(254 243 224 / 0.14);
+  --glass-rim-bottom: rgb(10 6 2 / 0.32);
+
+  --accent-cobalt: #e09f5a;
+  --accent-teal: #e09f5a;
+  --focus-ring: #f0b878;
+
+  --welcome-veil: linear-gradient(180deg, rgb(20 15 11 / 0.56) 0%, rgb(20 15 11 / 0.72) 55%, rgb(20 15 11 / 0.86) 100%);
+  --preview-item-bg: rgb(44 34 26 / 0.8);
+  --preview-item-hover: rgb(56 43 33 / 0.92);
+  --preview-day-bg: rgb(44 34 26 / 0.62);
+  --preview-day-hover: rgb(58 45 35 / 0.86);
+}
+
+/* 4. Twilight Lavender (Oải Hương) */
+:root[data-palette='lavender'] {
+  --ink: #1a1530;
+  --muted: #3e3563;
+  --line: rgb(46 34 96 / 0.16);
+  --line-strong: rgb(46 34 96 / 0.28);
+  --paper: #f2f0fa;
+  --soft: rgb(240 237 251 / 0.7);
+  --active-pill-bg: #231b42;
+  --active-pill-ink: #ffffff;
+
+  --glass-surface: rgb(246 244 253 / clamp(0.58, calc(var(--glass-opacity) + 0.08), 0.8));
+  --glass-surface-strong: rgb(250 248 254 / clamp(0.7, calc(var(--glass-opacity) + 0.18), 0.88));
+  --glass-navbar: rgb(248 246 254 / 0.64);
+  --glass-calm: rgb(242 239 252 / 0.48);
+  --glass-calm-hover: rgb(248 246 254 / 0.68);
+  --glass-liquid-focus: rgb(249 247 254 / 0.72);
+  --glass-reading: rgb(250 249 254 / 0.89);
+  --glass-sidebar: rgb(240 237 251 / clamp(0.56, calc(var(--glass-opacity) + 0.06), 0.78));
+  --glass-scrim: rgb(222 216 242 / clamp(0.12, calc(var(--glass-opacity) * 0.3), 0.34));
+  --glass-rim-top: rgb(255 255 255 / 0.88);
+  --glass-rim-bottom: rgb(58 40 120 / 0.12);
+
+  --accent-cobalt: #5b3df0;
+  --accent-teal: #5b3df0;
+  --focus-ring: #5b3df0;
+
+  --welcome-veil: linear-gradient(180deg, rgb(224 218 242 / 0.14) 0%, rgb(212 204 236 / 0.24) 55%, rgb(198 188 228 / 0.34) 100%);
+}
+
+:root[data-theme='night'][data-palette='lavender'] {
+  --ink: #f4f2ff;
+  --muted: #d2cbe9;
+  --line: rgb(218 210 255 / 0.22);
+  --line-strong: rgb(218 210 255 / 0.36);
+  --paper: #191631;
+  --soft: rgb(28 24 54 / 0.88);
+  --active-pill-bg: #f4f2ff;
+  --active-pill-ink: #15122b;
+
+  --glass-surface: rgb(24 20 46 / clamp(0.8, calc(var(--glass-opacity) + 0.24), 0.95));
+  --glass-surface-strong: rgb(19 16 38 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-navbar: rgb(19 16 38 / 0.84);
+  --glass-calm: rgb(23 19 44 / 0.7);
+  --glass-calm-hover: rgb(31 26 58 / 0.84);
+  --glass-liquid-focus: rgb(22 18 42 / 0.89);
+  --glass-reading: rgb(20 17 40 / 0.93);
+  --glass-sidebar: rgb(18 15 36 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-scrim: rgb(14 11 28 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
+  --glass-rim-top: rgb(232 226 255 / 0.14);
+  --glass-rim-bottom: rgb(6 4 16 / 0.32);
+
+  --accent-cobalt: #a78bfa;
+  --accent-teal: #a78bfa;
+  --focus-ring: #c4b5fd;
+
+  --welcome-veil: linear-gradient(180deg, rgb(14 11 28 / 0.56) 0%, rgb(14 11 28 / 0.72) 55%, rgb(14 11 28 / 0.86) 100%);
+  --preview-item-bg: rgb(33 28 62 / 0.8);
+  --preview-item-hover: rgb(42 36 78 / 0.92);
+  --preview-day-bg: rgb(33 28 62 / 0.62);
+  --preview-day-hover: rgb(45 38 82 / 0.86);
+}
+
+/* 5. Coral Dusk (San Hô) */
+:root[data-palette='coral'] {
+  --ink: #2b1615;
+  --muted: #5c3734;
+  --line: rgb(84 34 30 / 0.16);
+  --line-strong: rgb(84 34 30 / 0.28);
+  --paper: #faf0ed;
+  --soft: rgb(249 237 234 / 0.72);
+  --active-pill-bg: #361a18;
+  --active-pill-ink: #fff7f5;
+
+  --glass-surface: rgb(252 246 244 / clamp(0.6, calc(var(--glass-opacity) + 0.1), 0.82));
+  --glass-surface-strong: rgb(254 249 248 / clamp(0.72, calc(var(--glass-opacity) + 0.2), 0.9));
+  --glass-navbar: rgb(253 247 245 / 0.66);
+  --glass-calm: rgb(250 241 238 / 0.5);
+  --glass-calm-hover: rgb(253 247 245 / 0.7);
+  --glass-liquid-focus: rgb(254 249 247 / 0.74);
+  --glass-reading: rgb(254 250 249 / 0.9);
+  --glass-sidebar: rgb(249 238 235 / clamp(0.58, calc(var(--glass-opacity) + 0.08), 0.8));
+  --glass-scrim: rgb(238 218 213 / clamp(0.12, calc(var(--glass-opacity) * 0.3), 0.34));
+  --glass-rim-top: rgb(255 253 252 / 0.9);
+  --glass-rim-bottom: rgb(110 42 36 / 0.12);
+
+  --accent-cobalt: #b84839;
+  --accent-teal: #b84839;
+  --focus-ring: #b84839;
+
+  --welcome-veil: linear-gradient(180deg, rgb(240 222 216 / 0.14) 0%, rgb(232 210 205 / 0.24) 55%, rgb(218 194 190 / 0.34) 100%);
+}
+
+:root[data-theme='night'][data-palette='coral'] {
+  --ink: #fdf2f0;
+  --muted: #e6cbc7;
+  --line: rgb(252 214 208 / 0.22);
+  --line-strong: rgb(252 214 208 / 0.36);
+  --paper: #26171b;
+  --soft: rgb(42 25 30 / 0.88);
+  --active-pill-bg: #fdf2f0;
+  --active-pill-ink: #211316;
+
+  --glass-surface: rgb(37 22 26 / clamp(0.8, calc(var(--glass-opacity) + 0.24), 0.95));
+  --glass-surface-strong: rgb(30 17 21 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-navbar: rgb(30 17 21 / 0.84);
+  --glass-calm: rgb(35 21 25 / 0.7);
+  --glass-calm-hover: rgb(46 28 33 / 0.84);
+  --glass-liquid-focus: rgb(34 20 24 / 0.89);
+  --glass-reading: rgb(31 18 22 / 0.93);
+  --glass-sidebar: rgb(28 16 20 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-scrim: rgb(22 12 15 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
+  --glass-rim-top: rgb(254 226 226 / 0.14);
+  --glass-rim-bottom: rgb(14 4 8 / 0.32);
+
+  --accent-cobalt: #fb7185;
+  --accent-teal: #fb7185;
+  --focus-ring: #fda4af;
+
+  --welcome-veil: linear-gradient(180deg, rgb(22 12 15 / 0.56) 0%, rgb(22 12 15 / 0.72) 55%, rgb(22 12 15 / 0.86) 100%);
+  --preview-item-bg: rgb(50 30 36 / 0.8);
+  --preview-item-hover: rgb(64 38 46 / 0.92);
+  --preview-day-bg: rgb(50 30 36 / 0.62);
+  --preview-day-hover: rgb(66 40 48 / 0.86);
+}
+
+/* 6. Minimal Slate (Đá Slate) */
+:root[data-palette='mono'] {
+  --ink: #0f172a;
+  --muted: #334155;
+  --line: rgb(15 23 42 / 0.15);
+  --line-strong: rgb(15 23 42 / 0.27);
+  --paper: #f1f5f9;
+  --soft: rgb(241 245 249 / 0.72);
+  --active-pill-bg: #0f172a;
+  --active-pill-ink: #ffffff;
+
+  --glass-surface: rgb(248 250 252 / clamp(0.62, calc(var(--glass-opacity) + 0.1), 0.84));
+  --glass-surface-strong: rgb(252 253 254 / clamp(0.74, calc(var(--glass-opacity) + 0.2), 0.92));
+  --glass-navbar: rgb(250 252 254 / 0.68);
+  --glass-calm: rgb(243 246 250 / 0.52);
+  --glass-calm-hover: rgb(248 250 252 / 0.74);
+  --glass-liquid-focus: rgb(250 252 254 / 0.76);
+  --glass-reading: rgb(252 253 254 / 0.91);
+  --glass-sidebar: rgb(241 245 249 / clamp(0.6, calc(var(--glass-opacity) + 0.08), 0.82));
+  --glass-scrim: rgb(226 232 240 / clamp(0.12, calc(var(--glass-opacity) * 0.3), 0.34));
+  --glass-rim-top: rgb(255 255 255 / 0.92);
+  --glass-rim-bottom: rgb(15 23 42 / 0.11);
+
+  --accent-cobalt: #334155;
+  --accent-teal: #334155;
+  --focus-ring: #334155;
+
+  --welcome-veil: linear-gradient(180deg, rgb(226 232 240 / 0.14) 0%, rgb(214 222 232 / 0.24) 55%, rgb(200 210 222 / 0.34) 100%);
+}
+
+:root[data-theme='night'][data-palette='mono'] {
+  --ink: #f0f6fc;
+  --muted: #c2ccd6;
+  --line: rgb(240 246 252 / 0.2);
+  --line-strong: rgb(240 246 252 / 0.34);
+  --paper: #161b22;
+  --soft: rgb(26 32 40 / 0.88);
+  --active-pill-bg: #f0f6fc;
+  --active-pill-ink: #0d1117;
+
+  --glass-surface: rgb(22 27 34 / clamp(0.8, calc(var(--glass-opacity) + 0.24), 0.95));
+  --glass-surface-strong: rgb(18 22 28 / clamp(0.9, calc(var(--glass-opacity) + 0.34), 0.98));
+  --glass-navbar: rgb(18 22 28 / 0.86);
+  --glass-calm: rgb(21 26 33 / 0.72);
+  --glass-calm-hover: rgb(30 36 45 / 0.86);
+  --glass-liquid-focus: rgb(20 25 32 / 0.9);
+  --glass-reading: rgb(18 22 28 / 0.94);
+  --glass-sidebar: rgb(16 20 26 / clamp(0.86, calc(var(--glass-opacity) + 0.3), 0.97));
+  --glass-scrim: rgb(11 14 19 / clamp(0.42, calc(var(--glass-opacity) * 0.78), 0.78));
+  --glass-rim-top: rgb(240 246 252 / 0.14);
+  --glass-rim-bottom: rgb(0 0 0 / 0.34);
+
+  --accent-cobalt: #94a3b8;
+  --accent-teal: #cbd5e1;
+  --focus-ring: #cbd5e1;
+
+  --welcome-veil: linear-gradient(180deg, rgb(11 14 19 / 0.56) 0%, rgb(11 14 19 / 0.72) 55%, rgb(11 14 19 / 0.86) 100%);
+  --preview-item-bg: rgb(30 36 44 / 0.82);
+  --preview-item-hover: rgb(40 47 58 / 0.94);
+  --preview-day-bg: rgb(30 36 44 / 0.64);
+  --preview-day-hover: rgb(42 50 61 / 0.88);
+}
+
+/* =============================================================================
+   6 UNIFIED SINGLE-FONT TYPOGRAPHY PRESETS (100% Vietnamese-verified, incl. ₫)
+   Every preset sets --font-title, --font-body, and --font-sans to ONE family.
+   ============================================================================= */
+:root[data-font='jakarta'] {
+  --font-title: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font='be-vietnam'] {
+  --font-title: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font='source-serif'] {
+  --font-title: 'Source Serif 4', 'Sitka Text', 'Palatino Linotype', 'Cambria', Georgia, serif;
+  --font-body: 'Source Serif 4', 'Sitka Text', 'Palatino Linotype', 'Cambria', Georgia, serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font='noto-serif'] {
+  --font-title: 'Noto Serif', 'Cambria', 'Palatino Linotype', 'Times New Roman', serif;
+  --font-body: 'Noto Serif', 'Cambria', 'Palatino Linotype', 'Times New Roman', serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font='nunito'] {
+  --font-title: 'Nunito', 'Candara', 'Corbel', 'Segoe UI', sans-serif;
+  --font-body: 'Nunito', 'Candara', 'Corbel', 'Segoe UI', sans-serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font='jetbrains-mono'] {
+  --font-title: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+  --font-body: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+  --font-sans: var(--font-body);
+}
+
+html[data-font] {
+  font-size-adjust: from-font;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent-teal) 26%, transparent);
+  color: var(--ink);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 *,
@@ -341,8 +735,8 @@ textarea::placeholder {
 }
 
 .tide-preview-item {
-  background: rgb(255 255 255 / 0.78);
-  border: 1px solid rgb(14 38 54 / 0.11);
+  background: var(--preview-item-bg);
+  border: 1px solid var(--line);
   transition:
     background-color var(--motion-fast) ease,
     border-color var(--motion-fast) ease,
@@ -350,36 +744,26 @@ textarea::placeholder {
 }
 
 button.tide-preview-item:hover {
-  background: rgb(255 255 255 / 0.94);
-  border-color: rgb(14 116 144 / 0.3);
+  background: var(--preview-item-hover);
+  border-color: var(--line-strong);
 }
 
 button.tide-preview-item:active {
   transform: scale(0.992);
 }
 
-:root[data-theme='night'] .tide-preview-item {
-  background: rgb(15 34 54 / 0.76);
-  border-color: rgb(206 232 246 / 0.14);
-}
-
-:root[data-theme='night'] button.tide-preview-item:hover {
-  background: rgb(20 44 68 / 0.9);
-  border-color: rgb(94 234 212 / 0.34);
-}
-
 /* 7-day week, branch & fund selector cells: crisp instant active ink/fill (zero mid-fade flash) + non-color indicator */
 .tide-week-day {
   position: relative;
-  background-color: rgb(255 255 255 / 0.56);
-  border: 1px solid rgb(14 38 54 / 0.1);
+  background-color: var(--preview-day-bg);
+  border: 1px solid var(--line);
   color: var(--ink);
   transition: border-color var(--motion-fast) ease;
 }
 
 .tide-week-day:not([aria-selected='true']):hover {
-  background-color: rgb(255 255 255 / 0.88);
-  border-color: rgb(14 38 54 / 0.24);
+  background-color: var(--preview-day-hover);
+  border-color: var(--line-strong);
 }
 
 .tide-week-day[aria-selected='true'] {
@@ -396,22 +780,6 @@ button.tide-preview-item:active {
   border-radius: 9999px;
   opacity: 0.7;
   pointer-events: none;
-}
-
-:root[data-theme='night'] .tide-week-day {
-  background-color: rgb(15 34 54 / 0.58);
-  border-color: rgb(206 232 246 / 0.14);
-}
-
-:root[data-theme='night'] .tide-week-day:not([aria-selected='true']):hover {
-  background-color: rgb(22 46 72 / 0.84);
-  border-color: rgb(206 232 246 / 0.3);
-}
-
-:root[data-theme='night'] .tide-week-day[aria-selected='true'] {
-  background-color: var(--active-pill-bg);
-  color: var(--active-pill-ink);
-  border-color: transparent;
 }
 
 @media (forced-colors: active) {
@@ -495,20 +863,12 @@ button.tide-preview-item:active {
   background: rgb(11 26 42 / 0.9);
 }
 
-/* High-legibility floating popovers, dropdown menus, toasts & drawers — NEVER bleed through underlying UI */
+/* High-legibility floating popovers, dropdown menus, toasts & drawers — palette-aware & NEVER bleed through */
 .glass-popover {
-  background: rgb(242 248 251 / 0.90);
+  background: var(--glass-reading);
   backdrop-filter: blur(22px) saturate(175%);
   -webkit-backdrop-filter: blur(22px) saturate(175%);
   border: 1px solid var(--line-strong);
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim-top),
-    var(--shadow-modal);
-}
-
-:root[data-theme='night'] .glass-popover {
-  background: rgb(11 26 42 / 0.95);
-  border-color: rgb(186 230 253 / 0.24);
   box-shadow:
     inset 0 1px 0 var(--glass-rim-top),
     var(--shadow-modal);
@@ -525,20 +885,8 @@ button.tide-preview-item:active {
   .tide-preview-card,
   .glass-sidebar,
   .glass-popover {
-    background: #edf4f8;
-    border-color: rgb(14 38 54 / 0.22);
-  }
-  :root[data-theme='night'] .glass-panel,
-  :root[data-theme='night'] .glass-panel-strong,
-  :root[data-theme='night'] .glass-navbar,
-  :root[data-theme='night'] .glass-calm-card,
-  :root[data-theme='night'] .glass-liquid-focus,
-  :root[data-theme='night'] .glass-reading-surface,
-  :root[data-theme='night'] .tide-preview-card,
-  :root[data-theme='night'] .glass-sidebar,
-  :root[data-theme='night'] .glass-popover {
-    background: #0f2336;
-    border-color: rgb(206 232 246 / 0.28);
+    background: var(--paper);
+    border-color: var(--line-strong);
   }
 }
 

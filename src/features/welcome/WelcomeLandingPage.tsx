@@ -20,6 +20,7 @@ import {
   Moon,
   NotebookPen,
   Orbit,
+  Palette,
   Pause,
   Play,
   ShieldCheck,
@@ -33,6 +34,7 @@ import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { TideLogo } from '../../components/ui/TideLogo';
 import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { isCloudConfigured } from '../../lib/supabase';
+import { preloadAllTideFonts, TIDE_FONTS, TIDE_PALETTES } from '../../lib/theme';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import {
@@ -77,8 +79,39 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
   const { lang, pick } = useI18n();
   const theme = useUiStore((s) => s.theme);
   const toggleTheme = useUiStore((s) => s.toggleTheme);
+  const colorPalette = useUiStore((s) => s.colorPalette);
+  const setColorPalette = useUiStore((s) => s.setColorPalette);
+  const fontFamily = useUiStore((s) => s.fontFamily);
+  const setFontFamily = useUiStore((s) => s.setFontFamily);
   const oceanNight = theme === 'night';
   const authRequired = isCloudConfigured();
+
+  const [styleMenuOpen, setStyleMenuOpen] = useState<boolean>(false);
+  const styleMenuPresence = useAnimatedPresence(styleMenuOpen, 150);
+  const styleMenuRef = useRef<HTMLDivElement>(null);
+  const styleTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!styleMenuOpen) return;
+    preloadAllTideFonts();
+    const onDown = (e: MouseEvent) => {
+      if (styleMenuRef.current && !styleMenuRef.current.contains(e.target as Node)) {
+        setStyleMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStyleMenuOpen(false);
+        styleTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [styleMenuOpen]);
 
   const [prefersReduced, setPrefersReduced] = useState<boolean>(readReducedMotion);
   const [oceanPaused, setOceanPaused] = useState<boolean>(readInitialMotionPaused);
@@ -626,22 +659,18 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
         {pick('Bỏ qua đến nội dung chính', 'Skip to main content')}
       </a>
 
-      {/* Layer 1: Living Ocean Background (calibrated soft coastal veil so Biển Sáng never washes out) */}
+      {/* Layer 1: Living Ocean Background (palette-adaptive coastal veil so every theme stays crisp) */}
       <div className="fixed inset-0 -z-20 pointer-events-none" aria-hidden="true">
         <OceanCanvas night={oceanNight} motionEnabled={motionActive} dprCap={1.5} variant="background" />
         <div
           className="absolute inset-0 transition-colors duration-300"
-          style={{
-            background: oceanNight
-              ? 'linear-gradient(180deg, rgb(7 18 30 / 0.56) 0%, rgb(7 18 30 / 0.72) 55%, rgb(7 18 30 / 0.86) 100%)'
-              : 'linear-gradient(180deg, rgb(212 228 237 / 0.14) 0%, rgb(202 221 232 / 0.24) 55%, rgb(192 214 227 / 0.34) 100%)',
-          }}
+          style={{ background: 'var(--welcome-veil)' }}
         />
       </div>
 
       {/* Pronounced Liquid Glass Floating Navbar */}
       <header ref={headerRef} className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
-        <div className="max-w-[1120px] mx-auto rounded-full glass-navbar px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+        <div className="relative max-w-[1120px] mx-auto rounded-full glass-navbar px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2">
           <a
             href="/welcome"
             onClick={(e) => handleAnchorClick(e, '')}
@@ -667,6 +696,96 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LanguageToggle size="sm" />
+
+            {/* Compact Palette & Typography Quick Switcher (anchored to navbar right edge so mobile 390px never clips) */}
+            <div ref={styleMenuRef}>
+              <button
+                ref={styleTriggerRef}
+                type="button"
+                onClick={() => setStyleMenuOpen((v) => !v)}
+                aria-expanded={styleMenuOpen}
+                aria-haspopup="dialog"
+                aria-label={pick('Đổi bảng màu và phông chữ', 'Customize color palette and font')}
+                title={pick('Màu & Phông chữ', 'Colors & Fonts')}
+                className="w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer hover:bg-black/6 dark:hover:bg-white/10 active:scale-95 transition-all"
+                style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+              >
+                <Palette className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              {styleMenuPresence.mounted && (
+                <div
+                  role="dialog"
+                  aria-label={pick('Tùy chỉnh màu giao diện và phông chữ', 'Customize UI colors and typography')}
+                  data-closing={styleMenuPresence.closing ? 'true' : undefined}
+                  className="absolute right-0 top-full mt-2.5 w-[min(352px,calc(100vw-24px))] rounded-2xl glass-popover p-3.5 space-y-3.5 shadow-xl z-50 tide-pop-in"
+                >
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.09em] opacity-70 mb-2">
+                      {pick('Bảng màu giao diện', 'Color Palette')}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {TIDE_PALETTES.map((pal) => {
+                        const active = colorPalette === pal.id;
+                        return (
+                          <button
+                            key={pal.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setColorPalette(pal.id)}
+                            className="px-2.5 py-1.5 rounded-xl border text-left text-[12px] font-semibold cursor-pointer flex items-center justify-between gap-1.5"
+                            style={{
+                              backgroundColor: active ? 'var(--active-pill-bg)' : 'var(--soft)',
+                              color: active ? 'var(--active-pill-ink)' : 'var(--ink)',
+                              borderColor: active ? 'transparent' : 'var(--line)',
+                            }}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className="w-3 h-3 rounded-full shrink-0 border border-white/50"
+                                style={{ backgroundColor: pal.swatch, forcedColorAdjust: 'none' }}
+                              />
+                              <span className="truncate">{pick(pal.labelVi, pal.labelEn)}</span>
+                            </span>
+                            {active && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t" style={{ borderColor: 'var(--line)' }}>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.09em] opacity-70 mb-2">
+                      {pick('Phông chữ toàn trang', 'Typography')}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {TIDE_FONTS.map((font) => {
+                        const active = fontFamily === font.id;
+                        return (
+                          <button
+                            key={font.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setFontFamily(font.id)}
+                            className="px-2.5 py-1.5 rounded-xl border text-left text-[12px] font-semibold cursor-pointer flex items-center justify-between gap-1.5"
+                            style={{
+                              backgroundColor: active ? 'var(--active-pill-bg)' : 'var(--soft)',
+                              color: active ? 'var(--active-pill-ink)' : 'var(--ink)',
+                              borderColor: active ? 'transparent' : 'var(--line)',
+                              fontFamily: font.cssStack,
+                            }}
+                          >
+                            <span className="truncate">Aa {pick(font.labelVi, font.labelEn)}</span>
+                            {active && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

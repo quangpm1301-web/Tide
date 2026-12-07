@@ -55,6 +55,8 @@ const backupPreferencesSchema = z.object({
   glassBlur: z.number().int().min(0).max(24),
   glassStyle: z.enum(['frosted', 'liquid']).optional(),
   liquidRefraction: z.number().int().min(0).max(100).optional(),
+  colorPalette: z.enum(['ocean', 'forest', 'sand', 'lavender', 'coral', 'mono']).optional(),
+  fontFamily: z.enum(['jakarta', 'be-vietnam', 'source-serif', 'noto-serif', 'nunito', 'jetbrains-mono']).optional(),
   completedDisplay: z.enum(['hide', 'strike', 'flexible']),
   excludedReportIds: z.array(z.string()),
 });

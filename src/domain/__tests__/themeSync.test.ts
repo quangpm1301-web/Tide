@@ -1,24 +1,56 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  applyFontToDocument,
+  applyPaletteToDocument,
   applyThemeToDocument,
+  ensureFontStylesheet,
+  persistFont,
+  persistPalette,
   persistTheme,
+  readStoredFont,
+  readStoredPalette,
   readStoredTheme,
+  resolveInitialFont,
+  resolveInitialPalette,
   resolveInitialTheme,
+  TIDE_FONTS,
+  TIDE_PALETTES,
 } from '../../lib/theme';
 import { useUiStore } from '../../store/uiStore';
 
-function mockWindowAndDocument(options: { stored?: string | null; prefersDark?: boolean; domAttr?: string | null }) {
+function mockWindowAndDocument(options: {
+  stored?: string | null;
+  storedPalette?: string | null;
+  storedFont?: string | null;
+  prefersDark?: boolean;
+  domAttr?: string | null;
+  domPalette?: string | null;
+  domFont?: string | null;
+}) {
   const storage = new Map<string, string>();
   if (options.stored != null) {
     storage.set('tide_theme', options.stored);
+  }
+  if (options.storedPalette != null) {
+    storage.set('tide_palette', options.storedPalette);
+  }
+  if (options.storedFont != null) {
+    storage.set('tide_font', options.storedFont);
   }
 
   const attrs = new Map<string, string>();
   if (options.domAttr != null) {
     attrs.set('data-theme', options.domAttr);
   }
+  if (options.domPalette != null) {
+    attrs.set('data-palette', options.domPalette);
+  }
+  if (options.domFont != null) {
+    attrs.set('data-font', options.domFont);
+  }
 
   const metas = new Map<string, { name: string; content: string }>();
+  const fontLinks = new Map<string, { rel: string; href: string; fontId: string }>();
 
   const mockDocument = {
     documentElement: {
@@ -28,15 +60,34 @@ function mockWindowAndDocument(options: { stored?: string | null; prefersDark?: 
       },
     },
     head: {
-      appendChild: (el: { name: string; content: string }) => {
-        metas.set(el.name, el);
+      appendChild: (el: Record<string, string>) => {
+        if (el.name) {
+          metas.set(el.name, el as { name: string; content: string });
+        } else if (el.fontId) {
+          fontLinks.set(el.fontId, el as { rel: string; href: string; fontId: string });
+        }
         return el;
       },
     },
-    createElement: () => ({ name: '', content: '' }),
+    createElement: (tag: string) => {
+      if (tag === 'link') {
+        const el: Record<string, unknown> = {
+          rel: '',
+          href: '',
+          fontId: '',
+          setAttribute: (k: string, v: string) => {
+            if (k === 'data-tide-font-link') el.fontId = v;
+          },
+        };
+        return el;
+      }
+      return { name: '', content: '' };
+    },
     querySelector: (sel: string) => {
       if (sel.includes('color-scheme')) return metas.get('color-scheme') ?? null;
       if (sel.includes('theme-color')) return metas.get('theme-color') ?? null;
+      const fontMatch = sel.match(/data-tide-font-link="([^"]+)"/);
+      if (fontMatch) return fontLinks.get(fontMatch[1]!) ?? null;
       return null;
     },
   };
@@ -59,7 +110,7 @@ function mockWindowAndDocument(options: { stored?: string | null; prefersDark?: 
   vi.stubGlobal('window', mockWindow);
   vi.stubGlobal('document', mockDocument);
 
-  return { storage, attrs, metas };
+  return { storage, attrs, metas, fontLinks };
 }
 
 describe('Unified Theme Sync (Welcome -> Loading -> Workspace)', () => {
@@ -129,5 +180,65 @@ describe('Unified Theme Sync (Welcome -> Loading -> Workspace)', () => {
     expect(useUiStore.getState().theme).toBe('light');
     expect(storage.get('tide_theme')).toBe('light');
     expect(attrs.get('data-theme')).toBe('light');
+  });
+
+  it('defaults to ocean palette and jakarta font when nothing is stored or invalid', () => {
+    mockWindowAndDocument({ storedPalette: 'invalid-color', storedFont: 'comic-sans' });
+    expect(readStoredPalette()).toBeNull();
+    expect(readStoredFont()).toBeNull();
+    expect(resolveInitialPalette()).toBe('ocean');
+    expect(resolveInitialFont()).toBe('jakarta');
+  });
+
+  it('persists all 6 color palettes and updates data-palette + theme-color meta synchronously', () => {
+    const { storage, attrs, metas } = mockWindowAndDocument({ stored: 'light' });
+    persistTheme('light');
+    for (const pal of TIDE_PALETTES) {
+      persistPalette(pal.id);
+      expect(storage.get('tide_palette')).toBe(pal.id);
+      expect(attrs.get('data-palette')).toBe(pal.id);
+      expect(metas.get('theme-color')?.content).toBe(pal.lightThemeColor);
+    }
+
+    persistTheme('night');
+    applyPaletteToDocument('forest', 'night');
+    expect(metas.get('theme-color')?.content).toBe('#0b1914');
+  });
+
+  it('persists all 6 unified Vietnamese fonts and injects Google Fonts stylesheet on demand once', () => {
+    const { storage, attrs, fontLinks } = mockWindowAndDocument({});
+    expect(TIDE_FONTS).toHaveLength(6);
+
+    persistFont('jakarta');
+    expect(attrs.get('data-font')).toBe('jakarta');
+    expect(fontLinks.size).toBe(0);
+
+    persistFont('source-serif');
+    expect(storage.get('tide_font')).toBe('source-serif');
+    expect(attrs.get('data-font')).toBe('source-serif');
+    expect(fontLinks.has('source-serif')).toBe(true);
+
+    // Calling again should be idempotent (no duplicate <link>)
+    ensureFontStylesheet('source-serif');
+    applyFontToDocument('jetbrains-mono');
+    expect(fontLinks.has('jetbrains-mono')).toBe(true);
+    expect(fontLinks.size).toBe(2);
+  });
+
+  it('useUiStore.setColorPalette and setFontFamily synchronize store, DOM, and localStorage', () => {
+    const { storage, attrs } = mockWindowAndDocument({});
+    useUiStore.getState().setColorPalette('sand');
+    expect(useUiStore.getState().colorPalette).toBe('sand');
+    expect(storage.get('tide_palette')).toBe('sand');
+    expect(attrs.get('data-palette')).toBe('sand');
+
+    useUiStore.getState().setFontFamily('nunito');
+    expect(useUiStore.getState().fontFamily).toBe('nunito');
+    expect(storage.get('tide_font')).toBe('nunito');
+    expect(attrs.get('data-font')).toBe('nunito');
+
+    // Reset back to defaults for clean test isolation
+    useUiStore.getState().setColorPalette('ocean', { persist: false });
+    useUiStore.getState().setFontFamily('jakarta', { persist: false });
   });
 });

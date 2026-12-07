@@ -1,3 +1,5 @@
+import type { TideFont, TidePalette } from '../lib/theme';
+
 export type WorkItemKind = 'task' | 'reminder';
 export type CompletedDisplayMode = 'hide' | 'strike' | 'flexible';
 export type BackgroundMode = 'ocean' | 'gradient' | 'image';
@@ -43,6 +45,8 @@ export interface AccountPreferences {
   glassBlur: number; // 0..24
   glassStyle?: GlassStyle; // 'frosted' | 'liquid' (defaults to 'frosted')
   liquidRefraction?: number; // 0..100 (defaults to 68)
+  colorPalette?: TidePalette; // defaults to 'ocean'
+  fontFamily?: TideFont; // defaults to 'jakarta'
   completedDisplay: CompletedDisplayMode;
   excludedReportIds: string[];
 }
@@ -280,6 +284,8 @@ export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
   glassBlur: 10,
   glassStyle: 'frosted',
   liquidRefraction: 68,
+  colorPalette: 'ocean',
+  fontFamily: 'jakarta',
   completedDisplay: 'strike',
   excludedReportIds: [],
 };

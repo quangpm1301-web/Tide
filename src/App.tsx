@@ -9,7 +9,13 @@ import { SupabaseSyncTransport } from './lib/syncTransport';
 import { runPlannerSyncCycle } from './lib/syncEngine';
 import { inspectGuestPlannerData, type GuestPlannerSummary } from './lib/guestImport';
 import { consumeReturnToRelaxSpotifyFlag } from './lib/spotifyAuth';
-import { readStoredTheme } from './lib/theme';
+import {
+  isValidTideFont,
+  isValidTidePalette,
+  readStoredFont,
+  readStoredPalette,
+  readStoredTheme,
+} from './lib/theme';
 import { useUiStore } from './store/uiStore';
 import { useI18n } from './lib/i18n';
 import { useAnimatedPresence } from './lib/useAnimatedPresence';
@@ -89,7 +95,18 @@ export function App({
   const db = useMemo(() => getActiveDb(userId ?? 'guest'), [userId]);
   const [ready, setReady] = useState(false);
   const readyNotifiedRef = useRef(false);
-  const { activeSection, setActiveSection, syncSectionFromLocation, notice, clearNotice, showNotice, toggleCommand, theme: uiTheme } = useUiStore();
+  const {
+    activeSection,
+    setActiveSection,
+    syncSectionFromLocation,
+    notice,
+    clearNotice,
+    showNotice,
+    toggleCommand,
+    theme: uiTheme,
+    colorPalette: uiPalette,
+    fontFamily: uiFont,
+  } = useUiStore();
   const { lang, pick } = useI18n();
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
@@ -206,15 +223,41 @@ export function App({
         throw new Error('Mô phỏng lỗi khởi tạo kho dữ liệu cục bộ.');
       }
       await ensureWorkspaceDefaults(db);
-      // Reconcile active device theme into Dexie BEFORE first workspace paint so Welcome -> Loading -> Workspace -> Welcome NEVER flips unexpectedly!
-      const activeTheme = readStoredTheme() ?? useUiStore.getState().theme;
+      // Reconcile active device theme, palette & font with Dexie BEFORE first workspace paint so Welcome -> Loading -> Workspace -> Welcome NEVER flips unexpectedly!
+      const storedTheme = readStoredTheme();
+      const storedPalette = readStoredPalette();
+      const storedFont = readStoredFont();
+      const activeTheme = storedTheme ?? useUiStore.getState().theme;
       const meta = await db.accountMeta.get('account');
       if (meta) {
         const expectedNight = activeTheme === 'night';
-        if (meta.preferences.oceanNight !== expectedNight) {
+        let nextPalette = storedPalette;
+        if (!nextPalette && isValidTidePalette(meta.preferences.colorPalette)) {
+          useUiStore.getState().setColorPalette(meta.preferences.colorPalette, { persist: false });
+          nextPalette = meta.preferences.colorPalette;
+        }
+        const resolvedPalette = nextPalette ?? useUiStore.getState().colorPalette;
+
+        let nextFont = storedFont;
+        if (!nextFont && isValidTideFont(meta.preferences.fontFamily)) {
+          useUiStore.getState().setFontFamily(meta.preferences.fontFamily, { persist: false });
+          nextFont = meta.preferences.fontFamily;
+        }
+        const resolvedFont = nextFont ?? useUiStore.getState().fontFamily;
+
+        if (
+          meta.preferences.oceanNight !== expectedNight ||
+          meta.preferences.colorPalette !== resolvedPalette ||
+          meta.preferences.fontFamily !== resolvedFont
+        ) {
           await db.accountMeta.put({
             ...meta,
-            preferences: { ...meta.preferences, oceanNight: expectedNight },
+            preferences: {
+              ...meta.preferences,
+              oceanNight: expectedNight,
+              colorPalette: resolvedPalette,
+              fontFamily: resolvedFont,
+            },
             updatedAt: new Date().toISOString(),
           });
         }
@@ -370,8 +413,13 @@ export function App({
 
   const rawPreferences = accountMeta?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
   const preferences = useMemo(
-    () => ({ ...rawPreferences, oceanNight: uiTheme === 'night' }),
-    [rawPreferences, uiTheme]
+    () => ({
+      ...rawPreferences,
+      oceanNight: uiTheme === 'night',
+      colorPalette: uiPalette,
+      fontFamily: uiFont,
+    }),
+    [rawPreferences, uiTheme, uiPalette, uiFont]
   );
   const device = deviceSettings ?? DEFAULT_DEVICE_SETTINGS;
 

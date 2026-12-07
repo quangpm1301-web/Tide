@@ -1,6 +1,19 @@
 import { create } from 'zustand';
 import { persistLanguage, readStoredLanguage, type TideLang } from '../lib/i18n';
-import { applyThemeToDocument, persistTheme, resolveInitialTheme, type TideTheme } from '../lib/theme';
+import {
+  applyFontToDocument,
+  applyPaletteToDocument,
+  applyThemeToDocument,
+  persistFont,
+  persistPalette,
+  persistTheme,
+  resolveInitialFont,
+  resolveInitialPalette,
+  resolveInitialTheme,
+  type TideFont,
+  type TidePalette,
+  type TideTheme,
+} from '../lib/theme';
 import type { UndoSnapshot, WorkItemKind } from '../types/models';
 
 export type NavSection = 'planner' | 'trash' | 'quick-notes' | 'projects' | 'relax' | 'finance';
@@ -78,6 +91,8 @@ interface UiState {
   commandOpen: boolean;
   language: TideLang;
   theme: TideTheme;
+  colorPalette: TidePalette;
+  fontFamily: TideFont;
   reviewModalOpen: boolean;
   workItemModal: WorkItemModalState;
   activeUndo: UndoSnapshot | null;
@@ -104,6 +119,8 @@ interface UiState {
   setLanguage: (lang: TideLang) => void;
   setTheme: (theme: TideTheme, opts?: { persist?: boolean }) => void;
   toggleTheme: () => TideTheme;
+  setColorPalette: (palette: TidePalette, opts?: { persist?: boolean }) => void;
+  setFontFamily: (font: TideFont, opts?: { persist?: boolean }) => void;
   openReviewModal: () => void;
   closeReviewModal: () => void;
   openWorkItemModal: (opts: Partial<Omit<WorkItemModalState, 'open'>>) => void;
@@ -131,6 +148,8 @@ export const useUiStore = create<UiState>((set) => ({
   commandOpen: false,
   language: readStoredLanguage(),
   theme: resolveInitialTheme(),
+  colorPalette: resolveInitialPalette(),
+  fontFamily: resolveInitialFont(),
   reviewModalOpen: false,
   workItemModal: {
     open: false,
@@ -205,6 +224,22 @@ export const useUiStore = create<UiState>((set) => ({
       return { theme: next };
     });
     return next;
+  },
+  setColorPalette: (colorPalette, opts) => {
+    if (opts?.persist === false) {
+      applyPaletteToDocument(colorPalette);
+    } else {
+      persistPalette(colorPalette);
+    }
+    set({ colorPalette });
+  },
+  setFontFamily: (fontFamily, opts) => {
+    if (opts?.persist === false) {
+      applyFontToDocument(fontFamily);
+    } else {
+      persistFont(fontFamily);
+    }
+    set({ fontFamily });
   },
   openReviewModal: () => set({ reviewModalOpen: true }),
   closeReviewModal: () => set({ reviewModalOpen: false }),

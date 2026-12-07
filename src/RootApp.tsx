@@ -16,7 +16,14 @@ import {
 } from './lib/authFlow';
 import { useI18n } from './lib/i18n';
 import { getSupabaseClient, signOutCloud } from './lib/supabase';
-import { applyThemeToDocument, readStoredTheme } from './lib/theme';
+import {
+  applyFontToDocument,
+  applyPaletteToDocument,
+  applyThemeToDocument,
+  isValidTideFont,
+  isValidTidePalette,
+  readStoredTheme,
+} from './lib/theme';
 import { useUiStore } from './store/uiStore';
 
 // Both routes are code-split so `/welcome` stays public & lightweight
@@ -65,11 +72,23 @@ export function RootApp() {
   const { lang } = useI18n();
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
+  const colorPalette = useUiStore((s) => s.colorPalette);
+  const setColorPalette = useUiStore((s) => s.setColorPalette);
+  const fontFamily = useUiStore((s) => s.fontFamily);
+  const setFontFamily = useUiStore((s) => s.setFontFamily);
 
-  // Keep DOM <html data-theme> + <meta name="color-scheme"> + document title & lang synced across Welcome, Loading, and Workspace
+  // Keep DOM <html data-theme data-palette data-font> + <meta name="color-scheme"> + document title & lang synced across Welcome, Loading, and Workspace
   useEffect(() => {
-    applyThemeToDocument(theme);
-  }, [theme]);
+    applyThemeToDocument(theme, colorPalette);
+  }, [theme, colorPalette]);
+
+  useEffect(() => {
+    applyPaletteToDocument(colorPalette, theme);
+  }, [colorPalette, theme]);
+
+  useEffect(() => {
+    applyFontToDocument(fontFamily);
+  }, [fontFamily]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -83,6 +102,10 @@ export function RootApp() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'tide_theme' && (e.newValue === 'light' || e.newValue === 'night')) {
         setTheme(e.newValue, { persist: false });
+      } else if (e.key === 'tide_palette' && isValidTidePalette(e.newValue)) {
+        setColorPalette(e.newValue, { persist: false });
+      } else if (e.key === 'tide_font' && isValidTideFont(e.newValue)) {
+        setFontFamily(e.newValue, { persist: false });
       }
     };
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -98,7 +121,7 @@ export function RootApp() {
       window.removeEventListener('storage', onStorage);
       mq?.removeEventListener('change', onOsChange);
     };
-  }, [setTheme]);
+  }, [setTheme, setColorPalette, setFontFamily]);
   const [authState, setAuthState] = useState<OpeningAuthState>('checking');
   const [session, setSession] = useState<Session | null>(null);
   const [recoveryPending, setRecoveryPending] = useState<boolean>(() =>

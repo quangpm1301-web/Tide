@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, Camera, Download, FileSpreadsheet, HardDrive, ImagePlus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Camera, Check, Download, FileSpreadsheet, HardDrive, ImagePlus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import {
   analyzeBackupImport,
@@ -18,6 +18,7 @@ import {
 import { removeLocalAvatar, removeLocalWallpaper, saveLocalAvatar, saveLocalWallpaper } from '../../lib/wallpaperStore';
 import { handleTabListKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
+import { preloadAllTideFonts, TIDE_FONTS, TIDE_PALETTES } from '../../lib/theme';
 import { useUiStore } from '../../store/uiStore';
 import type {
   AccountPreferences,
@@ -196,6 +197,7 @@ export function SettingsModal({
       setImportPreview(null);
       setImportError(null);
       setWallpaperError(null);
+      preloadAllTideFonts();
     }
   }, [settingsOpen, settingsInitialTab]);
 
@@ -224,6 +226,12 @@ export function SettingsModal({
   const updatePreferences = async (patch: Partial<AccountPreferences>) => {
     if (typeof patch.oceanNight === 'boolean') {
       useUiStore.getState().setTheme(patch.oceanNight ? 'night' : 'light');
+    }
+    if (patch.colorPalette) {
+      useUiStore.getState().setColorPalette(patch.colorPalette);
+    }
+    if (patch.fontFamily) {
+      useUiStore.getState().setFontFamily(patch.fontFamily);
     }
     const meta = await db.accountMeta.get('account');
     if (!meta) return;
@@ -573,6 +581,87 @@ export function SettingsModal({
               </div>
             </div>
             <LanguageToggle size="md" />
+          </div>
+
+          {/* UI Color Palette Picker (6 curated Day & Night palettes) */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2">
+              {pick('Bảng màu giao diện (Sáng & Tối)', 'Interface Color Palette (Day & Night)')}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {TIDE_PALETTES.map((pal) => {
+                const active = (preferences.colorPalette ?? 'ocean') === pal.id;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void updatePreferences({ colorPalette: pal.id })}
+                    className="px-3 py-2.5 rounded-2xl border text-left cursor-pointer flex items-center justify-between gap-2"
+                    style={{
+                      backgroundColor: active ? 'var(--active-pill-bg)' : 'var(--soft)',
+                      color: active ? 'var(--active-pill-ink)' : 'var(--ink)',
+                      borderColor: active ? 'transparent' : 'var(--line-strong)',
+                    }}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="w-4 h-4 rounded-full shrink-0 border border-white/50 shadow-sm"
+                        style={{ backgroundColor: pal.swatch, forcedColorAdjust: 'none' }}
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-[13px] leading-tight truncate">
+                          {pick(pal.labelVi, pal.labelEn)}
+                        </span>
+                        <span className="block text-[11px] opacity-75 leading-tight mt-0.5 truncate">
+                          {pick(pal.tagVi, pal.tagEn)}
+                        </span>
+                      </span>
+                    </span>
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Unified Single-Font Typography Picker (6 Vietnamese-verified Google Fonts) */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-65 mb-2">
+              {pick('Phông chữ toàn trang (100% đồng nhất)', 'Site-Wide Typography (Single Unified Font)')}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {TIDE_FONTS.map((font) => {
+                const active = (preferences.fontFamily ?? 'jakarta') === font.id;
+                return (
+                  <button
+                    key={font.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void updatePreferences({ fontFamily: font.id })}
+                    className="px-3 py-2.5 rounded-2xl border text-left cursor-pointer space-y-0.5"
+                    style={{
+                      backgroundColor: active ? 'var(--active-pill-bg)' : 'var(--soft)',
+                      color: active ? 'var(--active-pill-ink)' : 'var(--ink)',
+                      borderColor: active ? 'transparent' : 'var(--line-strong)',
+                      fontFamily: font.cssStack,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-bold text-[13.5px] leading-tight truncate">
+                        Aa {pick(font.labelVi, font.labelEn)}
+                      </span>
+                      {active && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                    </div>
+                    <div className="text-[11px] opacity-75 truncate">{font.familyName}</div>
+                    <div className="text-[11px] opacity-80 truncate">
+                      {pick('Kế hoạch · 16.030.000 ₫', 'Planner · 16.030.000 ₫')}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Account-scoped background mode */}
