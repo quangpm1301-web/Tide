@@ -2026,4 +2026,113 @@ select:not(.tide-bare-input):focus-visible {
   animation: none !important;
 }
 
+/* Clean expanding Quick Search pill: icon-only circle by default, glides into search bar on hover/focus */
+.tide-search-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: 2.375rem;
+  block-size: 2.375rem;
+  padding: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--glass-surface);
+  backdrop-filter: blur(var(--glass-blur)) saturate(155%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(155%);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    0 6px 18px rgb(12 36 52 / 0.06);
+  transition:
+    inline-size 260ms var(--ease-tide),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    scale 140ms ease-out;
+}
+
+.tide-search-pill:is(:hover, :focus-visible) {
+  inline-size: 13.5rem;
+  color: var(--ink);
+  background: var(--glass-surface-strong);
+  border-color: var(--line-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    0 10px 26px rgb(12 36 52 / 0.11);
+}
+
+.tide-search-pill:active {
+  scale: 0.975;
+}
+
+.tide-search-pill-icon {
+  width: calc(2.375rem - 2px);
+  height: calc(2.375rem - 2px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.82;
+  transition: opacity 160ms ease, transform 220ms var(--ease-tide);
+}
+
+:root[data-glass='liquid'] .tide-search-pill {
+  border-color: var(--liquid-rim);
+  box-shadow:
+    inset 0 1.5px 1px var(--liquid-inset-top),
+    inset 0 -1.5px 1.5px var(--liquid-inset-bottom),
+    0 0 0 1px var(--liquid-outer-ring),
+    0 8px 22px rgb(9 28 44 / 0.1);
+}
+
+.tide-search-pill:is(:hover, :focus-visible) .tide-search-pill-icon {
+  opacity: 1;
+}
+
+.tide-search-pill-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding-inline-end: 1rem;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    transform 200ms var(--ease-tide);
+}
+
+.tide-search-pill:is(:hover, :focus-visible) .tide-search-pill-label {
+  opacity: 0.82;
+  transform: translateX(0);
+  transition:
+    opacity 200ms ease 65ms,
+    transform 240ms var(--ease-tide) 35ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tide-search-pill,
+  .tide-search-pill-icon,
+  .tide-search-pill-label {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .tide-search-pill:active {
+    scale: 1;
+  }
+}
+
+:root[data-motion='reduced'] .tide-search-pill,
+:root[data-motion='reduced'] .tide-search-pill-icon,
+:root[data-motion='reduced'] .tide-search-pill-label {
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}
+
+:root[data-motion='reduced'] .tide-search-pill:active {
+  scale: 1;
+}
+
 /* Kinetic loading sequence is driven via calibrated rAF physics in KineticTextLoader.tsx */

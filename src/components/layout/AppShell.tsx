@@ -249,18 +249,15 @@ export function AppShell({
             <button
               type="button"
               onClick={openCommand}
-              aria-label={pick('Mở tìm nhanh và bảng lệnh (Ctrl+K)', 'Open Quick Search and Command Palette (Ctrl+K)')}
-              className="inline-flex items-center gap-2.5 pl-3.5 pr-2.5 py-2 rounded-full text-[0.875rem] font-medium glass-panel cursor-pointer hover:scale-[1.015] active:scale-[0.985] transition-transform"
-              style={{ color: 'var(--muted)' }}
+              aria-label={pick('Tìm nhanh', 'Quick search')}
+              className="tide-search-pill cursor-pointer"
             >
-              <Search className="w-4 h-4 opacity-75 shrink-0" />
-              <span>{pick('Tìm nhanh...', 'Quick search...')}</span>
-              <kbd
-                className="ml-2 px-2 py-0.5 rounded-full text-[0.75rem] font-bold border"
-                style={{ borderColor: 'var(--line-strong)', background: 'var(--soft)', color: 'var(--ink)' }}
-              >
-                ⌘K
-              </kbd>
+              <span className="tide-search-pill-icon" aria-hidden="true">
+                <Search className="w-4 h-4" />
+              </span>
+              <span className="tide-search-pill-label">
+                {pick('Tìm nhanh...', 'Quick search...')}
+              </span>
             </button>
           </div>
 
