@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { FS_BLIT, FS_BLUR, FS_GLASS, VS_GLASS, VS_QUAD } from '../../lib/liquidGlassShaders';
+import { useUiStore } from '../../store/uiStore';
 import type { BackgroundMode } from '../../types/models';
 
 interface LiquidGlassOverlayProps {
@@ -97,7 +98,6 @@ function drawGradientBackdrop(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle organic light caustics so Liquid Glass edges show tangible refraction even on static gradients
   const orb1 = ctx.createRadialGradient(w * 0.22, h * 0.2, 0, w * 0.22, h * 0.2, Math.max(w, h) * 0.45);
   orb1.addColorStop(0, night ? 'rgba(94, 234, 212, 0.14)' : 'rgba(255, 255, 255, 0.45)');
   orb1.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -123,13 +123,28 @@ function drawCoverImage(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w:
   ctx.drawImage(img, sx, sy, sw, sh);
 }
 
+interface TrackedPanel {
+  el: HTMLElement;
+  parsedRadius: number;
+}
+
+interface PanelQuad {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  radius: number;
+  zRadius: number;
+}
+
 /**
  * Single-context global WebGL Liquid Glass overlay powered by @ybouane/liquidglass GLSL shaders.
- * Directly samples Tide's same-origin OceanCanvas, Gradient, or Local Wallpaper backdrop without
- * html-to-image lag or cross-origin canvas tainting, and renders biconvex refraction + chromatic
- * aberration + Fresnel + Blinn-Phong specular highlights behind every visible glass panel.
+ * Performance-tuned 3-tier dirty pipeline:
+ *  - `domDirty` (debounced structural DOM change): rescans glass panels & caches border-radius once.
+ *  - `rectDirty` (scroll/resize): reads only getBoundingClientRect() on cached panels — ZERO getComputedStyle or texImage2D.
+ *  - `backdropDirty` (new OceanCanvas frame @ <=22fps or theme/blur/bg change): uploads texture & runs compact blur FBO once.
  */
-export function LiquidGlassOverlay({
+export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
   enabled,
   scope,
   bgMode,
@@ -141,12 +156,14 @@ export function LiquidGlassOverlay({
   motionEnabled,
   zClassName = '-z-[5]',
 }: LiquidGlassOverlayProps) {
+  const colorPalette = useUiStore((s) => s.colorPalette);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const redrawRef = useRef<(() => void) | null>(null);
+  const redrawRef = useRef<((backdropChanged: boolean) => void) | null>(null);
   const configRef = useRef({
     bgMode,
     gradientId,
     night,
+    colorPalette,
     glassBlur,
     glassOpacity,
     refractionStrength,
@@ -157,16 +174,17 @@ export function LiquidGlassOverlay({
     bgMode,
     gradientId,
     night,
+    colorPalette,
     glassBlur,
     glassOpacity,
     refractionStrength,
     motionEnabled,
   };
 
-  // Trigger instant zero-flicker WebGL redraw whenever sliders/theme/background change
+  // Trigger instant zero-flicker WebGL redraw whenever sliders/theme/palette/background change
   useEffect(() => {
-    redrawRef.current?.();
-  }, [bgMode, gradientId, night, glassBlur, glassOpacity, refractionStrength, motionEnabled]);
+    redrawRef.current?.(true);
+  }, [bgMode, gradientId, night, colorPalette, glassBlur, glassOpacity, refractionStrength, motionEnabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -177,10 +195,14 @@ export function LiquidGlassOverlay({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    // Analytical SDF AA makes MSAA unnecessary; disabling antialias/depth/stencil slashes GPU bandwidth
     const gl = canvas.getContext('webgl', {
       alpha: true,
       premultipliedAlpha: true,
-      antialias: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
       powerPreference: 'default',
     });
 
@@ -199,7 +221,6 @@ export function LiquidGlassOverlay({
 
     document.documentElement.setAttribute('data-liquid-webgl', 'active');
 
-    // Fullscreen quad (-1..1) for blit/blur; unit quad (-0.5..0.5) for VS_GLASS panel quads
     const fullQuadBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, fullQuadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -254,32 +275,46 @@ export function LiquidGlassOverlay({
 
     let vw = 1;
     let vh = 1;
-    let dpr = 1;
+    let canvasLeft = 0;
+    let canvasTop = 0;
     let blurW = 64;
     let blurH = 64;
     let buffersInitialized = false;
     let fboReady = false;
     let disposed = false;
     let rafId: number | null = null;
-    let lastDrawTs = 0;
+    let domRescanTimer: number | null = null;
+
+    let domDirty = true;
+    let rectDirty = true;
     let backdropDirty = true;
-    let layoutDirty = true;
+    let hasUploadedBackdrop = false;
+    let activeBlurTex: WebGLTexture = bgTex;
+    let lastBackdropUploadTs = 0;
+    let lastOceanFrame = -1;
     let staticImgSrc = '';
-    let cachedPanels: { cx: number; cy: number; w: number; h: number; radius: number; zRadius: number }[] = [];
+    let cachedOceanCanvas: HTMLCanvasElement | null = null;
+
+    let trackedPanels: TrackedPanel[] = [];
+    let cachedQuads: PanelQuad[] = [];
+
+    const pad = 16;
 
     const resizeBuffers = () => {
       const cRect = canvas.getBoundingClientRect();
+      canvasLeft = cRect.left;
+      canvasTop = cRect.top;
       vw = Math.max(1, Math.round(cRect.width || document.documentElement.clientWidth || window.innerWidth));
       vh = Math.max(1, Math.round(cRect.height || document.documentElement.clientHeight || window.innerHeight));
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const targetW = Math.round(vw * dpr);
-      const targetH = Math.round(vh * dpr);
-      if (buffersInitialized && canvas.width === targetW && canvas.height === targetH) return;
-      canvas.width = targetW;
-      canvas.height = targetH;
 
-      blurW = Math.max(64, Math.floor(vw * 0.5));
-      blurH = Math.max(64, Math.floor(vh * 0.5));
+      // Optical refraction sits strictly behind crisp DOM text: 1x CSS pixel resolution cuts fragment fill by 2.25x
+      if (buffersInitialized && canvas.width === vw && canvas.height === vh) return;
+      canvas.width = vw;
+      canvas.height = vh;
+
+      // Compact 0.35x blur FBO upscales cleanly via GL_LINEAR while cutting blur GPU cost ~2x
+      blurW = Math.max(64, Math.floor(vw * 0.35));
+      blurH = Math.max(64, Math.floor(vh * 0.35));
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, blurTexA);
@@ -301,55 +336,12 @@ export function LiquidGlassOverlay({
       stagingCanvas.width = blurW;
       stagingCanvas.height = blurH;
       backdropDirty = true;
-    };
-
-    const uploadBackdropTexture = (): boolean => {
-      const cfg = configRef.current;
-      const isOceanLive = scope === 'relax' || cfg.bgMode === 'ocean';
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, bgTex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-
-      if (isOceanLive) {
-        const selector =
-          scope === 'relax'
-            ? '[data-tide-relax-root="true"] canvas[aria-hidden="true"]'
-            : '[data-tide-bg-layer="main"] canvas';
-        const oceanCanvas = document.querySelector<HTMLCanvasElement>(selector);
-        if (oceanCanvas && oceanCanvas.width > 0 && oceanCanvas.height > 0) {
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, oceanCanvas);
-          return true;
-        }
-      }
-
-      if (!stagingCtx) return false;
-
-      if (scope === 'main' && cfg.bgMode === 'image') {
-        const img = document.querySelector<HTMLImageElement>('[data-tide-bg-layer="main"] img');
-        if (img && img.complete && img.naturalWidth > 0) {
-          if (backdropDirty || staticImgSrc !== img.src) {
-            drawCoverImage(stagingCtx, img, stagingCanvas.width, stagingCanvas.height);
-            staticImgSrc = img.src;
-            backdropDirty = false;
-          }
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stagingCanvas);
-          return true;
-        }
-      }
-
-      if (backdropDirty) {
-        drawGradientBackdrop(stagingCtx, stagingCanvas.width, stagingCanvas.height, cfg.gradientId, cfg.night);
-        backdropDirty = false;
-      }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stagingCanvas);
-      return true;
+      rectDirty = true;
     };
 
     const runBlurPasses = (blurPx: number): WebGLTexture => {
       if (blurPx <= 0.5 || !fboReady) return bgTex;
 
-      // Unbind TEXTURE1 first so blurTexB is never simultaneously sampled & rendered into
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, null);
 
@@ -362,19 +354,18 @@ export function LiquidGlassOverlay({
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform1i(blurTexLoc, 0);
 
-      const passes = blurPx >= 12 ? 2 : 1;
-      const radiusFactor = Math.max(0.5, (blurPx / 10) * 1.15);
+      // Single H+V pass on 0.35x FBO already spans wide blur; use 2 passes only for extreme blur >= 18px
+      const passes = blurPx >= 18 ? 2 : 1;
+      const radiusFactor = Math.max(0.5, (blurPx / 10) * 0.92);
 
       let sourceTex: WebGLTexture = bgTex;
       for (let p = 0; p < passes; p++) {
         const step = radiusFactor * (p === 0 ? 1 : 1.45);
-        // Horizontal pass -> fboA
         gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
         gl.bindTexture(gl.TEXTURE_2D, sourceTex);
         gl.uniform2f(blurDirLoc, step / blurW, 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-        // Vertical pass -> fboB
         gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
         gl.bindTexture(gl.TEXTURE_2D, blurTexA);
         gl.uniform2f(blurDirLoc, 0, step / blurH);
@@ -387,7 +378,82 @@ export function LiquidGlassOverlay({
       return blurTexB;
     };
 
-    const collectPanelGeometry = (canvasRect: DOMRect, pad: number) => {
+    const refreshBackdropIfNeeded = (now: number): boolean => {
+      const cfg = configRef.current;
+      const isOceanLive = scope === 'relax' || cfg.bgMode === 'ocean';
+
+      if (isOceanLive) {
+        if (!cachedOceanCanvas || !cachedOceanCanvas.isConnected) {
+          const selector =
+            scope === 'relax'
+              ? '[data-tide-relax-root="true"] canvas[aria-hidden="true"]'
+              : '[data-tide-bg-layer="main"] canvas';
+          cachedOceanCanvas = document.querySelector<HTMLCanvasElement>(selector);
+        }
+        const oceanCanvas = cachedOceanCanvas;
+        if (oceanCanvas && oceanCanvas.width > 0 && oceanCanvas.height > 0) {
+          const oceanFrame = (oceanCanvas as HTMLCanvasElement & { __tideFrame?: number }).__tideFrame ?? 0;
+          const timeReady = now - lastBackdropUploadTs >= 44; // cap live backdrop upload+blur at ~22fps
+          if (!hasUploadedBackdrop || backdropDirty || (oceanFrame !== lastOceanFrame && timeReady)) {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, bgTex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, oceanCanvas);
+            activeBlurTex = runBlurPasses(cfg.glassBlur);
+            hasUploadedBackdrop = true;
+            backdropDirty = false;
+            lastOceanFrame = oceanFrame;
+            lastBackdropUploadTs = now;
+          }
+          return true;
+        }
+      }
+
+      // Static modes (custom wallpaper / gradient): upload & blur ONCE — ZERO work during scroll!
+      if (!backdropDirty && hasUploadedBackdrop) {
+        if (scope === 'main' && cfg.bgMode === 'image') {
+          const img = document.querySelector<HTMLImageElement>('[data-tide-bg-layer="main"] img');
+          if (img && img.src !== staticImgSrc && img.complete && img.naturalWidth > 0) {
+            backdropDirty = true;
+          } else {
+            return true;
+          }
+        } else {
+          return true;
+        }
+      }
+
+      if (!stagingCtx) return false;
+
+      if (scope === 'main' && cfg.bgMode === 'image') {
+        const img = document.querySelector<HTMLImageElement>('[data-tide-bg-layer="main"] img');
+        if (img && img.complete && img.naturalWidth > 0) {
+          drawCoverImage(stagingCtx, img, stagingCanvas.width, stagingCanvas.height);
+          staticImgSrc = img.src;
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, bgTex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stagingCanvas);
+          activeBlurTex = runBlurPasses(cfg.glassBlur);
+          hasUploadedBackdrop = true;
+          backdropDirty = false;
+          return true;
+        }
+      }
+
+      drawGradientBackdrop(stagingCtx, stagingCanvas.width, stagingCanvas.height, cfg.gradientId, cfg.night);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, bgTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stagingCanvas);
+      activeBlurTex = runBlurPasses(cfg.glassBlur);
+      hasUploadedBackdrop = true;
+      backdropDirty = false;
+      return true;
+    };
+
+    // Tier 1: Scan DOM for glass panels ONLY when DOM structure changes (debounced)
+    const scanGlassPanels = () => {
       const container: ParentNode =
         scope === 'relax'
           ? (document.querySelector('[data-tide-relax-root="true"]') ?? document)
@@ -396,11 +462,10 @@ export function LiquidGlassOverlay({
         '.glass-panel, .glass-panel-strong, .glass-sidebar'
       );
 
-      const next: typeof cachedPanels = [];
+      const next: TrackedPanel[] = [];
       for (let i = 0; i < panels.length; i++) {
         const el = panels[i]!;
         if (scope === 'main' && el.closest('[data-tide-relax-root="true"]')) continue;
-        // Skip top-layer dialogs, floating popovers/menus/toasts, and nested glass inside another glass panel
         if (
           el.classList.contains('glass-popover') ||
           el.closest('dialog, .glass-popover, [role="menu"], [role="dialog"], [role="status"]') ||
@@ -408,25 +473,34 @@ export function LiquidGlassOverlay({
         ) {
           continue;
         }
-
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 10 || rect.height < 10) continue;
-        if (rect.bottom < -pad || rect.top > vh + pad || rect.right < -pad || rect.left > vw + pad) {
-          continue;
-        }
-
         const style = window.getComputedStyle(el);
         if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) {
           continue;
         }
-
         const parsedRadius = Number.parseFloat(style.borderTopLeftRadius) || 0;
-        const maxR = Math.min(rect.width, rect.height) * 0.5;
-        const radius = Math.min(parsedRadius, maxR);
-        const zRadius = Math.max(8, Math.min(28, Math.min(rect.width, rect.height) * 0.32));
+        next.push({ el, parsedRadius });
+      }
+      trackedPanels = next;
+      domDirty = false;
+      rectDirty = true;
+    };
 
-        const localLeft = rect.left - canvasRect.left;
-        const localTop = rect.top - canvasRect.top;
+    // Tier 2: Fast geometry update during scroll — ZERO querySelectorAll, ZERO getComputedStyle!
+    const updatePanelRects = () => {
+      const next: PanelQuad[] = [];
+      for (let i = 0; i < trackedPanels.length; i++) {
+        const item = trackedPanels[i]!;
+        if (!item.el.isConnected) continue;
+        const rect = item.el.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) continue;
+        if (rect.bottom < -pad || rect.top > vh + pad || rect.right < -pad || rect.left > vw + pad) {
+          continue;
+        }
+        const maxR = Math.min(rect.width, rect.height) * 0.5;
+        const radius = Math.min(item.parsedRadius, maxR);
+        const zRadius = Math.max(8, Math.min(28, Math.min(rect.width, rect.height) * 0.32));
+        const localLeft = rect.left - canvasLeft;
+        const localTop = rect.top - canvasTop;
         next.push({
           cx: localLeft + rect.width * 0.5,
           cy: localTop + rect.height * 0.5,
@@ -436,23 +510,17 @@ export function LiquidGlassOverlay({
           zRadius,
         });
       }
-      cachedPanels = next;
-      layoutDirty = false;
+      cachedQuads = next;
+      rectDirty = false;
     };
 
-    const renderFrame = () => {
+    const renderFrame = (now: number) => {
       if (disposed || document.hidden) return;
-      const canvasRect = canvas.getBoundingClientRect();
-      const liveW = Math.max(1, Math.round(canvasRect.width));
-      const liveH = Math.max(1, Math.round(canvasRect.height));
-      if (liveW !== vw || liveH !== vh) {
-        resizeBuffers();
-        layoutDirty = true;
+      if (domDirty) {
+        scanGlassPanels();
       }
-
-      const pad = 16;
-      if (layoutDirty) {
-        collectPanelGeometry(canvasRect, pad);
+      if (rectDirty) {
+        updatePanelRects();
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -460,11 +528,10 @@ export function LiquidGlassOverlay({
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      if (cachedPanels.length === 0) return;
-      if (!uploadBackdropTexture()) return;
+      if (cachedQuads.length === 0) return;
+      if (!refreshBackdropIfNeeded(now)) return;
 
       const cfg = configRef.current;
-      const blurredTex = runBlurPasses(cfg.glassBlur);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -481,7 +548,7 @@ export function LiquidGlassOverlay({
       gl.uniform1i(loc.bgTex, 0);
 
       gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, blurredTex);
+      gl.bindTexture(gl.TEXTURE_2D, activeBlurTex);
       gl.uniform1i(loc.blurTex, 1);
 
       gl.uniform2f(loc.res, vw, vh);
@@ -492,7 +559,7 @@ export function LiquidGlassOverlay({
       gl.uniform1f(loc.chroma, 0.015 + refrNorm * 0.05);
       gl.uniform1f(loc.edgeHL, cfg.night ? 0.22 : 0.36);
       gl.uniform1f(loc.spec, cfg.night ? 0.24 : 0.38);
-      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.80);
+      gl.uniform1f(loc.fresnel, cfg.night ? 0.65 : 0.8);
       gl.uniform1f(loc.distort, 0.0);
       gl.uniform1f(loc.alpha, 0.94);
       gl.uniform1f(loc.sat, cfg.night ? 0.16 : 0.18);
@@ -503,13 +570,12 @@ export function LiquidGlassOverlay({
       gl.uniform1f(loc.shadowOffY, 2.5);
       gl.uniform1f(loc.bevelMode, 0.0);
 
-      for (let i = 0; i < cachedPanels.length; i++) {
-        const p = cachedPanels[i]!;
+      for (let i = 0; i < cachedQuads.length; i++) {
+        const p = cachedQuads[i]!;
         gl.uniform2f(loc.center, p.cx, p.cy);
         gl.uniform2f(loc.size, p.w, p.h);
         gl.uniform1f(loc.radius, p.radius);
         gl.uniform1f(loc.zRadius, p.zRadius);
-
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     };
@@ -523,13 +589,11 @@ export function LiquidGlassOverlay({
       return isOcean && cfg.motionEnabled && !reducedOs && !document.hidden;
     };
 
-    const scheduleSingleRender = () => {
-      layoutDirty = true;
+    const scheduleRender = () => {
       if (disposed || rafId !== null) return;
       rafId = window.requestAnimationFrame((now) => {
         rafId = null;
-        lastDrawTs = now;
-        renderFrame();
+        renderFrame(now);
         if (shouldRunLiveLoop()) {
           startLoop();
         }
@@ -543,10 +607,15 @@ export function LiquidGlassOverlay({
           rafId = null;
           return;
         }
-        // Throttle live ocean refraction to ~30fps (or immediate on layout change) so React route/tab transitions never stall
-        if (layoutDirty || now - lastDrawTs >= 33) {
-          lastDrawTs = now;
-          renderFrame();
+        // Only draw when layout/scroll/backdrop changed OR OceanCanvas painted a fresh frame (>=44ms)
+        const needsOceanLookup = !cachedOceanCanvas || !cachedOceanCanvas.isConnected;
+        const oceanFrame = needsOceanLookup
+          ? -2
+          : ((cachedOceanCanvas as HTMLCanvasElement & { __tideFrame?: number }).__tideFrame ?? 0);
+        const oceanChanged = (needsOceanLookup || oceanFrame !== lastOceanFrame) && now - lastBackdropUploadTs >= 44;
+
+        if (domDirty || rectDirty || backdropDirty || oceanChanged) {
+          renderFrame(now);
         }
         if (shouldRunLiveLoop()) {
           rafId = window.requestAnimationFrame(step);
@@ -557,18 +626,35 @@ export function LiquidGlassOverlay({
       rafId = window.requestAnimationFrame(step);
     };
 
+    const scheduleDomRescan = () => {
+      if (disposed) return;
+      if (domRescanTimer !== null) return;
+      domRescanTimer = window.setTimeout(() => {
+        domRescanTimer = null;
+        domDirty = true;
+        rectDirty = true;
+        scheduleRender();
+      }, 60);
+    };
+
     resizeBuffers();
     if (shouldRunLiveLoop()) {
       startLoop();
     } else {
-      scheduleSingleRender();
+      scheduleRender();
     }
 
     const onResize = () => {
       resizeBuffers();
-      scheduleSingleRender();
+      domDirty = true;
+      rectDirty = true;
+      scheduleRender();
     };
-    const onScroll = () => scheduleSingleRender();
+    const onScroll = () => {
+      // Ultra-cheap scroll path: only reposition cached panel quads on existing GPU blur texture
+      rectDirty = true;
+      scheduleRender();
+    };
     const onVisibility = () => {
       if (document.hidden) {
         if (rafId !== null) {
@@ -577,10 +663,11 @@ export function LiquidGlassOverlay({
         }
       } else {
         backdropDirty = true;
+        rectDirty = true;
         if (shouldRunLiveLoop()) {
           startLoop();
         } else {
-          scheduleSingleRender();
+          scheduleRender();
         }
       }
     };
@@ -593,45 +680,62 @@ export function LiquidGlassOverlay({
       }
     };
 
-    redrawRef.current = () => {
-      backdropDirty = true;
-      layoutDirty = true;
+    redrawRef.current = (backdropChanged: boolean) => {
+      if (backdropChanged) {
+        backdropDirty = true;
+        lastOceanFrame = -1;
+        cachedOceanCanvas = null;
+      }
+      domDirty = true;
+      rectDirty = true;
       if (shouldRunLiveLoop()) {
         startLoop();
       } else {
-        scheduleSingleRender();
+        scheduleRender();
       }
     };
 
-    const onLayoutSettled = () => {
-      layoutDirty = true;
-      scheduleSingleRender();
-    };
-
-    const mutationObserver = new MutationObserver(() => {
-      layoutDirty = true;
-      scheduleSingleRender();
+    // Only observe structural node additions/removals (debounced 60ms) — ignore noisy hover/typing attribute mutations!
+    const mutationObserver = new MutationObserver((records) => {
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i]!;
+        if (r.addedNodes.length > 0 || r.removedNodes.length > 0) {
+          scheduleDomRescan();
+          return;
+        }
+      }
     });
     mutationObserver.observe(document.body, {
       childList: true,
       subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'data-theme', 'data-motion'],
     });
 
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
             resizeBuffers();
-            layoutDirty = true;
-            scheduleSingleRender();
+            rectDirty = true;
+            scheduleRender();
           })
         : null;
     resizeObserver?.observe(document.documentElement);
 
     const onPanelLayoutChanged = () => {
-      layoutDirty = true;
-      scheduleSingleRender();
+      domDirty = true;
+      rectDirty = true;
+      scheduleRender();
+    };
+    const onLayoutSettled = (e: Event) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      // Ignore tiny button/link hover color transitions; only react to structural panel/sidebar transitions
+      if (
+        target.matches('.glass-panel, .glass-panel-strong, .glass-sidebar, aside, main') ||
+        target.querySelector('.glass-panel, .glass-panel-strong, .glass-sidebar')
+      ) {
+        rectDirty = true;
+        scheduleRender();
+      }
     };
 
     window.addEventListener('resize', onResize, { passive: true });
@@ -648,6 +752,10 @@ export function LiquidGlassOverlay({
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;
+      }
+      if (domRescanTimer !== null) {
+        window.clearTimeout(domRescanTimer);
+        domRescanTimer = null;
       }
       mutationObserver.disconnect();
       resizeObserver?.disconnect();
@@ -682,4 +790,4 @@ export function LiquidGlassOverlay({
       className={`fixed inset-0 w-full h-full pointer-events-none ${zClassName}`}
     />
   );
-}
+});

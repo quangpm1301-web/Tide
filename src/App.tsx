@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { X } from 'lucide-react';
@@ -36,6 +36,15 @@ import { FinancePage } from './features/finance/FinancePage';
 import { RelaxPage } from './features/relax/RelaxPage';
 import { TrashPage } from './features/trash/TrashPage';
 import { SettingsModal } from './features/settings/SettingsModal';
+
+const MemoPlannerPage = memo(PlannerPage);
+const MemoQuickNotesPage = memo(QuickNotesPage);
+const MemoProjectsPage = memo(ProjectsPage);
+const MemoFinancePage = memo(FinancePage);
+const MemoTrashPage = memo(TrashPage);
+
+const EMPTY_LIST: never[] = [];
+const FOCUS_SYNC_COOLDOWN_MS = 15_000;
 
 export interface AppProps {
   session?: Session | null;
@@ -301,11 +310,23 @@ export function App({
     };
   }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick]);
 
+  const syncInFlightRef = useRef(false);
+  const lastSyncCompletedAtRef = useRef(0);
+
+  const handleOpenSyncModal = useCallback(() => {
+    setSyncModalOpen(true);
+  }, []);
+
   // Trigger Cloud Sync cycle (only when authenticated & Supabase configured)
   const triggerSync = useCallback(
-    async (opts?: { manual?: boolean }) => {
+    async (opts?: { manual?: boolean; fromFocus?: boolean }) => {
       const sb = getSupabaseClient();
       if (!sb || !userId) return;
+      if (syncInFlightRef.current) return;
+      if (opts?.fromFocus && Date.now() - lastSyncCompletedAtRef.current < FOCUS_SYNC_COOLDOWN_MS) {
+        return;
+      }
+      syncInFlightRef.current = true;
       setSyncing(true);
       setLastSyncError(null);
       try {
@@ -349,6 +370,8 @@ export function App({
         setLastSyncError(msg);
         if (opts?.manual) showNotice('error', pick(`Lỗi đồng bộ: ${msg}`, `Sync error: ${msg}`));
       } finally {
+        syncInFlightRef.current = false;
+        lastSyncCompletedAtRef.current = Date.now();
         setSyncing(false);
       }
     },
@@ -361,7 +384,7 @@ export function App({
     void triggerSync();
     const timer = window.setInterval(() => void triggerSync(), 30_000);
     const onOnline = () => void triggerSync();
-    const onFocus = () => void triggerSync();
+    const onFocus = () => void triggerSync({ fromFocus: true });
     window.addEventListener('online', onOnline);
     window.addEventListener('focus', onFocus);
     return () => {
@@ -382,20 +405,20 @@ export function App({
   const metaLoaded = accountMetaQuery !== 'loading' && deviceSettingsQuery !== 'loading';
   const accountMeta = accountMetaQuery === 'loading' ? undefined : accountMetaQuery;
   const deviceSettings = deviceSettingsQuery === 'loading' ? undefined : deviceSettingsQuery;
-  const taskGroups = useLiveQuery(() => db.taskGroups.toArray(), [db]) ?? [];
-  const workItems = useLiveQuery(() => db.workItems.toArray(), [db]) ?? [];
-  const workItemExceptions = useLiveQuery(() => db.workItemExceptions.toArray(), [db]) ?? [];
-  const noteGroups = useLiveQuery(() => db.noteGroups.toArray(), [db]) ?? [];
-  const quickNotes = useLiveQuery(() => db.quickNotes.toArray(), [db]) ?? [];
-  const projects = useLiveQuery(() => db.projects.toArray(), [db]) ?? [];
-  const projectNodes = useLiveQuery(() => db.projectNodes.toArray(), [db]) ?? [];
-  const financeFunds = useLiveQuery(() => db.financeFunds.toArray(), [db]) ?? [];
-  const financeTransactions = useLiveQuery(() => db.financeTransactions.toArray(), [db]) ?? [];
-  const financeMonthlyBudgets = useLiveQuery(() => db.financeMonthlyBudgets.toArray(), [db]) ?? [];
+  const taskGroups = useLiveQuery(() => db.taskGroups.toArray(), [db]) ?? EMPTY_LIST;
+  const workItems = useLiveQuery(() => db.workItems.toArray(), [db]) ?? EMPTY_LIST;
+  const workItemExceptions = useLiveQuery(() => db.workItemExceptions.toArray(), [db]) ?? EMPTY_LIST;
+  const noteGroups = useLiveQuery(() => db.noteGroups.toArray(), [db]) ?? EMPTY_LIST;
+  const quickNotes = useLiveQuery(() => db.quickNotes.toArray(), [db]) ?? EMPTY_LIST;
+  const projects = useLiveQuery(() => db.projects.toArray(), [db]) ?? EMPTY_LIST;
+  const projectNodes = useLiveQuery(() => db.projectNodes.toArray(), [db]) ?? EMPTY_LIST;
+  const financeFunds = useLiveQuery(() => db.financeFunds.toArray(), [db]) ?? EMPTY_LIST;
+  const financeTransactions = useLiveQuery(() => db.financeTransactions.toArray(), [db]) ?? EMPTY_LIST;
+  const financeMonthlyBudgets = useLiveQuery(() => db.financeMonthlyBudgets.toArray(), [db]) ?? EMPTY_LIST;
   const syncCursorMeta = useLiveQuery(() => db.syncCursorMeta.get('meta'), [db]);
-  const syncOutbox = useLiveQuery(() => db.syncOutbox.toArray(), [db]) ?? [];
-  const syncConflicts = useLiveQuery(() => db.syncConflicts.toArray(), [db]) ?? [];
-  const epochStash = useLiveQuery(() => db.epochRecoveryStash.toArray(), [db]) ?? [];
+  const syncOutbox = useLiveQuery(() => db.syncOutbox.toArray(), [db]) ?? EMPTY_LIST;
+  const syncConflicts = useLiveQuery(() => db.syncConflicts.toArray(), [db]) ?? EMPTY_LIST;
+  const epochStash = useLiveQuery(() => db.epochRecoveryStash.toArray(), [db]) ?? EMPTY_LIST;
 
   // Debounced 700ms AUTO-PUSH whenever any pending op enters syncOutbox
   const pendingAutoPushSignature = syncOutbox
@@ -469,7 +492,7 @@ export function App({
       epochStashCount={epochStash.length}
       lastSyncedAt={syncCursorMeta?.lastSyncedAt ?? null}
       syncing={syncing}
-      onOpenSyncModal={() => setSyncModalOpen(true)}
+      onOpenSyncModal={handleOpenSyncModal}
       onOpenWelcome={onOpenWelcome}
     >
       {/* Floating Notice Toast — smooth enter & exit without shifting layout */}
@@ -512,7 +535,7 @@ export function App({
       {activeSection !== 'relax' && (
         <div key={activeSection} className="tide-view-enter">
           {activeSection === 'planner' && (
-            <PlannerPage
+            <MemoPlannerPage
               db={db}
               preferences={preferences}
               deviceSettings={device}
@@ -523,11 +546,11 @@ export function App({
           )}
 
           {activeSection === 'quick-notes' && (
-            <QuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
+            <MemoQuickNotesPage db={db} noteGroups={noteGroups} quickNotes={quickNotes} />
           )}
 
           {activeSection === 'projects' && (
-            <ProjectsPage
+            <MemoProjectsPage
               db={db}
               projects={projects}
               projectNodes={projectNodes}
@@ -536,7 +559,7 @@ export function App({
           )}
 
           {activeSection === 'finance' && (
-            <FinancePage
+            <MemoFinancePage
               db={db}
               funds={financeFunds}
               transactions={financeTransactions}
@@ -545,7 +568,7 @@ export function App({
           )}
 
           {activeSection === 'trash' && (
-            <TrashPage
+            <MemoTrashPage
               db={db}
               taskGroups={taskGroups}
               workItems={workItems}

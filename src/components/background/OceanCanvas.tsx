@@ -323,6 +323,10 @@ export function OceanCanvas({
     let rafId = 0;
     let time = 0;
     let lastTs = performance.now();
+    let lastPaintTs = 0;
+    let needsPaint = true;
+    let frameSeq = 0;
+    const effectiveDprCap = variant === 'background' ? Math.min(dprCap, 1.0) : dprCap;
 
     const stars = Array.from(
       { length: variant === 'shelf' ? 24 : variant === 'relax' ? 84 : 52 },
@@ -367,12 +371,13 @@ export function OceanCanvas({
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+      const dpr = Math.min(window.devicePixelRatio || 1, effectiveDprCap);
       const w = Math.max(1, Math.floor(rect.width * dpr));
       const h = Math.max(1, Math.floor(rect.height * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
+        needsPaint = true;
       }
     };
 
@@ -395,10 +400,30 @@ export function OceanCanvas({
     };
 
     const draw = (nowTs: number) => {
-      const dt = Math.min(0.05, (nowTs - lastTs) / 1000);
-      lastTs = nowTs;
-
       const allowMotion = motionRef.current && !reducedMotionQuery.matches;
+      const target = nightTargetRef.current;
+      const diff = target - nightCurrentRef.current;
+      const transitioning = Math.abs(diff) > 0.002;
+
+      // Frame-rate pacing: keeps calm lofi waves silky on 120–240Hz monitors without hammering GPU/backdrop-filter
+      const minIntervalMs = transitioning
+        ? 16
+        : variant === 'relax' && rainModeRef.current !== 'off'
+          ? 21
+          : 34;
+
+      if (!needsPaint && nowTs - lastPaintTs < minIntervalMs) {
+        if (!document.hidden && (allowMotion || transitioning)) {
+          rafId = requestAnimationFrame(draw);
+        }
+        return;
+      }
+
+      const dt = Math.min(0.08, (nowTs - lastTs) / 1000);
+      lastTs = nowTs;
+      lastPaintTs = nowTs;
+      needsPaint = false;
+
       const windFrac = Math.max(0, Math.min(1, windRef.current / 100));
       const speedMul = variant === 'relax' ? 0.78 + windFrac * 1.15 : 1.0;
 
@@ -406,9 +431,7 @@ export function OceanCanvas({
         time += dt;
       }
 
-      const target = nightTargetRef.current;
-      const diff = target - nightCurrentRef.current;
-      if (Math.abs(diff) > 0.002 && allowMotion) {
+      if (transitioning && allowMotion) {
         nightCurrentRef.current += diff * Math.min(1, dt * 3.5);
       } else {
         nightCurrentRef.current = target;
@@ -417,9 +440,13 @@ export function OceanCanvas({
       const activeDrops = getActiveDropCount(rainModeRef.current, time);
       const stormDarken = Math.min(0.28, (activeDrops / 300) * 0.28);
 
-      resize();
-      const w = canvas.width;
-      const h = canvas.height;
+      let w = canvas.width;
+      let h = canvas.height;
+      if (w <= 1 || h <= 1) {
+        resize();
+        w = canvas.width;
+        h = canvas.height;
+      }
       // Subtle lofi vertical breathing of horizon so the whole seascape feels gently afloat
       const horizonBob = allowMotion && variant !== 'shelf' ? Math.sin(time * 0.42) * (h * 0.004) : 0;
       const horizonY =
@@ -778,6 +805,8 @@ export function OceanCanvas({
         }
       }
 
+      (canvas as HTMLCanvasElement & { __tideFrame?: number }).__tideFrame = ++frameSeq;
+
       if (!document.hidden && (allowMotion || Math.abs(target - nightCurrentRef.current) > 0.002)) {
         rafId = requestAnimationFrame(draw);
       }
@@ -785,6 +814,8 @@ export function OceanCanvas({
 
     const start = () => {
       cancelAnimationFrame(rafId);
+      resize();
+      needsPaint = true;
       lastTs = performance.now();
       rafId = requestAnimationFrame(draw);
     };

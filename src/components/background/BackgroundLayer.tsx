@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { TideDatabase } from '../../db/dexie';
 import { OceanCanvas } from './OceanCanvas';
@@ -41,7 +41,11 @@ interface BackgroundLayerProps {
   deviceSettings: DeviceSettings;
 }
 
-export function BackgroundLayer({ db, preferences, deviceSettings }: BackgroundLayerProps) {
+export const BackgroundLayer = memo(function BackgroundLayer({
+  db,
+  preferences,
+  deviceSettings,
+}: BackgroundLayerProps) {
   const preset =
     GRADIENT_PRESETS.find((p) => p.id === preferences.gradientId) ?? GRADIENT_PRESETS[0]!;
 
@@ -112,4 +116,4 @@ export function BackgroundLayer({ db, preferences, deviceSettings }: BackgroundL
       />
     </div>
   );
-}
+});

@@ -2,13 +2,13 @@
  * GLSL ES 1.0 WebGL shaders adapted from @ybouane/liquidglass (MIT License)
  * Source: https://github.com/ybouane/liquidglass/blob/main/src/shaders.ts
  *
- * Implements physically-inspired liquid glass rendering:
+ * Implements physically-inspired liquid glass rendering with an interior flat fast-path:
  *  1. Blit pass — uploads backdrop texture cleanly
  *  2. 9-tap separable Gaussian blur pass (H + V)
  *  3. Glass composite — rounded-rect SDF, biconvex bevel height field, IOR 1.5
  *     dual-surface refraction, chromatic aberration, Fresnel reflection,
  *     multi-light Blinn-Phong specular highlights, top-biased inner rim stroke,
- *     and soft outer shadow.
+ *     and soft outer shadow. Flat interior pixels skip redundant SDF/sqrt/chromatic taps.
  */
 
 export const VS_QUAD = `
@@ -94,6 +94,12 @@ uniform float u_bevelMode;
 varying vec2 v_localPx;
 varying vec2 v_screenUV;
 
+// Precomputed normalized half-vectors for multi-light Blinn-Phong specular
+const vec3 H1_CONST = vec3(0.16807, 0.29412, 0.94083);
+const vec3 H2_CONST = vec3(-0.13541, -0.22568, 0.96475);
+const vec3 L3_CONST = vec3(0.09535, 0.28604, 0.95346);
+const vec3 H4_CONST = vec3(0.0, 0.54076, 0.84118);
+
 float rrSDF(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + vec2(r);
   return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
@@ -126,39 +132,60 @@ void main() {
     return;
   }
 
-  float mask = 1.0 - smoothstep(-1.5, 0.5, sdf);
-  float maxD = min(half_.x, half_.y);
   float inside = -sdf;
-  float edge = smoothstep(maxD * 0.35, 0.0, inside);
-
+  float maxD = min(half_.x, half_.y);
   float zR = u_zRadius;
-  float e = 2.0;
-  float dC = inside;
-  float dR = -rrSDF(v_localPx + vec2(e, 0.0), half_, r);
-  float dL = -rrSDF(v_localPx - vec2(e, 0.0), half_, r);
-  float dU = -rrSDF(v_localPx + vec2(0.0, e), half_, r);
-  float dD = -rrSDF(v_localPx - vec2(0.0, e), half_, r);
-  float hC = bevelHeight(dC, zR);
-  float hR = bevelHeight(dR, zR);
-  float hL = bevelHeight(dL, zR);
-  float hU = bevelHeight(dU, zR);
-  float hD = bevelHeight(dD, zR);
-  vec2 hGrad = vec2(hR - hL, hU - hD) / (2.0 * e);
-  vec3 N = normalize(vec3(-hGrad, 1.0));
+  vec2 pxToUV = vec2(1.0, -1.0) / u_res;
 
+  // Fast path for flat interior pixels (~80-85% of every panel):
+  // Normal is strictly (0,0,1), bevel gradient is 0, chromatic offset is 0, mask is 1.0.
+  if (inside > zR + 2.5 && inside > maxD * 0.35 && u_distort < 0.001) {
+    vec2 centerDir = -v_localPx / max(half_, vec2(1.0));
+    vec2 refrPx = u_bevelMode < 0.5
+      ? centerDir * u_refract * 4.0
+      : -v_localPx * u_refract * 0.35;
+    vec2 base = clamp(v_screenUV + refrPx * pxToUV, vec2(0.001), vec2(0.999));
+
+    vec3 col = texture2D(u_blurTex, base).rgb;
+    col *= 1.0 + u_brightness;
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(lum), col, 1.0 + u_sat);
+    col = mix(col, col * vec3(0.92, 0.96, 1.06), u_tint);
+    col *= 1.05;
+
+    // Constant flat-normal specular contribution (dot(N, H) = H.z)
+    float flatSpec = (0.0041 + 0.050 + 0.0751 + 0.0) * u_spec;
+    gl_FragColor = vec4(col + vec3(flatSpec), u_alpha);
+    return;
+  }
+
+  float mask = 1.0 - smoothstep(-1.5, 0.5, sdf);
+  float edge = smoothstep(maxD * 0.35, 0.0, inside);
   float depth = smoothstep(0.0, zR, inside);
 
-  vec2 pxToUV = vec2(1.0, -1.0) / u_res;
-  float ior = 1.5;
-  float refrPow = 1.0 - 1.0 / ior;
-  float thickness = hC * 2.0;
-  float thickNorm = thickness / max(zR * 2.0, 1.0);
+  vec2 hGrad = vec2(0.0);
+  float hC = zR;
+  if (inside < zR + 2.5) {
+    float e = 2.0;
+    float dR = -rrSDF(v_localPx + vec2(e, 0.0), half_, r);
+    float dL = -rrSDF(v_localPx - vec2(e, 0.0), half_, r);
+    float dU = -rrSDF(v_localPx + vec2(0.0, e), half_, r);
+    float dD = -rrSDF(v_localPx - vec2(0.0, e), half_, r);
+    hC = bevelHeight(inside, zR);
+    float hR = bevelHeight(dR, zR);
+    float hL = bevelHeight(dL, zR);
+    float hU = bevelHeight(dU, zR);
+    float hD = bevelHeight(dD, zR);
+    hGrad = vec2(hR - hL, hU - hD) / (2.0 * e);
+  }
+  vec3 N = normalize(vec3(-hGrad, 1.0));
+
+  float refrPow = 0.333333; // 1.0 - 1.0 / 1.5
+  float thickNorm = hC / max(zR, 0.5);
   vec2 refrPx;
   if (u_bevelMode < 0.5) {
-    vec2 exitRefr = hGrad * refrPow;
     vec2 entryRefr = hGrad * refrPow;
-    vec2 throughRefr = entryRefr * thickNorm * 0.5;
-    refrPx = (exitRefr + entryRefr + throughRefr) * u_refract * 30.0;
+    refrPx = (entryRefr * (2.0 + thickNorm * 0.5)) * u_refract * 30.0;
     vec2 centerDir = -v_localPx / max(half_, vec2(1.0));
     refrPx += centerDir * u_refract * 4.0 * depth;
   } else {
@@ -166,50 +193,49 @@ void main() {
   }
   vec2 refr = refrPx * pxToUV;
 
-  vec2 ns = v_localPx * 0.08;
-  vec2 absPxToUV = vec2(1.0) / u_res;
-  vec2 micro = (vec2(hash(ns), hash(ns + vec2(37.0))) - 0.5) * u_distort * 4.0 * absPxToUV;
+  vec2 micro = vec2(0.0);
+  if (u_distort >= 0.001) {
+    vec2 ns = v_localPx * 0.08;
+    micro = (vec2(hash(ns), hash(ns + vec2(37.0))) - 0.5) * u_distort * 4.0 / u_res;
+  }
 
-  float caS = u_chroma * 18.0 * (edge * 0.7 + 0.3) * 2.0;
+  float caS = u_chroma * 36.0 * (edge * 0.7 + 0.3);
   vec2 caD = N.xy * caS * pxToUV;
   vec2 base = clamp(v_screenUV + refr + micro, vec2(0.001), vec2(0.999));
 
-  vec3 sharp = vec3(
-    texture2D(u_bgTex, clamp(base + caD, vec2(0.001), vec2(0.999))).r,
-    texture2D(u_bgTex, base).g,
-    texture2D(u_bgTex, clamp(base - caD, vec2(0.001), vec2(0.999))).b
-  );
-  vec3 blur = vec3(
-    texture2D(u_blurTex, clamp(base + caD, vec2(0.001), vec2(0.999))).r,
-    texture2D(u_blurTex, base).g,
-    texture2D(u_blurTex, clamp(base - caD, vec2(0.001), vec2(0.999))).b
-  );
-
-  float edgeMix = (1.0 - edge * 0.18);
-  vec3 col = mix(sharp, blur, edgeMix);
+  vec3 col;
+  if (dot(caD, caD) < 1e-8) {
+    vec3 sharp1 = texture2D(u_bgTex, base).rgb;
+    vec3 blur1 = texture2D(u_blurTex, base).rgb;
+    col = mix(sharp1, blur1, 1.0 - edge * 0.18);
+  } else {
+    vec2 uvR = clamp(base + caD, vec2(0.001), vec2(0.999));
+    vec2 uvB = clamp(base - caD, vec2(0.001), vec2(0.999));
+    vec3 sharp = vec3(
+      texture2D(u_bgTex, uvR).r,
+      texture2D(u_bgTex, base).g,
+      texture2D(u_bgTex, uvB).b
+    );
+    vec3 blur = vec3(
+      texture2D(u_blurTex, uvR).r,
+      texture2D(u_blurTex, base).g,
+      texture2D(u_blurTex, uvB).b
+    );
+    col = mix(sharp, blur, 1.0 - edge * 0.18);
+  }
 
   col *= 1.0 + u_brightness;
-
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, 1.0 + u_sat);
-
   col = mix(col, col * vec3(0.92, 0.96, 1.06), u_tint);
   col *= 1.0 + 0.05 * depth;
 
   float fres = pow(1.0 - abs(N.z), 4.0) * u_fresnel;
 
-  vec3 V = vec3(0.0, 0.0, 1.0);
-  vec3 L1 = normalize(vec3(0.4, 0.7, 1.0));
-  vec3 H1 = normalize(L1 + V);
-  float sp1 = pow(max(dot(N, H1), 0.0), 90.0);
-  vec3 L2 = normalize(vec3(-0.3, -0.5, 1.0));
-  vec3 H2 = normalize(L2 + V);
-  float sp2 = pow(max(dot(N, H2), 0.0), 50.0) * 0.3;
-  vec3 L3 = normalize(vec3(0.1, 0.3, 1.0));
-  float spB = pow(max(dot(N, L3), 0.0), 6.0) * 0.1;
-  vec3 L4 = normalize(vec3(0.0, 0.9, 0.4));
-  vec3 H4 = normalize(L4 + V);
-  float sp4 = pow(max(dot(N, H4), 0.0), 120.0) * 0.6;
+  float sp1 = pow(max(dot(N, H1_CONST), 0.0), 90.0);
+  float sp2 = pow(max(dot(N, H2_CONST), 0.0), 50.0) * 0.3;
+  float spB = pow(max(dot(N, L3_CONST), 0.0), 6.0) * 0.1;
+  float sp4 = pow(max(dot(N, H4_CONST), 0.0), 120.0) * 0.6;
   float totalSpec = (sp1 + sp2 + spB + sp4) * u_spec;
 
   float borderWidth = 1.5;
@@ -223,10 +249,7 @@ void main() {
   float envRefl = (N.y * 0.5 + 0.5) * fres * 0.08;
 
   vec3 fin = col;
-  fin += vec3(totalSpec);
-  fin += vec3(rim + innerGlow);
-  fin += vec3(innerStroke * u_edgeHL * 0.55);
-  fin += vec3(envRefl);
+  fin += vec3(totalSpec + rim + innerGlow + innerStroke * u_edgeHL * 0.55 + envRefl);
   fin = mix(fin, vec3(1.0), fres * 0.2);
 
   gl_FragColor = vec4(fin, mask * u_alpha);
