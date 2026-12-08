@@ -653,8 +653,8 @@ export function Sidebar({
   useEffect(() => {
     if (!isTouchMode || !dockOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node | null;
-      if (!target) return;
+      const target = e.target;
+      if (!(target instanceof Node)) return;
       if (moreOpenRef.current) return;
       if (dockGroupRef.current?.contains(target)) return;
       if (morePopoverRef.current?.contains(target)) return;
@@ -778,8 +778,8 @@ export function Sidebar({
 
   const handleDockAreaPointerLeave = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'touch') return;
-    const next = e.relatedTarget as Node | null;
-    if (next && (dockGroupRef.current?.contains(next) || morePopoverRef.current?.contains(next))) {
+    const next = e.relatedTarget;
+    if (next instanceof Node && (dockGroupRef.current?.contains(next) || morePopoverRef.current?.contains(next))) {
       return;
     }
     pointerInDockRef.current = false;
@@ -794,8 +794,8 @@ export function Sidebar({
 
   const handleMenuPointerLeave = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'touch') return;
-    const next = e.relatedTarget as Node | null;
-    if (next && (dockGroupRef.current?.contains(next) || morePopoverRef.current?.contains(next))) {
+    const next = e.relatedTarget;
+    if (next instanceof Node && (dockGroupRef.current?.contains(next) || morePopoverRef.current?.contains(next))) {
       return;
     }
     pointerInMenuRef.current = false;
@@ -814,8 +814,8 @@ export function Sidebar({
   };
 
   const handleDockBlurCapture = (e: React.FocusEvent<HTMLElement>) => {
-    const next = e.relatedTarget as Node | null;
-    if (next && (dockGroupRef.current?.contains(next) || morePopoverRef.current?.contains(next))) {
+    const next = e.relatedTarget;
+    if (next instanceof Node && (dockGroupRef.current?.contains(next) || morePopoverRef.current?.contains(next))) {
       return;
     }
     focusInDockRef.current = false;

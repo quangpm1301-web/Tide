@@ -1449,7 +1449,7 @@ select:not(.tide-bare-input):focus-visible {
   }
 }
 
-/* Smooth sliding thumb for VIE | ENG toggle & Support MB Bank | MoMo switcher */
+/* Smooth sliding thumb for VIE | ENG language toggle */
 .tide-lang-thumb {
   transition: transform 240ms var(--ease-tide), background-color var(--motion-fast) ease;
 }
@@ -1989,7 +1989,7 @@ select:not(.tide-bare-input):focus-visible {
   pointer-events: none;
 }
 
-/* Prevent cross-origin iframes (Spotify Embed) from swallowing pointermove during panel drag */
+/* Prevent cross-origin iframes (YouTube player) from swallowing pointermove during panel drag */
 [data-tide-relax-root='true'][data-dragging-panel='true'] {
   user-select: none;
   -webkit-user-select: none;

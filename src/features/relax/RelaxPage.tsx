@@ -44,6 +44,7 @@ import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings, RainMode } from '../../types/models';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
 import { LiquidGlassOverlay } from '../../components/background/LiquidGlassOverlay';
+import { FeedbackIcon } from '../../components/ui/FeedbackIcon';
 import { TideLogo } from '../../components/ui/TideLogo';
 import { RelaxPanelHandle } from './RelaxPanelHandle';
 import { NowListeningCard } from './NowListeningCard';
@@ -462,6 +463,17 @@ export function RelaxPage({
               >
                 <Trash2 className="w-5 h-5 shrink-0" />
                 <span>{pick('Thùng rác', 'Trash')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNavDrawerOpen(false);
+                  setActiveSection('feedback');
+                }}
+                className="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+              >
+                <FeedbackIcon className="w-5 h-5 shrink-0" strokeWidth={2} />
+                <span>{pick('Góp ý', 'Feedback')}</span>
               </button>
             </nav>
 

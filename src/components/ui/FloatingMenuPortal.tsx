@@ -82,8 +82,8 @@ export function FloatingMenuPortal({
   useEffect(() => {
     if (!mounted) return;
     const onDown = (e: MouseEvent) => {
-      const target = e.target as Node | null;
-      if (!target) return;
+      const target = e.target;
+      if (!(target instanceof Node)) return;
       if (menuRef.current?.contains(target)) return;
       if (anchorEl?.contains(target)) return;
       onCloseRef.current();

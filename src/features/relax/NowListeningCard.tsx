@@ -924,7 +924,7 @@ export function NowListeningCard({
       />
 
       <div
-        className="rounded-3xl glass-panel-strong shadow-lg flex flex-col overflow-hidden transition-[border-color] duration-200"
+        className="rounded-3xl glass-panel-strong shadow-lg flex flex-col overflow-visible transition-[border-color] duration-200"
         style={{
           maxHeight: maxCardHeight ? `${maxCardHeight}px` : undefined,
           borderColor: localDragOver ? 'var(--accent-teal)' : undefined,
@@ -1067,7 +1067,7 @@ export function NowListeningCard({
         <div
           className={
             expanded
-              ? 'px-3.5 pb-3.5 pt-1.5 space-y-2.5 overflow-y-auto min-h-0 tide-no-scrollbar'
+              ? 'px-3.5 pb-3.5 pt-1.5 space-y-2.5 overflow-y-auto min-h-0 tide-no-scrollbar rounded-b-3xl'
               : 'sr-only pointer-events-none'
           }
           aria-hidden={!expanded}

@@ -99,7 +99,8 @@ export function OceanShelf({
   useEffect(() => {
     if (!colorPickerGroupId) return;
     const onDown = (e: MouseEvent) => {
-      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
+      const target = e.target;
+      if (colorPickerRef.current && (!(target instanceof Node) || !colorPickerRef.current.contains(target))) {
         setColorPickerGroupId(null);
       }
     };

@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
+import { FloatingMenuPortal } from '../../components/ui/FloatingMenuPortal';
 import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { TideLogo } from '../../components/ui/TideLogo';
 import { useI18n } from '../../lib/i18n';
@@ -88,29 +89,11 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
 
   const [styleMenuOpen, setStyleMenuOpen] = useState<boolean>(false);
   const styleMenuPresence = useAnimatedPresence(styleMenuOpen, 150);
-  const styleMenuRef = useRef<HTMLDivElement>(null);
   const styleTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!styleMenuOpen) return;
     preloadAllTideFonts();
-    const onDown = (e: MouseEvent) => {
-      if (styleMenuRef.current && !styleMenuRef.current.contains(e.target as Node)) {
-        setStyleMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setStyleMenuOpen(false);
-        styleTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
   }, [styleMenuOpen]);
 
   const [prefersReduced, setPrefersReduced] = useState<boolean>(readReducedMotion);
@@ -707,8 +690,8 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LanguageToggle size="sm" />
 
-            {/* Compact Palette & Typography Quick Switcher (anchored to navbar right edge so mobile 390px never clips) */}
-            <div ref={styleMenuRef}>
+            {/* Compact Palette & Typography Quick Switcher — rendered via viewport-aware Portal */}
+            <div className="relative">
               <button
                 ref={styleTriggerRef}
                 type="button"
@@ -723,13 +706,17 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
                 <Palette className="w-4 h-4" aria-hidden="true" />
               </button>
 
-              {styleMenuPresence.mounted && (
-                <div
-                  role="dialog"
-                  aria-label={pick('Tùy chỉnh màu giao diện và phông chữ', 'Customize UI colors and typography')}
-                  data-closing={styleMenuPresence.closing ? 'true' : undefined}
-                  className="absolute right-0 top-full mt-2.5 w-[min(352px,calc(100vw-24px))] rounded-2xl glass-popover p-3.5 space-y-3.5 shadow-xl z-50 tide-pop-in"
-                >
+              <FloatingMenuPortal
+                anchorEl={styleTriggerRef.current}
+                mounted={styleMenuPresence.mounted}
+                closing={styleMenuPresence.closing}
+                onClose={() => setStyleMenuOpen(false)}
+                align="right"
+                offsetY={10}
+                role="dialog"
+                ariaLabel={pick('Tùy chỉnh màu giao diện và phông chữ', 'Customize UI colors and typography')}
+                className="w-[min(352px,calc(100vw-24px))] rounded-2xl p-3.5 space-y-3.5 shadow-xl"
+              >
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-[0.09em] opacity-70 mb-2">
                       {pick('Bảng màu giao diện', 'Color Palette')}
@@ -793,8 +780,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
                       })}
                     </div>
                   </div>
-                </div>
-              )}
+              </FloatingMenuPortal>
             </div>
 
             <button

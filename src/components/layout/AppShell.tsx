@@ -83,7 +83,6 @@ export function AppShell({
   const [quickNoteText, setQuickNoteText] = useState('');
   const quickNotePopover = useAnimatedPresence(quickNoteOpen, 160);
   const quickNoteTriggerRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
@@ -127,27 +126,6 @@ export function AppShell({
     preferences.fontFamily,
     deviceSettings.motionEnabled,
   ]);
-
-  useEffect(() => {
-    if (!accountOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setAccountOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAccountOpen(false);
-        accountTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [accountOpen]);
 
   const handleUploadAvatar = async (file: File | undefined) => {
     if (!file) return;
@@ -439,7 +417,7 @@ export function AppShell({
             </button>
 
             <NotificationBell db={db} />
-            <div className="relative" ref={popoverRef}>
+            <div className="relative">
             <input
               ref={avatarInputRef}
               type="file"
@@ -464,103 +442,106 @@ export function AppShell({
               />
             </button>
 
-            {accountPopover.mounted && (
-              <div
-                role="menu"
-                aria-label={pick('Tài khoản', 'Account')}
-                onKeyDown={handleMenuKeyDown}
-                data-closing={accountPopover.closing ? 'true' : undefined}
-                className="absolute right-0 mt-2 w-72 rounded-2xl p-2 glass-popover z-50 tide-pop-in"
-              >
-                <div className="px-3 py-2.5 border-b mb-1 flex items-center gap-3" style={{ borderColor: 'var(--line)' }}>
-                  <UserAvatar
-                    db={db}
-                    googleAvatarUrl={userAvatarUrl}
-                    userEmail={userEmail}
-                    sizeClass="w-11 h-11"
-                    textClass="text-[1.0625rem]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[0.9375rem] font-semibold flex items-center gap-1.5">
-                      {userEmail ? (
-                        <Cloud className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                      ) : (
-                        <HardDrive className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {userEmail ? pick('Đã kết nối Cloud', 'Cloud Connected') : pick('Chế độ cục bộ', 'Local Mode')}
-                      </span>
-                    </div>
-                    <div className="text-[0.8125rem] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
-                      {userEmail ?? pick('Lưu trực tiếp trên thiết bị này', 'Saved locally on this device')}
-                    </div>
+            <FloatingMenuPortal
+              anchorEl={accountTriggerRef.current}
+              mounted={accountPopover.mounted}
+              closing={accountPopover.closing}
+              onClose={() => setAccountOpen(false)}
+              align="right"
+              offsetY={8}
+              role="menu"
+              ariaLabel={pick('Tài khoản', 'Account')}
+              onKeyDown={handleMenuKeyDown}
+              className="w-72 max-w-[calc(100vw-24px)] rounded-2xl p-2 shadow-xl"
+            >
+              <div className="px-3 py-2.5 border-b mb-1 flex items-center gap-3" style={{ borderColor: 'var(--line)' }}>
+                <UserAvatar
+                  db={db}
+                  googleAvatarUrl={userAvatarUrl}
+                  userEmail={userEmail}
+                  sizeClass="w-11 h-11"
+                  textClass="text-[1.0625rem]"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[0.9375rem] font-semibold flex items-center gap-1.5">
+                    {userEmail ? (
+                      <Cloud className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    ) : (
+                      <HardDrive className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {userEmail ? pick('Đã kết nối Cloud', 'Cloud Connected') : pick('Chế độ cục bộ', 'Local Mode')}
+                    </span>
+                  </div>
+                  <div className="text-[0.8125rem] mt-0.5 truncate" style={{ color: 'var(--muted)' }}>
+                    {userEmail ?? pick('Lưu trực tiếp trên thiết bị này', 'Saved locally on this device')}
                   </div>
                 </div>
+              </div>
 
+              <button
+                type="button"
+                role="menuitem"
+                autoFocus
+                onClick={() => avatarInputRef.current?.click()}
+                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+              >
+                <Camera className="w-4 h-4 opacity-75 shrink-0" />
+                {pick('Đổi ảnh đại diện (Ảnh / GIF)', 'Change avatar (Image / GIF)')}
+              </button>
+
+              {localAvatarUrl && (
                 <button
                   type="button"
                   role="menuitem"
-                  autoFocus
-                  onClick={() => avatarInputRef.current?.click()}
+                  onClick={() => void handleResetAvatar()}
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
                 >
-                  <Camera className="w-4 h-4 opacity-75 shrink-0" />
-                  {pick('Đổi ảnh đại diện (Ảnh / GIF)', 'Change avatar (Image / GIF)')}
+                  <RotateCcw className="w-4 h-4 opacity-75 shrink-0" />
+                  {userAvatarUrl
+                    ? pick('Dùng lại ảnh Google', 'Revert to Google avatar')
+                    : pick('Xóa ảnh đại diện riêng', 'Remove custom avatar')}
                 </button>
+              )}
 
-                {localAvatarUrl && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  openSettings('appearance');
+                }}
+                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+              >
+                <Settings className="w-4 h-4 opacity-75 shrink-0" />
+                {pick('Cài đặt nền & giao diện', 'Appearance & Language')}
+              </button>
+
+              {userEmail && (
+                <>
+                  <div className="my-1 border-t" style={{ borderColor: 'var(--line)' }} />
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => void handleResetAvatar()}
-                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      void signOutCloud().catch((err) => {
+                        showNotice(
+                          'error',
+                          err instanceof Error
+                            ? err.message
+                            : pick('Không thể đăng xuất lúc này.', 'Could not sign out right now.')
+                        );
+                      });
+                    }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer text-left"
                   >
-                    <RotateCcw className="w-4 h-4 opacity-75 shrink-0" />
-                    {userAvatarUrl
-                      ? pick('Dùng lại ảnh Google', 'Revert to Google avatar')
-                      : pick('Xóa ảnh đại diện riêng', 'Remove custom avatar')}
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    {pick('Đăng xuất', 'Sign out')}
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    openSettings('appearance');
-                  }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer text-left"
-                >
-                  <Settings className="w-4 h-4 opacity-75 shrink-0" />
-                  {pick('Cài đặt nền & giao diện', 'Appearance & Language')}
-                </button>
-
-                {userEmail && (
-                  <>
-                    <div className="my-1 border-t" style={{ borderColor: 'var(--line)' }} />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountOpen(false);
-                        void signOutCloud().catch((err) => {
-                          showNotice(
-                            'error',
-                            err instanceof Error
-                              ? err.message
-                              : pick('Không thể đăng xuất lúc này.', 'Could not sign out right now.')
-                          );
-                        });
-                      }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[0.9375rem] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer text-left"
-                    >
-                      <LogOut className="w-4 h-4 shrink-0" />
-                      {pick('Đăng xuất', 'Sign out')}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+                </>
+              )}
+            </FloatingMenuPortal>
             </div>
           </div>
         </header>
