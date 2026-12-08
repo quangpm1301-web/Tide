@@ -1,16 +1,23 @@
 import { create } from 'zustand';
 import { persistLanguage, readStoredLanguage, type TideLang } from '../lib/i18n';
 import {
+  applyBgPreferenceToDocument,
   applyFontToDocument,
   applyPaletteToDocument,
   applyThemeToDocument,
+  isValidTideBgMode,
+  isValidTideGradientId,
+  persistBgPreference,
   persistFont,
   persistPalette,
   persistTheme,
+  resolveInitialBgPreference,
   resolveInitialFont,
   resolveInitialPalette,
   resolveInitialTheme,
+  type TideBgMode,
   type TideFont,
+  type TideGradientId,
   type TidePalette,
   type TideTheme,
 } from '../lib/theme';
@@ -93,6 +100,8 @@ interface UiState {
   theme: TideTheme;
   colorPalette: TidePalette;
   fontFamily: TideFont;
+  bgMode: TideBgMode;
+  gradientId: TideGradientId;
   reviewModalOpen: boolean;
   workItemModal: WorkItemModalState;
   activeUndo: UndoSnapshot | null;
@@ -122,6 +131,7 @@ interface UiState {
   toggleTheme: () => TideTheme;
   setColorPalette: (palette: TidePalette, opts?: { persist?: boolean }) => void;
   setFontFamily: (font: TideFont, opts?: { persist?: boolean }) => void;
+  setBgPreference: (bgMode: TideBgMode, gradientId: string, opts?: { persist?: boolean }) => void;
   openReviewModal: () => void;
   closeReviewModal: () => void;
   openWorkItemModal: (opts: Partial<Omit<WorkItemModalState, 'open'>>) => void;
@@ -132,6 +142,7 @@ interface UiState {
 }
 
 const now = new Date();
+const initialBgPref = resolveInitialBgPreference();
 
 export const useUiStore = create<UiState>((set) => ({
   activeSection: readInitialSection(),
@@ -151,6 +162,8 @@ export const useUiStore = create<UiState>((set) => ({
   theme: resolveInitialTheme(),
   colorPalette: resolveInitialPalette(),
   fontFamily: resolveInitialFont(),
+  bgMode: initialBgPref.bgMode,
+  gradientId: initialBgPref.gradientId,
   reviewModalOpen: false,
   workItemModal: {
     open: false,
@@ -242,6 +255,18 @@ export const useUiStore = create<UiState>((set) => ({
       persistFont(fontFamily);
     }
     set({ fontFamily });
+  },
+  setBgPreference: (bgMode, gradientId, opts) => {
+    const safeMode: TideBgMode = isValidTideBgMode(bgMode) ? bgMode : 'ocean';
+    const safeGrad: TideGradientId = isValidTideGradientId(gradientId)
+      ? gradientId
+      : 'coastal-mist';
+    if (opts?.persist === false) {
+      applyBgPreferenceToDocument(safeMode, safeGrad);
+    } else {
+      persistBgPreference(safeMode, safeGrad);
+    }
+    set({ bgMode: safeMode, gradientId: safeGrad });
   },
   openReviewModal: () => set({ reviewModalOpen: true }),
   closeReviewModal: () => set({ reviewModalOpen: false }),

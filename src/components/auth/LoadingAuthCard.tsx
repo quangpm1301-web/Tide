@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   AlertCircle,
@@ -24,6 +24,7 @@ import {
   signUpWithTidePassword,
   updateTideAccountPassword,
 } from '../../lib/supabase';
+import { resolveLoadingAppearance } from '../../lib/theme';
 import { useUiStore } from '../../store/uiStore';
 
 export interface LoadingAuthCardProps {
@@ -69,7 +70,9 @@ export function LoadingAuthCard({
 }: LoadingAuthCardProps) {
   const { lang, pick } = useI18n();
   const theme = useUiStore((s) => s.theme);
+  const colorPalette = useUiStore((s) => s.colorPalette);
   const isNight = theme === 'night';
+  const appearance = resolveLoadingAppearance(theme, colorPalette);
   const cloudConfigured = isCloudConfigured();
 
   const [mode, setMode] = useState<TideAuthMode>(initialMode);
@@ -232,44 +235,39 @@ export function LoadingAuthCard({
           ? pick('Đang cập nhật mật khẩu...', 'Updating password...')
           : pick('Đang đăng nhập...', 'Signing in...');
 
-  // Adaptive Biển Sáng (calm Liquid Glass) vs Biển Đêm (deep navy ocean glass) palette
-  const inkPrimary = isNight ? '#f2f8fc' : '#0c1d28';
-  const inkSecondary = isNight ? 'rgba(184, 212, 230, 0.88)' : '#2f4d60';
-  const inkLabel = isNight ? '#d4e8f5' : '#173244';
-  const inkMuted = isNight ? 'rgba(184, 212, 230, 0.72)' : '#3d5c6f';
-  const dividerLine = isNight ? 'rgba(186, 230, 253, 0.16)' : 'rgba(14, 38, 54, 0.14)';
-  const inputBg = isNight ? 'rgba(10, 25, 41, 0.8)' : 'rgba(226, 238, 245, 0.58)';
-  const inputBorder = isNight ? 'rgba(186, 230, 253, 0.22)' : 'rgba(14, 38, 54, 0.2)';
-  const googleBg = isNight ? 'rgba(255, 255, 255, 0.075)' : 'rgba(255, 255, 255, 0.62)';
-  const googleBorder = isNight ? 'rgba(186, 230, 253, 0.22)' : 'rgba(14, 38, 54, 0.18)';
+  // Adaptive Liquid Glass palette synchronized with the user's active theme + color palette
+  const inkPrimary = appearance.primaryInk;
+  const inkSecondary = appearance.captionInk;
+  const inkLabel = appearance.labelInk;
+  const inkMuted = appearance.mutedInk;
+  const dividerLine = appearance.divider;
+  const inputBg = appearance.inputBg;
+  const inputBorder = appearance.inputBorder;
+  const googleBg = appearance.googleBg;
+  const googleBorder = appearance.googleBorder;
+
+  const authCssVars = {
+    '--tide-auth-placeholder': appearance.placeholderInk,
+    '--tide-auth-accent': appearance.accentInk,
+    '--tide-auth-accent-hover': appearance.accentHoverInk,
+  } as CSSProperties;
 
   return (
     <div
       data-tide-auth-card="true"
       data-auth-theme={theme}
+      data-auth-palette={colorPalette}
       data-auth-mode={mode}
       className="w-full max-w-[404px] rounded-[26px] border p-5 sm:p-6 transition-[background,border-color,box-shadow,color] duration-200"
-      style={
-        isNight
-          ? {
-              background: 'rgba(12, 29, 46, 0.8)',
-              borderColor: 'rgba(186, 230, 253, 0.16)',
-              boxShadow: 'inset 0 1px 0.5px rgba(224, 242, 254, 0.16), 0 24px 64px rgba(2, 10, 20, 0.52)',
-              backdropFilter: 'blur(18px)',
-              WebkitBackdropFilter: 'blur(18px)',
-              color: inkPrimary,
-            }
-          : {
-              background:
-                'linear-gradient(155deg, rgba(247, 251, 253, 0.78) 0%, rgba(235, 244, 249, 0.66) 100%)',
-              borderColor: 'rgba(255, 255, 255, 0.84)',
-              boxShadow:
-                'inset 0 1.5px 1px rgba(255, 255, 255, 0.92), inset 0 -1px 1.5px rgba(14, 116, 144, 0.12), 0 0 0 1px rgba(14, 38, 54, 0.12), 0 24px 58px rgba(12, 38, 56, 0.14)',
-              backdropFilter: 'blur(22px) saturate(165%)',
-              WebkitBackdropFilter: 'blur(22px) saturate(165%)',
-              color: inkPrimary,
-            }
-      }
+      style={{
+        ...authCssVars,
+        background: appearance.cardBg,
+        borderColor: appearance.cardBorder,
+        boxShadow: appearance.cardShadow,
+        backdropFilter: isNight ? 'blur(18px)' : 'blur(22px) saturate(165%)',
+        WebkitBackdropFilter: isNight ? 'blur(18px)' : 'blur(22px) saturate(165%)',
+        color: inkPrimary,
+      }}
     >
       <div className="mb-4 text-center">
         <h1
@@ -601,11 +599,7 @@ export function LoadingAuthCard({
           disabled={busy || !cloudConfigured}
           data-auth-submit-btn="true"
           className="w-full h-11 px-4 rounded-2xl font-bold text-[0.9375rem] flex items-center justify-center gap-2 cursor-pointer transition-all hover:brightness-95 active:scale-[0.99] disabled:opacity-55 disabled:cursor-not-allowed mt-1 shadow-sm"
-          style={
-            isNight
-              ? { background: '#f2f8fc', color: '#0b1929' }
-              : { background: '#0f1d24', color: '#ffffff' }
-          }
+          style={{ background: appearance.submitBg, color: appearance.submitInk }}
         >
           {submitting === 'password' ? (
             <>

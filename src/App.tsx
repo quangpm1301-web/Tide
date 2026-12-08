@@ -258,6 +258,11 @@ export function App({
         }
         const resolvedFont = nextFont ?? useUiStore.getState().fontFamily;
 
+        // Keep boot/loading background cache synchronized with active workspace background
+        useUiStore
+          .getState()
+          .setBgPreference(meta.preferences.bgMode, meta.preferences.gradientId);
+
         if (
           meta.preferences.oceanNight !== expectedNight ||
           meta.preferences.colorPalette !== resolvedPalette ||
@@ -448,6 +453,14 @@ export function App({
     }),
     [rawPreferences, uiTheme, uiPalette, uiFont]
   );
+
+  // Sync bgMode & gradientId changes (from Settings, Cloud Sync, or Backup Restore) to boot cache
+  useEffect(() => {
+    if (!metaLoaded || !accountMeta) return;
+    useUiStore
+      .getState()
+      .setBgPreference(accountMeta.preferences.bgMode, accountMeta.preferences.gradientId);
+  }, [metaLoaded, accountMeta?.preferences.bgMode, accountMeta?.preferences.gradientId]);
   const device = deviceSettings ?? DEFAULT_DEVICE_SETTINGS;
 
   const trashCount =

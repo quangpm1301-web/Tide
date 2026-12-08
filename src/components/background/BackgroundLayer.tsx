@@ -1,39 +1,11 @@
 import { memo, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { TideDatabase } from '../../db/dexie';
+import { TIDE_GRADIENT_PRESETS } from '../../lib/theme';
 import { OceanCanvas } from './OceanCanvas';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
 
-export const GRADIENT_PRESETS: { id: string; label: string; labelEn: string; day: string; night: string }[] = [
-  {
-    id: 'coastal-mist',
-    label: 'Sương biển sớm',
-    labelEn: 'Coastal Mist',
-    day: 'linear-gradient(155deg, #c7dce5 0%, #aecbd7 48%, #88b3c3 100%)',
-    night: 'linear-gradient(155deg, #0b1929 0%, #132c45 52%, #1a3f5c 100%)',
-  },
-  {
-    id: 'coral-dusk',
-    label: 'Hoàng hôn san hô',
-    labelEn: 'Coral Dusk',
-    day: 'linear-gradient(155deg, #e9d4c7 0%, #d8c0ba 48%, #98b9c7 100%)',
-    night: 'linear-gradient(155deg, #1b182e 0%, #2b2742 52%, #17344a 100%)',
-  },
-  {
-    id: 'lagoon-breeze',
-    label: 'Vịnh ngọc lam',
-    labelEn: 'Lagoon Breeze',
-    day: 'linear-gradient(155deg, #c4e0db 0%, #a2cfcb 50%, #75aeb8 100%)',
-    night: 'linear-gradient(155deg, #092026 0%, #10343d 52%, #124852 100%)',
-  },
-  {
-    id: 'nordic-sand',
-    label: 'Cát ấm Bắc Âu',
-    labelEn: 'Nordic Sand',
-    day: 'linear-gradient(155deg, #e5dfd5 0%, #d6cfc3 50%, #bcc9cc 100%)',
-    night: 'linear-gradient(155deg, #171c22 0%, #232b34 52%, #1b2f3d 100%)',
-  },
-];
+export const GRADIENT_PRESETS = TIDE_GRADIENT_PRESETS;
 
 interface BackgroundLayerProps {
   db: TideDatabase;

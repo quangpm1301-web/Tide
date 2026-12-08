@@ -234,6 +234,14 @@ export function SettingsModal({
     if (patch.fontFamily) {
       useUiStore.getState().setFontFamily(patch.fontFamily);
     }
+    if (patch.bgMode || patch.gradientId) {
+      useUiStore
+        .getState()
+        .setBgPreference(
+          patch.bgMode ?? preferences.bgMode,
+          patch.gradientId ?? preferences.gradientId
+        );
+    }
     const meta = await db.accountMeta.get('account');
     if (!meta) return;
     await db.accountMeta.put({

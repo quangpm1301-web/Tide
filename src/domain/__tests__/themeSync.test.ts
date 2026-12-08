@@ -4,16 +4,21 @@ import {
   applyPaletteToDocument,
   applyThemeToDocument,
   ensureFontStylesheet,
+  persistBgPreference,
   persistFont,
   persistPalette,
   persistTheme,
+  readStoredBgPreference,
   readStoredFont,
   readStoredPalette,
   readStoredTheme,
+  resolveInitialBgPreference,
   resolveInitialFont,
   resolveInitialPalette,
   resolveInitialTheme,
+  resolveLoadingAppearance,
   TIDE_FONTS,
+  TIDE_GRADIENT_PRESETS,
   TIDE_PALETTES,
 } from '../../lib/theme';
 import { useUiStore } from '../../store/uiStore';
@@ -240,5 +245,71 @@ describe('Unified Theme Sync (Welcome -> Loading -> Workspace)', () => {
     // Reset back to defaults for clean test isolation
     useUiStore.getState().setColorPalette('ocean', { persist: false });
     useUiStore.getState().setFontFamily('jakarta', { persist: false });
+  });
+
+  it('resolves distinct, palette-matched loading tones for all 6 palettes in Light and Night modes', () => {
+    const lightBackdrops = new Set<string>();
+    const nightBackdrops = new Set<string>();
+
+    for (const pal of TIDE_PALETTES) {
+      const light = resolveLoadingAppearance('light', pal.id);
+      const night = resolveLoadingAppearance('night', pal.id);
+      expect(light.bootColor).toBe(pal.lightThemeColor);
+      expect(night.bootColor).toBe(pal.nightThemeColor);
+      expect(light.backdrop).toContain(pal.lightThemeColor === '#cedee6' ? '#c9dde7' : pal.lightThemeColor);
+      expect(night.backdrop).toContain(pal.nightThemeColor);
+      expect(light.primaryInk).not.toBe(night.primaryInk);
+      lightBackdrops.add(light.backdrop);
+      nightBackdrops.add(night.backdrop);
+    }
+
+    expect(lightBackdrops.size).toBe(6);
+    expect(nightBackdrops.size).toBe(6);
+  });
+
+  it('matches exact workspace gradient backdrops and boot theme-color when bgMode is gradient', () => {
+    const { storage, metas } = mockWindowAndDocument({ stored: 'light', storedPalette: 'forest' });
+    persistTheme('light');
+    persistPalette('forest');
+
+    for (const preset of TIDE_GRADIENT_PRESETS) {
+      persistBgPreference('gradient', preset.id);
+      expect(storage.get('tide_bg_mode')).toBe('gradient');
+      expect(storage.get('tide_gradient_id')).toBe(preset.id);
+      expect(metas.get('theme-color')?.content).toBe(preset.lightThemeColor);
+
+      const lightApp = resolveLoadingAppearance('light', 'forest', {
+        bgMode: 'gradient',
+        gradientId: preset.id,
+      });
+      const nightApp = resolveLoadingAppearance('night', 'forest', {
+        bgMode: 'gradient',
+        gradientId: preset.id,
+      });
+      expect(lightApp.backdrop).toBe(preset.day);
+      expect(nightApp.backdrop).toBe(preset.night);
+      expect(lightApp.bootColor).toBe(preset.lightThemeColor);
+      expect(nightApp.bootColor).toBe(preset.nightThemeColor);
+      // Ink & glass tokens still stay true to active forest palette
+      expect(lightApp.primaryInk).toBe('#10241b');
+      expect(nightApp.primaryInk).toBe('#eef8f3');
+    }
+
+    expect(readStoredBgPreference()).toEqual({ bgMode: 'gradient', gradientId: 'nordic-sand' });
+
+    // Switching back to living ocean restores the active palette boot color
+    useUiStore.getState().setBgPreference('ocean', 'coastal-mist');
+    expect(storage.get('tide_bg_mode')).toBe('ocean');
+    expect(metas.get('theme-color')?.content).toBe('#d4e4da');
+
+    // Clean up default state
+    useUiStore.getState().setColorPalette('ocean', { persist: false });
+    useUiStore.getState().setBgPreference('ocean', 'coastal-mist', { persist: false });
+  });
+
+  it('defaults bgPreference to ocean/coastal-mist when storage is empty or corrupted', () => {
+    mockWindowAndDocument({});
+    expect(readStoredBgPreference()).toBeNull();
+    expect(resolveInitialBgPreference()).toEqual({ bgMode: 'ocean', gradientId: 'coastal-mist' });
   });
 });

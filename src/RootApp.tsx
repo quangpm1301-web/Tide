@@ -20,9 +20,12 @@ import {
   applyFontToDocument,
   applyPaletteToDocument,
   applyThemeToDocument,
+  isValidTideBgMode,
   isValidTideFont,
+  isValidTideGradientId,
   isValidTidePalette,
   readStoredTheme,
+  resolveLoadingAppearance,
 } from './lib/theme';
 import { useUiStore } from './store/uiStore';
 
@@ -76,6 +79,7 @@ export function RootApp() {
   const setColorPalette = useUiStore((s) => s.setColorPalette);
   const fontFamily = useUiStore((s) => s.fontFamily);
   const setFontFamily = useUiStore((s) => s.setFontFamily);
+  const setBgPreference = useUiStore((s) => s.setBgPreference);
 
   // Keep DOM <html data-theme data-palette data-font> + <meta name="color-scheme"> + document title & lang synced across Welcome, Loading, and Workspace
   useEffect(() => {
@@ -106,6 +110,10 @@ export function RootApp() {
         setColorPalette(e.newValue, { persist: false });
       } else if (e.key === 'tide_font' && isValidTideFont(e.newValue)) {
         setFontFamily(e.newValue, { persist: false });
+      } else if (e.key === 'tide_bg_mode' && isValidTideBgMode(e.newValue)) {
+        setBgPreference(e.newValue, useUiStore.getState().gradientId, { persist: false });
+      } else if (e.key === 'tide_gradient_id' && isValidTideGradientId(e.newValue)) {
+        setBgPreference(useUiStore.getState().bgMode, e.newValue, { persist: false });
       }
     };
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -121,7 +129,7 @@ export function RootApp() {
       window.removeEventListener('storage', onStorage);
       mq?.removeEventListener('change', onOsChange);
     };
-  }, [setTheme, setColorPalette, setFontFamily]);
+  }, [setTheme, setColorPalette, setFontFamily, setBgPreference]);
   const [authState, setAuthState] = useState<OpeningAuthState>('checking');
   const [session, setSession] = useState<Session | null>(null);
   const [recoveryPending, setRecoveryPending] = useState<boolean>(() =>
@@ -385,10 +393,7 @@ export function RootApp() {
             <div
               className="min-h-dvh w-full"
               style={{
-                background:
-                  theme === 'night'
-                    ? 'radial-gradient(circle at 50% 42%, #132d47 0%, #0b1929 74%)'
-                    : 'radial-gradient(circle at 50% 42%, #dce9ef 0%, #bfd4df 76%)',
+                background: resolveLoadingAppearance(theme, colorPalette).welcomeFallback,
               }}
             />
           ) : null

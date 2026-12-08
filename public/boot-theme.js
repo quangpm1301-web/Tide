@@ -21,11 +21,22 @@
       coral: { light: '#ebd7d1', night: '#1d1215' },
       mono: { light: '#dfe5ec', night: '#0d1117' },
     };
+    var gradientColors = {
+      'coastal-mist': { light: '#aecbd7', night: '#0b1929' },
+      'coral-dusk': { light: '#d8c0ba', night: '#1b182e' },
+      'lagoon-breeze': { light: '#a2cfcb', night: '#092026' },
+      'nordic-sand': { light: '#d6cfc3', night: '#171c22' },
+    };
     var storedPalette = localStorage.getItem('tide_palette');
     var resolvedPalette = storedPalette && paletteColors[storedPalette] ? storedPalette : 'ocean';
     root.setAttribute('data-palette', resolvedPalette);
 
-    var bgColor = paletteColors[resolvedPalette][resolved];
+    var storedBgMode = localStorage.getItem('tide_bg_mode');
+    var storedGradient = localStorage.getItem('tide_gradient_id');
+    var bgColor =
+      storedBgMode === 'gradient' && storedGradient && gradientColors[storedGradient]
+        ? gradientColors[storedGradient][resolved]
+        : paletteColors[resolvedPalette][resolved];
     root.style.backgroundColor = bgColor;
 
     var csMeta = document.querySelector('meta[name="color-scheme"]');
