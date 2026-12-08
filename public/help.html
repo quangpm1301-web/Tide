@@ -181,10 +181,19 @@
         display: inline-block; padding: 0.1rem 0.45rem; border-radius: 6px;
         border: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; color: var(--ink);
       }
-      .contact {
-        margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line);
+      .feedback-section {
+        margin-top: 1.75rem; padding-top: 1.35rem; border-top: 1px solid var(--line);
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
       }
-      .contact a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+      .feedback-section .feedback-copy { flex: 1 1 260px; }
+      .feedback-cta {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.65rem 1.2rem; border-radius: 9999px;
+        background: var(--pill-bg); color: var(--pill-ink);
+        text-decoration: none; font-weight: 700; font-size: 0.9375rem;
+        transition: opacity 150ms ease;
+      }
+      .feedback-cta:hover { opacity: 0.9; }
       footer {
         margin-top: 1.75rem; display: flex; flex-wrap: wrap; justify-content: space-between;
         gap: 0.75rem; font-size: 0.875rem; color: var(--muted);
@@ -206,6 +215,7 @@
         </a>
         <nav aria-label="Trang công khai">
           <a href="/welcome">Giới thiệu</a>
+          <a href="/feedback">Góp ý</a>
           <a href="/terms">Điều khoản</a>
           <a href="/privacy">Quyền riêng tư</a>
           <a href="/" class="cta">Mở Tide</a>
@@ -255,25 +265,31 @@
           <details class="faq-item">
             <summary>Điều hướng nhanh bằng bàn phím, đường dẫn mục &amp; bảng lệnh ⌘K</summary>
             <div class="faq-body">
-              <p>Mỗi mục đều có đường dẫn riêng (<code>/</code> cho Kế hoạch, <code>/notes</code> cho Ghi chú, <code>/projects</code> cho Dự án, <code>/finance</code> cho Tài chính, <code>/relax</code> cho Thư giãn, <code>/trash</code> cho Thùng rác) nên bạn có thể đánh dấu trang hoặc dùng nút Back/Forward của trình duyệt. Nhấn <kbd>Ctrl</kbd>+<kbd>K</kbd> (hoặc <kbd>⌘</kbd>+<kbd>K</kbd>) để mở <strong>Tìm nhanh &amp; Bảng lệnh</strong>; nhấn <kbd>Tab</kbd> ngay đầu trang để hiện nút <em>Bỏ qua đến nội dung chính</em>; nhấn <kbd>Esc</kbd> để đóng hộp thoại.</p>
+              <p>Mỗi mục đều có đường dẫn riêng (<code>/</code> cho Kế hoạch, <code>/notes</code> cho Ghi chú, <code>/projects</code> cho Dự án, <code>/finance</code> cho Tài chính, <code>/relax</code> cho Thư giãn, <code>/trash</code> cho Thùng rác, <code>/feedback</code> cho Góp ý công khai) nên bạn có thể đánh dấu trang hoặc dùng nút Back/Forward của trình duyệt. Nhấn <kbd>Ctrl</kbd>+<kbd>K</kbd> (hoặc <kbd>⌘</kbd>+<kbd>K</kbd>) để mở <strong>Tìm nhanh &amp; Bảng lệnh</strong>; nhấn <kbd>Tab</kbd> ngay đầu trang để hiện nút <em>Bỏ qua đến nội dung chính</em>; nhấn <kbd>Esc</kbd> để đóng hộp thoại.</p>
             </div>
           </details>
         </section>
 
-        <section id="contact" class="contact" aria-labelledby="help-contact-heading" style="scroll-margin-top: 24px;">
-          <h2 id="help-contact-heading">Liên hệ, góp ý &amp; báo lỗi</h2>
-          <p>
-            Cần hỗ trợ, góp ý cải thiện Tide hoặc báo lỗi hiển thị? Liên hệ trực tiếp với nhà phát triển qua
-            <a href="https://www.facebook.com/pham.quang.812951" target="_blank" rel="noopener noreferrer">Facebook</a>
-            hoặc
-            <a href="https://www.instagram.com/_miq.quagnn/" target="_blank" rel="noopener noreferrer">Instagram (@_miq.quagnn)</a>.
-          </p>
+        <section id="feedback" class="feedback-section" aria-labelledby="help-feedback-heading" style="scroll-margin-top: 24px;">
+          <div class="feedback-copy">
+            <h2 id="help-feedback-heading">Góp ý công khai (ẩn danh)</h2>
+            <p>
+              Có ý tưởng tính năng mới, góp ý giao diện hoặc muốn báo lỗi? Mọi người đều có thể gửi góp ý ẩn danh và xem các ý kiến công khai tại bảng Góp ý của Tide.
+            </p>
+          </div>
+          <a href="/feedback" class="feedback-cta">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 7.2A3.7 3.7 0 0 1 8.2 3.5h7.6a3.7 3.7 0 0 1 3.7 3.7v5.3a3.7 3.7 0 0 1-3.7 3.7h-4.7l-3.65 3.05a.75.75 0 0 1-1.23-.58V16.2A3.7 3.7 0 0 1 4.5 12.5V7.2Z" />
+              <path d="M8.1 10.1c1.15-1.2 2.45-1.2 3.9 0s2.75 1.2 3.9 0" />
+            </svg>
+            <span>Mở bảng Góp ý</span>
+          </a>
         </section>
       </main>
 
       <footer role="contentinfo" aria-label="Chân trang Hướng dẫn Tide">
         <span>Tide — Nhẹ nhàng theo nhịp riêng của bạn</span>
-        <nav aria-label="Liên kết cuối trang"><a href="/">Quay lại ứng dụng</a> | <a href="/terms">Điều khoản sử dụng</a> | <a href="/privacy">Quyền riêng tư</a></nav>
+        <nav aria-label="Liên kết cuối trang"><a href="/">Quay lại ứng dụng</a> | <a href="/feedback">Góp ý</a> | <a href="/terms">Điều khoản sử dụng</a> | <a href="/privacy">Quyền riêng tư</a></nav>
       </footer>
     </div>
   </body>

@@ -1,8 +1,8 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash)", "destination": "/" },
-    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash)/", "destination": "/" }
+    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash|feedback)", "destination": "/" },
+    { "source": "/(planner|notes|quick-notes|projects|project|finance|relax|trash|feedback)/", "destination": "/" }
   ],
   "headers": [
     {

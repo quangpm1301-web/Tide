@@ -26,7 +26,6 @@ import {
 import { AppShell } from './components/layout/AppShell';
 import { TopLayerToast } from './components/ui/TopLayerToast';
 import { UndoToast } from './components/ui/UndoToast';
-import { SupportModal } from './components/support/SupportModal';
 import { CommandPalette } from './components/command/CommandPalette';
 import { SyncStatusModal } from './components/sync/SyncStatusModal';
 import { GuestImportModal } from './components/sync/GuestImportModal';
@@ -36,6 +35,7 @@ import { ProjectsPage } from './features/projects/ProjectsPage';
 import { FinancePage } from './features/finance/FinancePage';
 import { RelaxPage } from './features/relax/RelaxPage';
 import { TrashPage } from './features/trash/TrashPage';
+import { FeedbackPage } from './features/feedback/FeedbackPage';
 import { SettingsModal } from './features/settings/SettingsModal';
 
 const MemoPlannerPage = memo(PlannerPage);
@@ -43,6 +43,7 @@ const MemoQuickNotesPage = memo(QuickNotesPage);
 const MemoProjectsPage = memo(ProjectsPage);
 const MemoFinancePage = memo(FinancePage);
 const MemoTrashPage = memo(TrashPage);
+const MemoFeedbackPage = memo(FeedbackPage);
 
 const EMPTY_LIST: never[] = [];
 const FOCUS_SYNC_COOLDOWN_MS = 15_000;
@@ -601,6 +602,8 @@ export function App({
               financeTransactions={financeTransactions}
             />
           )}
+
+          {activeSection === 'feedback' && <MemoFeedbackPage />}
         </div>
       )}
 
@@ -647,8 +650,6 @@ export function App({
           onImported={() => triggerSync({ manual: true })}
         />
       )}
-
-      <SupportModal />
 
       <CommandPalette
         db={db}

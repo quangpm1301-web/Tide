@@ -23,7 +23,14 @@ import {
 } from '../lib/theme';
 import type { UndoSnapshot, WorkItemKind } from '../types/models';
 
-export type NavSection = 'planner' | 'trash' | 'quick-notes' | 'projects' | 'relax' | 'finance';
+export type NavSection =
+  | 'planner'
+  | 'trash'
+  | 'quick-notes'
+  | 'projects'
+  | 'relax'
+  | 'finance'
+  | 'feedback';
 
 export const SECTION_PATHS: Record<NavSection, string> = {
   planner: '/',
@@ -32,6 +39,7 @@ export const SECTION_PATHS: Record<NavSection, string> = {
   finance: '/finance',
   relax: '/relax',
   trash: '/trash',
+  feedback: '/feedback',
 };
 
 export function parseSectionFromLocation(pathname: string, search = ''): NavSection {
@@ -41,6 +49,7 @@ export function parseSectionFromLocation(pathname: string, search = ''): NavSect
   if (normalized === '/finance') return 'finance';
   if (normalized === '/relax') return 'relax';
   if (normalized === '/trash') return 'trash';
+  if (normalized === '/feedback') return 'feedback';
   if (normalized === '/planner') return 'planner';
 
   if (search) {
@@ -52,6 +61,7 @@ export function parseSectionFromLocation(pathname: string, search = ''): NavSect
       if (q === 'finance') return 'finance';
       if (q === 'relax') return 'relax';
       if (q === 'trash') return 'trash';
+      if (q === 'feedback') return 'feedback';
     } catch {
       // ignore malformed query strings
     }
@@ -94,7 +104,6 @@ interface UiState {
   mobileDrawerOpen: boolean;
   settingsOpen: boolean;
   settingsInitialTab: 'appearance' | 'backup';
-  supportOpen: boolean;
   commandOpen: boolean;
   language: TideLang;
   theme: TideTheme;
@@ -121,8 +130,6 @@ interface UiState {
   setMobileDrawerOpen: (open: boolean) => void;
   openSettings: (tab?: 'appearance' | 'backup') => void;
   closeSettings: () => void;
-  openSupport: () => void;
-  closeSupport: () => void;
   openCommand: () => void;
   closeCommand: () => void;
   toggleCommand: () => void;
@@ -156,7 +163,6 @@ export const useUiStore = create<UiState>((set) => ({
   mobileDrawerOpen: false,
   settingsOpen: false,
   settingsInitialTab: 'appearance',
-  supportOpen: false,
   commandOpen: false,
   language: readStoredLanguage(),
   theme: resolveInitialTheme(),
@@ -214,8 +220,6 @@ export const useUiStore = create<UiState>((set) => ({
   openSettings: (tab = 'appearance') =>
     set({ settingsOpen: true, settingsInitialTab: tab, mobileDrawerOpen: false }),
   closeSettings: () => set({ settingsOpen: false }),
-  openSupport: () => set({ supportOpen: true, mobileDrawerOpen: false }),
-  closeSupport: () => set({ supportOpen: false }),
   openCommand: () => set({ commandOpen: true, mobileDrawerOpen: false }),
   closeCommand: () => set({ commandOpen: false }),
   toggleCommand: () => set((s) => ({ commandOpen: !s.commandOpen, mobileDrawerOpen: false })),

@@ -1464,32 +1464,6 @@ select:not(.tide-bare-input):focus-visible {
   transition-duration: 0.01ms;
 }
 
-@keyframes tide-heart-beat {
-  0%, 100% {
-    transform: scale(1);
-  }
-  40% {
-    transform: scale(1.14);
-  }
-  70% {
-    transform: scale(0.96);
-  }
-}
-
-.group:hover .tide-heart-hover {
-  animation: tide-heart-beat 560ms var(--ease-tide);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .group:hover .tide-heart-hover {
-    animation: none;
-  }
-}
-
-:root[data-motion='reduced'] .group:hover .tide-heart-hover {
-  animation: none;
-}
-
 /* Smooth Floating Rail slide-left choreography for Relax enter/exit */
 .tide-sidebar-shell {
   transition:

@@ -26,7 +26,8 @@ export default defineConfig({
         const distDir = resolve(__dirname, 'dist');
         const indexPath = resolve(distDir, 'index.html');
         try {
-          const html = readFileSync(indexPath, 'utf8')
+          const baseHtml = readFileSync(indexPath, 'utf8');
+          const welcomeHtml = baseHtml
             .replace(
               '<link rel="canonical" href="https://tide-bobby.vercel.app/" />',
               '<link rel="canonical" href="https://tide-bobby.vercel.app/welcome" />'
@@ -35,7 +36,18 @@ export default defineConfig({
               '<meta property="og:url" content="https://tide-bobby.vercel.app/" />',
               '<meta property="og:url" content="https://tide-bobby.vercel.app/welcome" />'
             );
-          writeFileSync(resolve(distDir, 'welcome.html'), html, 'utf8');
+          writeFileSync(resolve(distDir, 'welcome.html'), welcomeHtml, 'utf8');
+
+          const feedbackHtml = baseHtml
+            .replace(
+              '<link rel="canonical" href="https://tide-bobby.vercel.app/" />',
+              '<link rel="canonical" href="https://tide-bobby.vercel.app/feedback" />'
+            )
+            .replace(
+              '<meta property="og:url" content="https://tide-bobby.vercel.app/" />',
+              '<meta property="og:url" content="https://tide-bobby.vercel.app/feedback" />'
+            );
+          writeFileSync(resolve(distDir, 'feedback.html'), feedbackHtml, 'utf8');
         } catch {
           // skip during non-build contexts (e.g. vitest)
         }
@@ -54,8 +66,6 @@ export default defineConfig({
         'icon-512.png',
         'og-tide.png',
         'og-tide-v2.png',
-        'qr-mbbank.png',
-        'qr-momo.png',
         'boot-theme.js',
       ],
       manifest: {
@@ -84,7 +94,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['landing/**', 'welcome.html'],
+        globIgnores: ['landing/**', 'welcome.html', 'feedback.html'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/help/, /^\/privacy/, /^\/terms/, /^\/404/, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
       },

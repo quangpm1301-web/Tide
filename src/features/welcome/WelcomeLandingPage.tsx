@@ -32,7 +32,7 @@ import {
 import { OceanCanvas } from '../../components/background/OceanCanvas';
 import { LanguageToggle } from '../../components/ui/LanguageToggle';
 import { TideLogo } from '../../components/ui/TideLogo';
-import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
+import { useI18n } from '../../lib/i18n';
 import { isCloudConfigured } from '../../lib/supabase';
 import { preloadAllTideFonts, TIDE_FONTS, TIDE_PALETTES } from '../../lib/theme';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
@@ -50,6 +50,7 @@ const LazyLandingSolarDemo = lazy(() => import('./LandingSolarDemo'));
 
 interface WelcomeLandingPageProps {
   onOpenApp: () => void;
+  onOpenFeedback?: () => void;
 }
 
 type ModuleId = 'planner' | 'notes' | 'projects' | 'finance' | 'relax';
@@ -75,7 +76,7 @@ function readInitialExpandedModule(): ModuleId | null {
   return window.innerWidth < 768 ? null : 'planner';
 }
 
-export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProps) {
+export default function WelcomeLandingPage({ onOpenApp, onOpenFeedback }: WelcomeLandingPageProps) {
   const { lang, pick } = useI18n();
   const theme = useUiStore((s) => s.theme);
   const toggleTheme = useUiStore((s) => s.toggleTheme);
@@ -1354,7 +1355,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
         </section>
       </main>
 
-      {/* Clean Minimal Footer with Contact & Legal Links */}
+      {/* Clean Minimal Footer with Feedback & Legal Links */}
       <footer role="contentinfo" className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-8">
         <div
           className="pt-5 border-t flex flex-wrap items-center justify-between gap-3 text-[0.875rem]"
@@ -1365,7 +1366,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
             <span>{pick('Tide — Nhẹ nhàng theo nhịp riêng của bạn', 'Tide — Move gently at your own rhythm')}</span>
           </div>
           <nav
-            aria-label={pick('Liên kết hỗ trợ, liên hệ và pháp lý', 'Support, contact and legal links')}
+            aria-label={pick('Liên kết hỗ trợ, góp ý và pháp lý', 'Support, feedback and legal links')}
             className="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold"
             style={{ color: 'var(--ink)' }}
           >
@@ -1382,24 +1383,17 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
             <a href="/help" className="tide-line-link">
               {pick('Hướng dẫn', 'Help')}
             </a>
-            <a href="/help#contact" className="tide-line-link">
-              {pick('Liên hệ', 'Contact')}
-            </a>
             <a
-              href={SOCIAL_LINKS.facebook}
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/feedback"
+              onClick={(e) => {
+                if (onOpenFeedback && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenFeedback();
+                }
+              }}
               className="tide-line-link"
             >
-              Facebook
-            </a>
-            <a
-              href={SOCIAL_LINKS.instagram}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tide-line-link"
-            >
-              Instagram
+              {pick('Góp ý', 'Feedback')}
             </a>
             <a href="/terms" className="tide-line-link">
               {pick('Điều khoản sử dụng', 'Terms of Use')}

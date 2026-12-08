@@ -24,6 +24,7 @@ const VALID_WORKSPACE_PREFIXES = new Set([
   '/finance',
   '/relax',
   '/trash',
+  '/feedback',
 ]);
 
 /**

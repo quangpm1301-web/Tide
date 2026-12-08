@@ -4,7 +4,6 @@ import {
   Check,
   Compass,
   FolderKanban,
-  Heart,
   MoreHorizontal,
   NotebookPen,
   Send,
@@ -28,6 +27,7 @@ import { useI18n } from '../../lib/i18n';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { DeviceSettings } from '../../types/models';
+import { FeedbackIcon } from '../ui/FeedbackIcon';
 import { TideLogo } from '../ui/TideLogo';
 
 export { TideLogo };
@@ -61,7 +61,6 @@ export function Sidebar({
     activeSection,
     setActiveSection,
     openSettings,
-    openSupport,
     mobileDrawerOpen,
     setMobileDrawerOpen,
     showNotice,
@@ -265,7 +264,8 @@ export function Sidebar({
     : activeSection === 'planner' ||
         activeSection === 'quick-notes' ||
         activeSection === 'relax' ||
-        activeSection === 'trash'
+        activeSection === 'trash' ||
+        activeSection === 'feedback'
       ? activeSection
       : null;
 
@@ -1056,20 +1056,30 @@ export function Sidebar({
 
         <button
           type="button"
+          onClick={() => setActiveSection('feedback')}
+          aria-current={activeSection === 'feedback' ? 'page' : undefined}
+          className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1rem] leading-snug transition-colors cursor-pointer active:scale-[0.985] ${
+            activeSection === 'feedback'
+              ? 'shadow-sm font-[650]'
+              : 'font-semibold opacity-90 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+          }`}
+          style={
+            activeSection === 'feedback'
+              ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+              : undefined
+          }
+        >
+          <FeedbackIcon className="w-5 h-5 shrink-0" strokeWidth={2} />
+          <span className="flex-1 text-left truncate">{pick('Góp ý', 'Feedback')}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => openSettings('appearance')}
           className="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1rem] leading-snug font-semibold transition-colors cursor-pointer active:scale-[0.985] opacity-90 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
         >
           <Settings className="w-5 h-5 shrink-0" strokeWidth={2} />
           <span className="flex-1 text-left truncate">{pick('Cài đặt', 'Settings')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={openSupport}
-          className="group w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1rem] leading-snug font-semibold transition-colors cursor-pointer active:scale-[0.985] opacity-90 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
-        >
-          <Heart className="w-5 h-5 shrink-0 text-rose-500 tide-heart-hover" strokeWidth={2} />
-          <span className="flex-1 text-left truncate">{pick('Ủng hộ', 'Support')}</span>
         </button>
 
         <a
@@ -1443,7 +1453,7 @@ export function Sidebar({
                 aria-hidden="true"
               />
 
-              {/* Compact Utility Icons: Thùng rác, Cài đặt, Ủng hộ */}
+              {/* Compact Utility Icons: Thùng rác, Góp ý, Cài đặt */}
               <nav
                 aria-label={pick('Tiện ích', 'Utilities')}
                 className="relative z-[1] flex items-center gap-0.5 sm:gap-1"
@@ -1516,11 +1526,11 @@ export function Sidebar({
                 </button>
 
                 <button
-                  ref={(el) => setDockBtnRef('settings', el)}
+                  ref={(el) => setDockBtnRef('feedback', el)}
                   type="button"
                   onPointerEnter={(e) => {
                     if (e.pointerType !== 'touch') {
-                      activateFloatingTip(5, pick('Cài đặt', 'Settings'), e.currentTarget);
+                      activateFloatingTip(5, pick('Góp ý', 'Feedback'), e.currentTarget);
                     }
                   }}
                   onPointerDown={() => handleDockItemPressDown(5)}
@@ -1528,7 +1538,48 @@ export function Sidebar({
                   onPointerCancel={() => handleDockItemPressRelease(5)}
                   onFocus={(e) => {
                     if (e.currentTarget.matches(':focus-visible')) {
-                      activateFloatingTip(5, pick('Cài đặt', 'Settings'), e.currentTarget);
+                      activateFloatingTip(5, pick('Góp ý', 'Feedback'), e.currentTarget);
+                    }
+                  }}
+                  onClick={() => {
+                    closeMorePopover();
+                    setActiveSection('feedback');
+                    dismissAfterTouchAction();
+                  }}
+                  aria-current={activeSection === 'feedback' ? 'page' : undefined}
+                  aria-label={pick('Góp ý công khai', 'Public Feedback')}
+                  data-dock-item="feedback"
+                  data-active={activeSection === 'feedback' ? 'true' : 'false'}
+                  className="tide-dock-btn group w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    ref={(el) => {
+                      iconWrapRefs.current[5] = el;
+                    }}
+                    className="tide-dock-icon-wrap"
+                    aria-hidden="true"
+                  >
+                    <FeedbackIcon
+                      className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]"
+                      strokeWidth={activeSection === 'feedback' ? 2.15 : 1.9}
+                    />
+                  </span>
+                </button>
+
+                <button
+                  ref={(el) => setDockBtnRef('settings', el)}
+                  type="button"
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      activateFloatingTip(6, pick('Cài đặt', 'Settings'), e.currentTarget);
+                    }
+                  }}
+                  onPointerDown={() => handleDockItemPressDown(6)}
+                  onPointerUp={() => handleDockItemPressRelease(6)}
+                  onPointerCancel={() => handleDockItemPressRelease(6)}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(':focus-visible')) {
+                      activateFloatingTip(6, pick('Cài đặt', 'Settings'), e.currentTarget);
                     }
                   }}
                   onClick={() => {
@@ -1543,52 +1594,12 @@ export function Sidebar({
                 >
                   <span
                     ref={(el) => {
-                      iconWrapRefs.current[5] = el;
-                    }}
-                    className="tide-dock-icon-wrap"
-                    aria-hidden="true"
-                  >
-                    <Settings className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]" strokeWidth={1.9} />
-                  </span>
-                </button>
-
-                <button
-                  ref={(el) => setDockBtnRef('support', el)}
-                  type="button"
-                  onPointerEnter={(e) => {
-                    if (e.pointerType !== 'touch') {
-                      activateFloatingTip(6, pick('Ủng hộ', 'Support'), e.currentTarget);
-                    }
-                  }}
-                  onPointerDown={() => handleDockItemPressDown(6)}
-                  onPointerUp={() => handleDockItemPressRelease(6)}
-                  onPointerCancel={() => handleDockItemPressRelease(6)}
-                  onFocus={(e) => {
-                    if (e.currentTarget.matches(':focus-visible')) {
-                      activateFloatingTip(6, pick('Ủng hộ', 'Support'), e.currentTarget);
-                    }
-                  }}
-                  onClick={() => {
-                    closeMorePopover();
-                    openSupport();
-                    dismissAfterTouchAction();
-                  }}
-                  aria-label={pick('Ủng hộ', 'Support')}
-                  data-dock-utility="support"
-                  data-active="false"
-                  className="tide-dock-btn group w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center cursor-pointer"
-                >
-                  <span
-                    ref={(el) => {
                       iconWrapRefs.current[6] = el;
                     }}
                     className="tide-dock-icon-wrap"
                     aria-hidden="true"
                   >
-                    <Heart
-                      className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] text-rose-500 tide-heart-hover"
-                      strokeWidth={1.9}
-                    />
+                    <Settings className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]" strokeWidth={1.9} />
                   </span>
                 </button>
               </nav>

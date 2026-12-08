@@ -1432,3 +1432,44 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 11. Anonymous Public Feedback Wall (Everyone can read & post anonymously)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.public_feedback (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  message TEXT NOT NULL CHECK (char_length(btrim(message)) BETWEEN 3 AND 500),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_public_feedback_created_at
+  ON public.public_feedback (created_at DESC);
+
+ALTER TABLE public.public_feedback ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS public_feedback_select_all ON public.public_feedback;
+CREATE POLICY public_feedback_select_all
+  ON public.public_feedback
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS public_feedback_insert_all ON public.public_feedback;
+CREATE POLICY public_feedback_insert_all
+  ON public.public_feedback
+  FOR INSERT
+  TO anon, authenticated
+  WITH CHECK (char_length(btrim(message)) BETWEEN 3 AND 500);
+
+REVOKE ALL ON TABLE public.public_feedback FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    GRANT SELECT, INSERT ON TABLE public.public_feedback TO anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    GRANT SELECT, INSERT ON TABLE public.public_feedback TO authenticated;
+  END IF;
+END;
+$$;

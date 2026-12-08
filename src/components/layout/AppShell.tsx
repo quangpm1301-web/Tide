@@ -17,7 +17,7 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { createQuickNote } from '../../domain/notes';
 import { handleMenuKeyDown } from '../../lib/a11y';
-import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
+import { useI18n } from '../../lib/i18n';
 import { signOutCloud } from '../../lib/supabase';
 import { applyFontToDocument, applyPaletteToDocument, applyThemeToDocument } from '../../lib/theme';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
@@ -66,7 +66,15 @@ export function AppShell({
   onOpenWelcome,
   children,
 }: AppShellProps) {
-  const { activeSection, mobileDrawerOpen, setMobileDrawerOpen, openSettings, openCommand, showNotice } = useUiStore();
+  const {
+    activeSection,
+    setActiveSection,
+    mobileDrawerOpen,
+    setMobileDrawerOpen,
+    openSettings,
+    openCommand,
+    showNotice,
+  } = useUiStore();
   const { pick } = useI18n();
   const { localAvatarUrl } = useLocalAvatar(db);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -583,24 +591,17 @@ export function AppShell({
               <a href="/help" className="tide-line-link">
                 {pick('Hướng dẫn & FAQ', 'Help & FAQ')}
               </a>
-              <a href="/help#contact" className="tide-line-link">
-                {pick('Liên hệ', 'Contact')}
-              </a>
               <a
-                href={SOCIAL_LINKS.facebook}
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/feedback"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    setActiveSection('feedback');
+                  }
+                }}
                 className="tide-line-link"
               >
-                Facebook
-              </a>
-              <a
-                href={SOCIAL_LINKS.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tide-line-link"
-              >
-                Instagram
+                {pick('Góp ý', 'Feedback')}
               </a>
               <a href="/terms" className="tide-line-link">
                 {pick('Điều khoản sử dụng', 'Terms of Use')}

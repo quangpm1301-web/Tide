@@ -13,7 +13,7 @@ import {
   inspectGuestPlannerData,
   type GuestPlannerSummary,
 } from '../../lib/guestImport';
-import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
+import { useI18n } from '../../lib/i18n';
 import { resolveLoadingAppearance } from '../../lib/theme';
 import { useUiStore } from '../../store/uiStore';
 import {
@@ -548,6 +548,8 @@ export interface TideOpeningScreenProps {
   onAuthenticated?: (session: Session) => void;
   /** Navigate back to public /welcome landing page */
   onOpenWelcome?: () => void;
+  /** Navigate to public /feedback board */
+  onOpenFeedback?: () => void;
   /** Retry workspace initialization after an error */
   onRetryWorkspace?: () => void;
   /** Sign out from error recovery state */
@@ -572,6 +574,7 @@ export function TideOpeningScreen({
   workspaceError = null,
   onAuthenticated,
   onOpenWelcome,
+  onOpenFeedback,
   onRetryWorkspace,
   onSignOut,
   onComplete,
@@ -1604,32 +1607,28 @@ export function TideOpeningScreen({
               </div>
               <footer
                 role="contentinfo"
-                aria-label={pick('Liên hệ và pháp lý Tide', 'Tide contact and legal links')}
+                aria-label={pick('Góp ý và pháp lý Tide', 'Tide feedback and legal links')}
                 className="w-full mt-4 select-text"
               >
                 <nav
-                  aria-label={pick('Liên kết liên hệ và điều khoản', 'Contact and terms links')}
+                  aria-label={pick('Liên kết góp ý và điều khoản', 'Feedback and terms links')}
                   className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 text-[0.78rem] font-medium"
                   style={{ color: activeCaptionInk }}
                 >
-                  <a href="/help#contact" className="tide-line-link hover:opacity-100 opacity-90">
-                    {pick('Liên hệ', 'Contact')}
-                  </a>
                   <a
-                    href={SOCIAL_LINKS.facebook}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href="/feedback"
+                    onClick={(e) => {
+                      if (onOpenFeedback && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        onOpenFeedback();
+                      }
+                    }}
                     className="tide-line-link hover:opacity-100 opacity-90"
                   >
-                    Facebook
+                    {pick('Góp ý', 'Feedback')}
                   </a>
-                  <a
-                    href={SOCIAL_LINKS.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="tide-line-link hover:opacity-100 opacity-90"
-                  >
-                    Instagram
+                  <a href="/help" className="tide-line-link hover:opacity-100 opacity-90">
+                    {pick('Hướng dẫn', 'Help')}
                   </a>
                   <a href="/terms" className="tide-line-link hover:opacity-100 opacity-90">
                     {pick('Điều khoản sử dụng', 'Terms of Use')}

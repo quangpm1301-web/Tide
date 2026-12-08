@@ -3,17 +3,6 @@ import { useUiStore } from '../store/uiStore';
 
 export type TideLang = 'vi' | 'en';
 
-export const SOCIAL_LINKS = {
-  facebook: 'https://www.facebook.com/pham.quang.812951',
-  instagram: 'https://www.instagram.com/_miq.quagnn/',
-} as const;
-
-export const SUPPORT_INFO = {
-  holderName: 'PHAM MINH QUANG',
-  accountNumber: '0961288579',
-  transferNote: 'Ung ho Tide',
-} as const;
-
 export function readStoredLanguage(): TideLang {
   if (typeof window === 'undefined') return 'vi';
   try {

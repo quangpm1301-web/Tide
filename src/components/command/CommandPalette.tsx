@@ -4,7 +4,6 @@ import {
   CalendarDays,
   FolderKanban,
   Globe,
-  Heart,
   Moon,
   NotebookPen,
   Plus,
@@ -29,6 +28,7 @@ import type {
   QuickNote,
   WorkItem,
 } from '../../types/models';
+import { FeedbackIcon } from '../ui/FeedbackIcon';
 import { ModalDialog } from '../ui/ModalDialog';
 
 type ScopeFilter = 'all' | 'planner' | 'notes' | 'projects' | 'finance' | 'actions';
@@ -47,7 +47,7 @@ interface PaletteRow {
   scope: Exclude<ScopeFilter, 'all'>;
   title: string;
   subtitle: string;
-  icon: typeof Search;
+  icon: typeof Search | typeof FeedbackIcon;
   shortcut?: string;
   run: () => void;
 }
@@ -66,7 +66,6 @@ export function CommandPalette({
     setActiveSection,
     openWorkItemModal,
     openSettings,
-    openSupport,
   } = useUiStore();
   const { lang, setLang, pick } = useI18n();
 
@@ -220,14 +219,14 @@ export function CommandPalette({
           },
         },
         {
-          id: 'act-support',
+          id: 'act-nav-feedback',
           scope: 'actions',
-          title: pick('Ủng hộ & Góp ý cho Tide', 'Support & Feedback'),
-          subtitle: pick('Mã QR MB Bank / MoMo và inbox Facebook / Instagram', 'MB Bank / MoMo QR and social inbox'),
-          icon: Heart,
+          title: pick('Mở Góp ý công khai', 'Open Public Feedback'),
+          subtitle: pick('Gửi góp ý ẩn danh và xem các ý kiến cộng đồng', 'Post anonymous feedback and read public notes'),
+          icon: FeedbackIcon,
           run: () => {
             closeCommand();
-            openSupport();
+            setActiveSection('feedback');
           },
         },
         {
@@ -347,7 +346,6 @@ export function CommandPalette({
     setActiveSection,
     openWorkItemModal,
     openSettings,
-    openSupport,
     setLang,
   ]);
 
