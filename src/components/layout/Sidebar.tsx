@@ -368,13 +368,13 @@ export function Sidebar({
       if (!sp) return;
       for (let i = 0; i < DOCK_ITEM_COUNT; i++) {
         if (pressedIdx === i) {
-          sp.iconY[i]!.target = -1;
-          sp.iconScale[i]!.target = 0.84;
+          sp.iconY[i]!.target = 0;
+          sp.iconScale[i]!.target = 0.88;
           continue;
         }
         const dist = hoveredIdx === null ? 99 : Math.abs(i - hoveredIdx);
-        sp.iconY[i]!.target = dist === 0 ? -8 : dist === 1 ? -3 : 0;
-        sp.iconScale[i]!.target = dist === 0 ? 1.24 : dist === 1 ? 1.09 : 1;
+        sp.iconY[i]!.target = dist === 0 ? -2.5 : dist === 1 ? -1 : 0;
+        sp.iconScale[i]!.target = dist === 0 ? 1.15 : dist === 1 ? 1.05 : 1;
       }
       kickSpringLoop();
     },
@@ -395,8 +395,8 @@ export function Sidebar({
       pressedIdxRef.current = null;
       const sp = springsRef.current;
       if (wasPressed && sp && !isReducedMotionActive()) {
-        sp.iconScale[index]!.velocity += 3.2;
-        sp.iconY[index]!.velocity -= 55;
+        sp.iconScale[index]!.velocity += 1.8;
+        sp.iconY[index]!.velocity -= 18;
       }
       updateIconWaveTargets(hoveredIdxRef.current, null);
     },
@@ -1513,11 +1513,19 @@ export function Sidebar({
                   {trashCount > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 min-w-[15px] h-[15px] px-1 rounded-full text-[10px] font-bold leading-none flex items-center justify-center tabular-nums"
+                      className="pointer-events-none absolute -top-0.5 -right-0.5 z-[2] min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-bold leading-none flex items-center justify-center tabular-nums"
                       style={
                         activeSection === 'trash'
-                          ? { background: 'var(--active-pill-ink)', color: 'var(--active-pill-bg)' }
-                          : { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                          ? {
+                              background: 'var(--active-pill-ink)',
+                              color: 'var(--active-pill-bg)',
+                              boxShadow: '0 0 0 2px var(--active-pill-bg)',
+                            }
+                          : {
+                              background: 'var(--active-pill-bg)',
+                              color: 'var(--active-pill-ink)',
+                              boxShadow: '0 0 0 1.5px var(--paper)',
+                            }
                       }
                     >
                       {trashCount > 99 ? '99+' : trashCount}

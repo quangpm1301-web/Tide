@@ -1669,7 +1669,7 @@ select:not(.tide-bare-input):focus-visible {
   align-items: center;
   justify-content: center;
   transform: translate3d(0, 0, 0) scale(1);
-  transform-origin: center bottom;
+  transform-origin: center center;
   will-change: transform;
 }
 
