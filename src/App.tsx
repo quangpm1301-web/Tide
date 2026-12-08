@@ -8,7 +8,6 @@ import { getSupabaseClient } from './lib/supabase';
 import { SupabaseSyncTransport } from './lib/syncTransport';
 import { runPlannerSyncCycle } from './lib/syncEngine';
 import { inspectGuestPlannerData, type GuestPlannerSummary } from './lib/guestImport';
-import { consumeReturnToRelaxSpotifyFlag } from './lib/spotifyAuth';
 import {
   isValidTideFont,
   isValidTidePalette,
@@ -108,7 +107,6 @@ export function App({
   const readyNotifiedRef = useRef(false);
   const {
     activeSection,
-    setActiveSection,
     syncSectionFromLocation,
     notice,
     clearNotice,
@@ -123,7 +121,6 @@ export function App({
   pickRef.current = pick;
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
-  const [initialOpenSpotifyNowPlaying, setInitialOpenSpotifyNowPlaying] = useState(false);
   const [displayNotice, setDisplayNotice] = useState(notice);
   const noticePresence = useAnimatedPresence(Boolean(notice), 160);
 
@@ -140,14 +137,6 @@ export function App({
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [syncSectionFromLocation]);
-
-  // Return cleanly to Relax + Spotify Now Playing after Spotify PKCE OAuth redirect
-  useEffect(() => {
-    if (consumeReturnToRelaxSpotifyFlag()) {
-      setInitialOpenSpotifyNowPlaying(true);
-      setActiveSection('relax');
-    }
-  }, [setActiveSection]);
 
   // Global Ctrl/Cmd + K shortcut to open Tide Command Palette
   useEffect(() => {
@@ -170,7 +159,6 @@ export function App({
     }
     if (relaxMounted) {
       setRelaxLeaving(true);
-      setInitialOpenSpotifyNowPlaying(false);
       const t = window.setTimeout(() => {
         setRelaxMounted(false);
         setRelaxLeaving(false);
@@ -550,7 +538,6 @@ export function App({
           preferences={preferences}
           deviceSettings={device}
           leaving={relaxLeaving}
-          initialOpenSpotifyNowPlaying={initialOpenSpotifyNowPlaying}
         />
       )}
 

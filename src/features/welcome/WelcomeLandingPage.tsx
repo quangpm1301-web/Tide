@@ -499,8 +499,8 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
           'Tune 5 rain levels, sea wind, ambient volume, and drag floating panels freely.'
         ),
         pick(
-          'Phát playlist Spotify yêu thích ngay trong không gian yên tĩnh khi cần tập trung.',
-          'Play your favorite Spotify playlists inside the calm sanctuary whenever you focus.'
+          'Bắt âm thanh từ tab/máy, phát file nhạc cá nhân hoặc link YouTube kèm đĩa vinyl xoay theo nhịp thật.',
+          'Capture live tab/system audio, play local music files, or stream YouTube links with a reactive spinning vinyl.'
         ),
       ],
     },
@@ -527,8 +527,8 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
     {
       q: pick('Tide dùng được khi mất mạng không?', 'Does Tide work offline?'),
       a: pick(
-        'Sau khi đã đăng nhập và tải ứng dụng, các thao tác cục bộ trên Kế hoạch, Ghi chú, Dự án, Tài chính và nền biển hoạt động ngoại tuyến. Đồng bộ đám mây và Spotify cần mạng.',
-        'Once signed in and loaded, local work across Planner, Notes, Projects, Finance, and the ocean view works offline. Cloud sync and Spotify require an internet connection.'
+        'Sau khi đã đăng nhập và tải ứng dụng, các thao tác cục bộ trên Kế hoạch, Ghi chú, Dự án, Tài chính, nền biển và phát file nhạc hoạt động ngoại tuyến. Đồng bộ đám mây và YouTube cần mạng.',
+        'Once signed in and loaded, local work across Planner, Notes, Projects, Finance, ocean ambience, and local audio files works offline. Cloud sync and YouTube require an internet connection.'
       ),
     },
     {

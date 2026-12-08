@@ -46,7 +46,7 @@ import { OceanCanvas } from '../../components/background/OceanCanvas';
 import { LiquidGlassOverlay } from '../../components/background/LiquidGlassOverlay';
 import { TideLogo } from '../../components/ui/TideLogo';
 import { RelaxPanelHandle } from './RelaxPanelHandle';
-import { SpotifyPlayerCard } from './SpotifyPlayerCard';
+import { NowListeningCard } from './NowListeningCard';
 import { useRelaxDraggablePanel } from './useRelaxDraggablePanel';
 
 interface RelaxPageProps {
@@ -54,7 +54,6 @@ interface RelaxPageProps {
   preferences: AccountPreferences;
   deviceSettings: DeviceSettings;
   leaving?: boolean;
-  initialOpenSpotifyNowPlaying?: boolean;
 }
 
 const RAIN_LEVELS: { id: RainMode; vi: string; en: string; icon: typeof Sun }[] = [
@@ -70,7 +69,6 @@ export function RelaxPage({
   preferences,
   deviceSettings,
   leaving = false,
-  initialOpenSpotifyNowPlaying = false,
 }: RelaxPageProps) {
   const { setActiveSection, openSettings } = useUiStore();
   const { locale, pick } = useI18n();
@@ -578,7 +576,7 @@ export function RelaxPage({
         </div>
       </div>
 
-      {/* Draggable Floating Panel 1: Spotify & Vinyl Player (never unmounts when dragging or hiding controls; opacity-only transition never lags drag) */}
+      {/* Draggable Floating Panel 1: Now Listening & Vinyl Player (never unmounts when dragging or hiding controls; opacity-only transition never lags drag) */}
       <div
         ref={spotifyDrag.panelRef}
         data-relax-panel="spotify"
@@ -594,16 +592,26 @@ export function RelaxPage({
         aria-hidden={!controlsVisible}
       >
         <div className="tide-relax-panel-in">
-          <SpotifyPlayerCard
+          <NowListeningCard
             leaving={leaving}
-            initialOpenNowPlaying={initialOpenSpotifyNowPlaying}
-            defaultDockClearance={0}
+            ambientSummary={(() => {
+              const activeLvl = RAIN_LEVELS.find((l) => l.id === rainMode) ?? RAIN_LEVELS[0]!;
+              const rainLabel = pick(activeLvl.vi, activeLvl.en);
+              const windPart = pick(`Gió biển ${wind}%`, `Sea Wind ${wind}%`);
+              const title =
+                rainMode === 'off' ? windPart : `${windPart} · ${rainLabel}`;
+              return {
+                active: Boolean(deviceSettings.audioEnabled),
+                title,
+                subtitle: pick('Âm thanh nền Tide', 'Tide Ambient Sound'),
+              };
+            })()}
             useCustomPosition={true}
             maxCardHeight={spotifyMaxHeight}
             topHandle={
               <RelaxPanelHandle
                 panelId="spotify"
-                panelLabel={pick('bảng Spotify', 'Spotify panel')}
+                panelLabel={pick('bảng Âm thanh đang nghe', 'Now Listening panel')}
                 {...spotifyDrag.handleProps}
                 onResetAll={handleResetAllPositions}
               />
