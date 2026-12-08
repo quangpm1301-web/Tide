@@ -861,26 +861,58 @@ button.tide-preview-item:active {
     0 18px 44px rgb(0 6 16 / 0.44);
 }
 
-/* Floating bottom dock sits above scrolled workspace cards — always keep crisp CSS backdrop blur & ocean rim */
+/* Floating bottom dock — VengeanceUI-inspired specular ocean glass with cursor rim sheen */
 .glass-dock {
+  position: relative;
   background: color-mix(in srgb, var(--paper) 84%, transparent);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
-  border: 1px solid var(--line-strong);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--glass-rim-top));
   box-shadow:
     inset 0 1.5px 0 var(--glass-rim-top),
     inset 0 -1px 0 var(--glass-rim-bottom),
-    0 14px 36px rgb(10 30 46 / 0.16),
-    0 2px 10px rgb(10 30 46 / 0.08);
+    0 16px 40px rgb(10 30 46 / 0.17),
+    0 3px 12px rgb(10 30 46 / 0.08);
+  isolation: isolate;
+}
+
+.glass-dock::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: var(--dock-sheen-opacity, 0);
+  background: radial-gradient(
+    110px circle at var(--dock-sheen-x, 50%) 0%,
+    color-mix(in srgb, #ffffff 88%, var(--accent-teal) 24%),
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 220ms ease;
+  z-index: 3;
 }
 
 :root[data-theme='night'] .glass-dock {
   background: color-mix(in srgb, var(--paper) 88%, transparent);
-  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
   box-shadow:
     inset 0 1.5px 0 var(--glass-rim-top),
     inset 0 -1px 0 var(--glass-rim-bottom),
-    0 18px 46px rgb(0 6 16 / 0.52);
+    0 20px 48px rgb(0 6 16 / 0.54);
+}
+
+:root[data-theme='night'] .glass-dock::before {
+  background: radial-gradient(
+    120px circle at var(--dock-sheen-x, 50%) 0%,
+    color-mix(in srgb, var(--ink) 78%, var(--accent-teal) 35%),
+    transparent 74%
+  );
 }
 
 /* Keep Relax sanctuary controls airy while adapting to active palette & opacity */
@@ -1465,12 +1497,12 @@ select:not(.tide-bare-input):focus-visible {
     opacity 240ms var(--ease-tide);
 }
 
-/* Smooth Floating Dock auto-hide & reveal choreography (210ms gentle settle on show, 190ms smooth reverse on hide) */
+/* Smooth Floating Dock auto-hide & lively spring reveal choreography */
 .tide-dock-shell {
-  transform: translate3d(0, calc(100% + 20px), 0);
+  transform: translate3d(0, calc(100% + 22px), 0);
   opacity: 0;
   transition:
-    transform 190ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 210ms cubic-bezier(0.4, 0, 0.2, 1),
     opacity 170ms ease-in;
   will-change: transform, opacity;
 }
@@ -1479,8 +1511,20 @@ select:not(.tide-bare-input):focus-visible {
   transform: translate3d(0, 0, 0);
   opacity: 1;
   transition:
-    transform 215ms cubic-bezier(0.22, 1.12, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1.24, 0.36, 1),
     opacity 180ms ease-out;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  .tide-dock-shell[data-dock-visible='true'] {
+    transition-timing-function:
+      linear(
+        0, 0.014 1.6%, 0.056 3.4%, 0.21 7.2%, 0.655 15.8%, 0.942 23.2%,
+        1.072 30.8%, 1.084 36.8%, 1.055 44.5%, 1.015 53.5%, 0.992 64.5%,
+        0.996 78%, 1
+      ),
+      ease-out;
+  }
 }
 
 /* Subtle touch-device bottom-center grabber handle shown when dock is hidden */
@@ -1563,45 +1607,228 @@ select:not(.tide-bare-input):focus-visible {
   }
 }
 
-/* Feather-light hover/focus tooltip above icon-only bottom dock buttons */
-.tide-dock-tip {
-  pointer-events: none;
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 12px);
-  transform: translate(-50%, 4px) scale(0.96);
-  opacity: 0;
-  white-space: nowrap;
-  padding: 5px 10px;
-  border-radius: 10px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.2;
-  background: var(--active-pill-bg);
-  color: var(--active-pill-ink);
-  box-shadow: 0 8px 20px rgb(8 22 36 / 0.22);
-  transition:
-    opacity 135ms var(--ease-tide),
-    transform 135ms var(--ease-tide);
-  z-index: 60;
+/* VengeanceUI-style GPU-composited Glass Dock physics (CSS linear() spring + directional label glide) */
+:root {
+  /* Spring fallback + Baseline Widely Available linear() physics curves */
+  --tide-dock-spring-glide: cubic-bezier(0.22, 1.08, 0.36, 1);
+  --tide-dock-spring-icon: cubic-bezier(0.22, 1.15, 0.36, 1);
 }
 
-@media (hover: hover) {
-  [data-dock-visible='true'] .group:hover > .tide-dock-tip {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* Smooth critically-damped spring (~stiffness 160, damping 19) for gliding pill & active indicator */
+    --tide-dock-spring-glide: linear(
+      0, 0.011 1.6%, 0.044 3.4%, 0.168 7.5%, 0.562 17.5%, 0.785 24.5%,
+      0.922 30.8%, 0.996 36.8%, 1.031 43.2%, 1.039 49.5%, 1.032 56.5%,
+      1.019 64.5%, 1.008 74%, 1.002 85%, 1
+    );
+    /* Crisp tactile spring (~stiffness 300, damping 22) for icon lift & hover response */
+    --tide-dock-spring-icon: linear(
+      0, 0.02 1.8%, 0.079 3.8%, 0.278 8.2%, 0.695 16.4%, 0.945 23.8%,
+      1.048 30.6%, 1.064 36.8%, 1.045 44.5%, 1.016 54.5%, 1.001 66.5%,
+      0.997 79%, 1
+    );
   }
 }
 
-[data-dock-visible='true'] .group:focus-visible > .tide-dock-tip {
-  opacity: 1;
-  transform: translate(-50%, 0) scale(1);
+/* Sliding active capsule behind the active workspace icon (driven by rAF spring physics for elastic momentum) */
+.tide-dock-active-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 14px;
+  background: var(--active-pill-bg);
+  box-shadow: 0 6px 18px rgb(10 28 42 / 0.22);
+  width: 0;
+  height: 0;
+  transform: translate3d(0, -50%, 0);
+  transform-origin: center center;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  will-change: transform, opacity;
 }
 
-[data-dock-visible='true'] .group[data-tip-suppressed='true']:hover > .tide-dock-tip,
-[data-dock-visible='true'] .group[data-tip-suppressed='true']:focus-visible > .tide-dock-tip {
+@media (min-width: 640px) {
+  .tide-dock-active-pill {
+    border-radius: 16px;
+  }
+}
+
+.tide-dock-active-pill[data-active-visible='true'] {
+  opacity: 1;
+}
+
+/* Individual dock button + decoupled GPU-lifted icon wrapper (driven by rAF macOS-wave spring physics) */
+.tide-dock-btn {
+  position: relative;
+  z-index: 1;
+  color: var(--ink);
+  transition: color 180ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+
+.tide-dock-btn[data-active='true'] {
+  color: var(--active-pill-ink);
+}
+
+.tide-dock-btn[data-active='false'] {
+  opacity: 0.74;
+}
+
+@media (hover: hover) {
+  .tide-dock-btn[data-active='false']:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--ink) 6.5%, transparent);
+  }
+  :root[data-theme='night'] .tide-dock-btn[data-active='false']:hover {
+    background: color-mix(in srgb, var(--ink) 11%, transparent);
+  }
+}
+
+.tide-dock-btn:focus-visible {
+  opacity: 1;
+}
+
+.tide-dock-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+/* VengeanceUI Gliding Floating Label Pill above the dock (driven by rAF spring physics + velocity tilt) */
+.tide-dock-float-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.tide-dock-float-pill {
   opacity: 0;
-  transform: translate(-50%, 4px) scale(0.96);
+  transform: translate3d(-50%, -32px, 0) scale(0.84);
+  transform-origin: center bottom;
+  transition: opacity 150ms ease;
+  will-change: transform, opacity;
+}
+
+.tide-dock-float-pill[data-tip-open='true'] {
+  opacity: 1;
+}
+
+.tide-dock-float-pill-inner {
+  min-width: 92px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--active-pill-bg);
+  color: var(--active-pill-ink);
+  border: 1px solid color-mix(in srgb, var(--active-pill-ink) 16%, transparent);
+  box-shadow:
+    0 12px 28px rgb(8 22 36 / 0.24),
+    0 2px 6px rgb(8 22 36 / 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tide-dock-tip-stage {
+  position: relative;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+}
+
+.tide-dock-tip-label {
+  grid-area: 1 / 1;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: 1.25;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+@keyframes tide-tip-enter-right {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tide-tip-enter-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tide-tip-enter-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tide-tip-exit-left {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+}
+
+@keyframes tide-tip-exit-right {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+}
+
+.tide-dock-tip-in[data-dir='1'] {
+  animation: tide-tip-enter-right 215ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tide-dock-tip-in[data-dir='-1'] {
+  animation: tide-tip-enter-left 215ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tide-dock-tip-in[data-dir='0'] {
+  animation: tide-tip-enter-up 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tide-dock-tip-out[data-dir='1'] {
+  animation: tide-tip-exit-left 185ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.tide-dock-tip-out[data-dir='-1'] {
+  animation: tide-tip-exit-right 185ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1614,8 +1841,23 @@ select:not(.tide-bare-input):focus-visible {
     transform: none !important;
     transition: opacity 90ms linear !important;
   }
-  .tide-more-popover[popover],
-  .tide-dock-tip {
+  .tide-dock-active-pill,
+  .tide-dock-float-track,
+  .tide-dock-float-pill {
+    transition: opacity 90ms linear !important;
+  }
+  .tide-dock-icon-wrap {
+    transform: none !important;
+    transition: none !important;
+  }
+  .tide-dock-tip-in,
+  .tide-dock-tip-out {
+    animation: none !important;
+  }
+  .tide-dock-tip-out {
+    display: none !important;
+  }
+  .tide-more-popover[popover] {
     transition-duration: 0.01ms !important;
   }
 }
@@ -1631,8 +1873,26 @@ select:not(.tide-bare-input):focus-visible {
   transition: opacity 90ms linear !important;
 }
 
-:root[data-motion='reduced'] .tide-more-popover[popover],
-:root[data-motion='reduced'] .tide-dock-tip {
+:root[data-motion='reduced'] .tide-dock-active-pill,
+:root[data-motion='reduced'] .tide-dock-float-pill {
+  transition: opacity 90ms linear !important;
+}
+
+:root[data-motion='reduced'] .tide-dock-icon-wrap {
+  transform: none !important;
+  transition: none !important;
+}
+
+:root[data-motion='reduced'] .tide-dock-tip-in,
+:root[data-motion='reduced'] .tide-dock-tip-out {
+  animation: none !important;
+}
+
+:root[data-motion='reduced'] .tide-dock-tip-out {
+  display: none !important;
+}
+
+:root[data-motion='reduced'] .tide-more-popover[popover] {
   transition-duration: 0.01ms !important;
 }
 

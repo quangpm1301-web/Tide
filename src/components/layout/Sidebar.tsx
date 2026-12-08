@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -17,6 +17,13 @@ import {
 import type { TideDatabase } from '../../db/dexie';
 import { createQuickNote } from '../../domain/notes';
 import { handleMenuKeyDown } from '../../lib/a11y';
+import {
+  createSpring,
+  isReducedMotionActive,
+  snapSpring,
+  stepSpring,
+  type SpringChannel,
+} from '../../lib/dockSpring';
 import { useI18n } from '../../lib/i18n';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore, type NavSection } from '../../store/uiStore';
@@ -36,6 +43,7 @@ interface SidebarProps {
 const MORE_MENU_ID = 'tide-dock-more-menu';
 const MORE_TRIGGER_ID = 'tide-dock-more-trigger';
 const DOCK_HIDE_DELAY_MS = 800;
+const DOCK_ITEM_COUNT = 7;
 
 function detectTouchDockMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -66,6 +74,12 @@ export function Sidebar({
   const [isTouchMode, setIsTouchMode] = useState<boolean>(detectTouchDockMode);
 
   const dockGroupRef = useRef<HTMLDivElement>(null);
+  const dockBarRef = useRef<HTMLElement>(null);
+  const floatTrackRef = useRef<HTMLDivElement>(null);
+  const floatPillRef = useRef<HTMLDivElement>(null);
+  const activePillRef = useRef<HTMLSpanElement>(null);
+  const iconWrapRefs = useRef<(HTMLSpanElement | null)[]>(Array(DOCK_ITEM_COUNT).fill(null));
+  const dockBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
   const morePopoverRef = useRef<HTMLDivElement>(null);
 
@@ -78,6 +92,54 @@ export function Sidebar({
   const moreOpenRef = useRef(false);
   const wasDockOpenRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
+  const tipExitTimerRef = useRef<number | null>(null);
+  const sheenRafRef = useRef<number | null>(null);
+  const springRafRef = useRef<number | null>(null);
+  const springLastTsRef = useRef<number>(0);
+  const activeInitRef = useRef(false);
+  const lastBarWidthRef = useRef<number>(0);
+  const syncActivePillRef = useRef<(instant?: boolean) => void>(() => {});
+  const hoveredIdxRef = useRef<number | null>(null);
+  const pressedIdxRef = useRef<number | null>(null);
+  const springsRef = useRef<{
+    tipX: SpringChannel;
+    tipY: SpringChannel;
+    tipScale: SpringChannel;
+    activeX: SpringChannel;
+    activeW: SpringChannel;
+    activeH: SpringChannel;
+    iconY: SpringChannel[];
+    iconScale: SpringChannel[];
+  } | null>(null);
+
+  if (springsRef.current === null) {
+    springsRef.current = {
+      tipX: createSpring(0, 230, 15, 0.08),
+      tipY: createSpring(-32, 300, 15, 0.06),
+      tipScale: createSpring(0.84, 320, 15, 0.002),
+      activeX: createSpring(0, 230, 15, 0.08),
+      activeW: createSpring(46, 260, 18, 0.08),
+      activeH: createSpring(46, 260, 18, 0.08),
+      iconY: Array.from({ length: DOCK_ITEM_COUNT }, () => createSpring(0, 360, 14, 0.04)),
+      iconScale: Array.from({ length: DOCK_ITEM_COUNT }, () => createSpring(1, 360, 14, 0.002)),
+    };
+  }
+
+  const [tipState, setTipState] = useState<{
+    open: boolean;
+    index: number | null;
+    label: string;
+    prevLabel: string | null;
+    dir: -1 | 0 | 1;
+    seq: number;
+  }>({
+    open: false,
+    index: null,
+    label: '',
+    prevLabel: null,
+    dir: 0,
+    seq: 0,
+  });
 
   moreOpenRef.current = moreOpen;
 
@@ -179,10 +241,342 @@ export function Sidebar({
     };
   }, []);
 
-  // Clean up any pending timer on unmount
+  // Clean up any pending timer or rAF on unmount (MUST null refs for React StrictMode double-mount!)
   useEffect(() => {
-    return () => clearHideTimer();
+    return () => {
+      clearHideTimer();
+      if (tipExitTimerRef.current !== null) {
+        window.clearTimeout(tipExitTimerRef.current);
+        tipExitTimerRef.current = null;
+      }
+      if (sheenRafRef.current !== null) {
+        window.cancelAnimationFrame(sheenRafRef.current);
+        sheenRafRef.current = null;
+      }
+      if (springRafRef.current !== null) {
+        window.cancelAnimationFrame(springRafRef.current);
+        springRafRef.current = null;
+      }
+    };
   }, [clearHideTimer]);
+
+  const activeDockKey = isMoreSectionActive
+    ? 'more'
+    : activeSection === 'planner' ||
+        activeSection === 'quick-notes' ||
+        activeSection === 'relax' ||
+        activeSection === 'trash'
+      ? activeSection
+      : null;
+
+  const setDockBtnRef = useCallback((key: string, el: HTMLButtonElement | null) => {
+    if (el) dockBtnRefs.current.set(key, el);
+    else dockBtnRefs.current.delete(key);
+  }, []);
+
+  const applySpringTransforms = useCallback((reduced: boolean) => {
+    const sp = springsRef.current;
+    if (!sp) return;
+
+    if (floatTrackRef.current) {
+      floatTrackRef.current.style.transform = `translate3d(${sp.tipX.value.toFixed(2)}px, 0, 0)`;
+    }
+    if (floatPillRef.current) {
+      const tilt = reduced ? 0 : Math.max(-7, Math.min(7, sp.tipX.velocity * 0.014));
+      floatPillRef.current.style.transform = `translate3d(-50%, ${sp.tipY.value.toFixed(2)}px, 0) scale(${sp.tipScale.value.toFixed(4)}) rotate(${tilt.toFixed(2)}deg)`;
+    }
+    if (activePillRef.current) {
+      const stretchX = reduced
+        ? 1
+        : 1 + Math.min(0.22, Math.abs(sp.activeX.velocity) * 0.00038);
+      const squashY = 1 / Math.sqrt(stretchX);
+      activePillRef.current.style.width = `${sp.activeW.value.toFixed(2)}px`;
+      activePillRef.current.style.height = `${sp.activeH.value.toFixed(2)}px`;
+      activePillRef.current.style.transform = `translate3d(${sp.activeX.value.toFixed(2)}px, -50%, 0) scaleX(${stretchX.toFixed(4)}) scaleY(${squashY.toFixed(4)})`;
+    }
+    for (let i = 0; i < DOCK_ITEM_COUNT; i++) {
+      const el = iconWrapRefs.current[i];
+      if (!el) continue;
+      if (reduced) {
+        el.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      } else {
+        const y = sp.iconY[i]!.value;
+        const sc = sp.iconScale[i]!.value;
+        el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      }
+    }
+  }, []);
+
+  const kickSpringLoop = useCallback(() => {
+    const sp = springsRef.current;
+    if (!sp) return;
+
+    if (isReducedMotionActive()) {
+      snapSpring(sp.tipX, sp.tipX.target);
+      snapSpring(sp.tipY, sp.tipY.target);
+      snapSpring(sp.tipScale, sp.tipScale.target);
+      snapSpring(sp.activeX, sp.activeX.target);
+      snapSpring(sp.activeW, sp.activeW.target);
+      snapSpring(sp.activeH, sp.activeH.target);
+      for (let i = 0; i < DOCK_ITEM_COUNT; i++) {
+        snapSpring(sp.iconY[i]!, 0);
+        snapSpring(sp.iconScale[i]!, 1);
+      }
+      applySpringTransforms(true);
+      return;
+    }
+
+    if (springRafRef.current !== null) return;
+    springLastTsRef.current = performance.now();
+
+    const tick = (now: number) => {
+      const dtSec = (now - springLastTsRef.current) / 1000;
+      springLastTsRef.current = now;
+      const cur = springsRef.current;
+      if (!cur) {
+        springRafRef.current = null;
+        return;
+      }
+
+      let moving = false;
+      moving = stepSpring(cur.tipX, dtSec) || moving;
+      moving = stepSpring(cur.tipY, dtSec) || moving;
+      moving = stepSpring(cur.tipScale, dtSec) || moving;
+      moving = stepSpring(cur.activeX, dtSec) || moving;
+      moving = stepSpring(cur.activeW, dtSec) || moving;
+      moving = stepSpring(cur.activeH, dtSec) || moving;
+      for (let i = 0; i < DOCK_ITEM_COUNT; i++) {
+        moving = stepSpring(cur.iconY[i]!, dtSec) || moving;
+        moving = stepSpring(cur.iconScale[i]!, dtSec) || moving;
+      }
+
+      applySpringTransforms(false);
+
+      if (moving) {
+        springRafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        springRafRef.current = null;
+      }
+    };
+
+    springRafRef.current = window.requestAnimationFrame(tick);
+  }, [applySpringTransforms]);
+
+  const updateIconWaveTargets = useCallback(
+    (hoveredIdx: number | null, pressedIdx: number | null = pressedIdxRef.current) => {
+      const sp = springsRef.current;
+      if (!sp) return;
+      for (let i = 0; i < DOCK_ITEM_COUNT; i++) {
+        if (pressedIdx === i) {
+          sp.iconY[i]!.target = -1;
+          sp.iconScale[i]!.target = 0.84;
+          continue;
+        }
+        const dist = hoveredIdx === null ? 99 : Math.abs(i - hoveredIdx);
+        sp.iconY[i]!.target = dist === 0 ? -8 : dist === 1 ? -3 : 0;
+        sp.iconScale[i]!.target = dist === 0 ? 1.24 : dist === 1 ? 1.09 : 1;
+      }
+      kickSpringLoop();
+    },
+    [kickSpringLoop]
+  );
+
+  const handleDockItemPressDown = useCallback(
+    (index: number) => {
+      pressedIdxRef.current = index;
+      updateIconWaveTargets(hoveredIdxRef.current, index);
+    },
+    [updateIconWaveTargets]
+  );
+
+  const handleDockItemPressRelease = useCallback(
+    (index: number) => {
+      const wasPressed = pressedIdxRef.current === index;
+      pressedIdxRef.current = null;
+      const sp = springsRef.current;
+      if (wasPressed && sp && !isReducedMotionActive()) {
+        sp.iconScale[index]!.velocity += 3.2;
+        sp.iconY[index]!.velocity -= 55;
+      }
+      updateIconWaveTargets(hoveredIdxRef.current, null);
+    },
+    [updateIconWaveTargets]
+  );
+
+  const syncActivePill = useCallback(
+    (instant = false) => {
+      const bar = dockBarRef.current;
+      const sp = springsRef.current;
+      if (!bar || !sp || !activeDockKey) return;
+      const btn = dockBtnRefs.current.get(activeDockKey);
+      if (!btn) return;
+      const barRect = bar.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      if (btnRect.width === 0) return;
+      const targetX = btnRect.left - barRect.left;
+      const targetW = btnRect.width;
+      const targetH = btnRect.height;
+
+      if (instant || !activeInitRef.current) {
+        activeInitRef.current = true;
+        snapSpring(sp.activeX, targetX);
+        snapSpring(sp.activeW, targetW);
+        snapSpring(sp.activeH, targetH);
+        applySpringTransforms(isReducedMotionActive());
+      } else {
+        sp.activeX.target = targetX;
+        sp.activeW.target = targetW;
+        sp.activeH.target = targetH;
+        kickSpringLoop();
+      }
+    },
+    [activeDockKey, applySpringTransforms, kickSpringLoop]
+  );
+
+  syncActivePillRef.current = syncActivePill;
+
+  useLayoutEffect(() => {
+    syncActivePill(false);
+  }, [syncActivePill, isTouchMode]);
+
+  useEffect(() => {
+    const bar = dockBarRef.current;
+    const onResize = () => syncActivePillRef.current(true);
+    window.addEventListener('resize', onResize, { passive: true });
+    const ro =
+      typeof ResizeObserver !== 'undefined' && bar
+        ? new ResizeObserver((entries) => {
+            const width = Math.round(entries[0]?.contentRect.width ?? 0);
+            if (width > 0 && width !== lastBarWidthRef.current) {
+              lastBarWidthRef.current = width;
+              syncActivePillRef.current(true);
+            }
+          })
+        : null;
+    if (ro && bar) ro.observe(bar);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+    };
+  }, []);
+
+  const clearFloatingTip = useCallback(() => {
+    if (tipExitTimerRef.current !== null) {
+      window.clearTimeout(tipExitTimerRef.current);
+      tipExitTimerRef.current = null;
+    }
+    hoveredIdxRef.current = null;
+    pressedIdxRef.current = null;
+    const sp = springsRef.current;
+    if (sp) {
+      sp.tipY.target = -34;
+      sp.tipScale.target = 0.84;
+    }
+    updateIconWaveTargets(null, null);
+    setTipState((prev) =>
+      prev.open || prev.index !== null
+        ? { ...prev, open: false, index: null, prevLabel: null, dir: 0 }
+        : prev
+    );
+  }, [updateIconWaveTargets]);
+
+  // Hide floating label pill immediately whenever "Thêm" popover opens or dock hides
+  useEffect(() => {
+    if (moreOpen || !isDockVisible) {
+      clearFloatingTip();
+      dockBarRef.current?.style.setProperty('--dock-sheen-opacity', '0');
+    }
+  }, [moreOpen, isDockVisible, clearFloatingTip]);
+
+  const activateFloatingTip = useCallback(
+    (index: number, label: string, btnEl: HTMLButtonElement | null) => {
+      if (moreOpenRef.current) return;
+      const bar = dockBarRef.current;
+      const sp = springsRef.current;
+      const prevHovered = hoveredIdxRef.current;
+      hoveredIdxRef.current = index;
+      updateIconWaveTargets(index, pressedIdxRef.current);
+
+      if (bar && btnEl && sp) {
+        const barRect = bar.getBoundingClientRect();
+        const btnRect = btnEl.getBoundingClientRect();
+        const centerX = btnRect.left - barRect.left + btnRect.width / 2;
+        if (prevHovered === null) {
+          snapSpring(sp.tipX, centerX);
+          snapSpring(sp.tipY, -32);
+          snapSpring(sp.tipScale, 0.82);
+          sp.tipY.target = -56;
+          sp.tipScale.target = 1;
+        } else {
+          sp.tipX.target = centerX;
+          sp.tipY.target = -56;
+          sp.tipScale.target = 1;
+          if (prevHovered !== index) {
+            sp.tipScale.velocity += 2.4;
+          }
+        }
+        kickSpringLoop();
+      }
+
+      if (tipExitTimerRef.current !== null) {
+        window.clearTimeout(tipExitTimerRef.current);
+        tipExitTimerRef.current = null;
+      }
+
+      setTipState((prev) => {
+        if (prev.open && prev.index === index && prev.label === label) return prev;
+        const wasOpen = prev.open && prev.index !== null;
+        const dir: -1 | 0 | 1 =
+          wasOpen && prev.index !== null && prev.index !== index
+            ? index > prev.index
+              ? 1
+              : -1
+            : 0;
+        return {
+          open: true,
+          index,
+          label,
+          prevLabel: wasOpen && prev.label !== label ? prev.label : null,
+          dir,
+          seq: prev.seq + 1,
+        };
+      });
+
+      tipExitTimerRef.current = window.setTimeout(() => {
+        tipExitTimerRef.current = null;
+        setTipState((prev) => (prev.prevLabel ? { ...prev, prevLabel: null } : prev));
+      }, 215);
+    },
+    [kickSpringLoop, updateIconWaveTargets]
+  );
+
+  const handleDockBarPointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'touch') return;
+    const clientX = e.clientX;
+    if (sheenRafRef.current !== null) return;
+    sheenRafRef.current = window.requestAnimationFrame(() => {
+      sheenRafRef.current = null;
+      const bar = dockBarRef.current;
+      if (!bar) return;
+      const rect = bar.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      bar.style.setProperty('--dock-sheen-x', `${x.toFixed(1)}px`);
+      bar.style.setProperty('--dock-sheen-opacity', '1');
+    });
+  }, []);
+
+  const handleDockBarPointerLeave = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'touch') return;
+      if (sheenRafRef.current !== null) {
+        window.cancelAnimationFrame(sheenRafRef.current);
+        sheenRafRef.current = null;
+      }
+      dockBarRef.current?.style.setProperty('--dock-sheen-opacity', '0');
+      clearFloatingTip();
+    },
+    [clearFloatingTip]
+  );
 
   // Distinguish keyboard Tab/arrow navigation from pointer clicks so clicking a dock icon
   // with a mouse doesn't keep the dock pinned open after the pointer moves away.
@@ -810,22 +1204,86 @@ export function Sidebar({
             }}
           >
             <aside
+              ref={dockBarRef}
               aria-label={pick('Thanh điều hướng Tide', 'Tide navigation dock')}
               data-tide-nav-dock="true"
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-[22px] sm:rounded-[24px] glass-dock max-w-[calc(100vw-24px)]"
+              onPointerMove={handleDockBarPointerMove}
+              onPointerLeave={handleDockBarPointerLeave}
+              className="relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-[22px] sm:rounded-[24px] glass-dock max-w-[calc(100vw-24px)]"
             >
+              {/* VengeanceUI-style Gliding Floating Label Pill with Real rAF Spring Physics + Velocity Tilt */}
+              {!isTouchMode && (
+                <div
+                  ref={floatTrackRef}
+                  aria-hidden="true"
+                  data-dock-float-track="true"
+                  className="tide-dock-float-track"
+                >
+                  <div
+                    ref={floatPillRef}
+                    data-dock-float-pill="true"
+                    data-tip-open={tipState.open && isDockVisible && !moreOpen ? 'true' : 'false'}
+                    className="tide-dock-float-pill"
+                  >
+                    <div className="tide-dock-float-pill-inner">
+                      <div className="tide-dock-tip-stage">
+                        {tipState.prevLabel && tipState.dir !== 0 && (
+                          <span
+                            key={`out-${tipState.seq}`}
+                            data-dir={String(tipState.dir)}
+                            className="tide-dock-tip-label tide-dock-tip-out"
+                          >
+                            {tipState.prevLabel}
+                          </span>
+                        )}
+                        {tipState.label && (
+                          <span
+                            key={`in-${tipState.seq}`}
+                            data-dir={String(tipState.dir)}
+                            className="tide-dock-tip-label tide-dock-tip-in"
+                          >
+                            {tipState.label}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* GPU-Composited Elastic Spring Active Capsule behind the active dock icon */}
+              <span
+                ref={activePillRef}
+                aria-hidden="true"
+                data-dock-active-pill="true"
+                data-active-visible={activeDockKey ? 'true' : 'false'}
+                className="tide-dock-active-pill"
+              />
+
               {/* Primary 3 Spaces: Icon-only (Kế hoạch, Ghi chú, Thư giãn) */}
               <nav
                 aria-label={pick('Điều hướng chính', 'Primary navigation')}
-                className="flex items-center gap-1 sm:gap-1.5"
+                className="relative z-[1] flex items-center gap-1 sm:gap-1.5"
               >
-                {primaryNav.map((item) => {
+                {primaryNav.map((item, idx) => {
                   const Icon = item.icon;
                   const active = activeSection === item.id;
                   return (
                     <button
                       key={item.id}
+                      ref={(el) => setDockBtnRef(item.id, el)}
                       type="button"
+                      onPointerEnter={(e) => {
+                        if (e.pointerType !== 'touch') activateFloatingTip(idx, item.label, e.currentTarget);
+                      }}
+                      onPointerDown={() => handleDockItemPressDown(idx)}
+                      onPointerUp={() => handleDockItemPressRelease(idx)}
+                      onPointerCancel={() => handleDockItemPressRelease(idx)}
+                      onFocus={(e) => {
+                        if (e.currentTarget.matches(':focus-visible')) {
+                          activateFloatingTip(idx, item.label, e.currentTarget);
+                        }
+                      }}
                       onClick={() => {
                         closeMorePopover();
                         setActiveSection(item.id);
@@ -834,24 +1292,20 @@ export function Sidebar({
                       aria-label={item.label}
                       aria-current={active ? 'page' : undefined}
                       data-dock-item={item.id}
-                      className={`group relative w-10 h-10 sm:w-[46px] sm:h-[46px] rounded-[14px] sm:rounded-[16px] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 ${
-                        active
-                          ? 'shadow-[0_6px_18px_rgb(10_28_42/0.20)]'
-                          : 'opacity-78 hover:opacity-100 hover:-translate-y-0.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.11]'
-                      }`}
-                      style={
-                        active
-                          ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                          : undefined
-                      }
+                      data-active={active ? 'true' : 'false'}
+                      className="tide-dock-btn group w-10 h-10 sm:w-[46px] sm:h-[46px] rounded-[14px] sm:rounded-[16px] flex items-center justify-center cursor-pointer"
                     >
-                      <Icon
-                        className="w-[20px] h-[20px] sm:w-[21px] sm:h-[21px] shrink-0"
-                        strokeWidth={active ? 2.15 : 1.85}
+                      <span
+                        ref={(el) => {
+                          iconWrapRefs.current[idx] = el;
+                        }}
+                        className="tide-dock-icon-wrap"
                         aria-hidden="true"
-                      />
-                      <span className="tide-dock-tip" aria-hidden="true">
-                        {item.label}
+                      >
+                        <Icon
+                          className="w-[20px] h-[20px] sm:w-[21px] sm:h-[21px] shrink-0"
+                          strokeWidth={active ? 2.15 : 1.85}
+                        />
                       </span>
                     </button>
                   );
@@ -859,7 +1313,7 @@ export function Sidebar({
               </nav>
 
               <div
-                className="w-px h-6 sm:h-7 mx-0.5 shrink-0"
+                className="relative z-[1] w-px h-6 sm:h-7 mx-0.5 shrink-0"
                 style={{ background: 'var(--line)' }}
                 aria-hidden="true"
               />
@@ -867,10 +1321,24 @@ export function Sidebar({
               {/* "Thêm" Trigger (Icon-only) — opens popover upward centered above button */}
               <button
                 id={MORE_TRIGGER_ID}
-                ref={moreTriggerRef}
+                ref={(el) => {
+                  moreTriggerRef.current = el;
+                  setDockBtnRef('more', el);
+                }}
                 type="button"
                 popoverTarget={MORE_MENU_ID}
                 popoverTargetAction="toggle"
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') activateFloatingTip(3, pick('Thêm', 'More'), e.currentTarget);
+                }}
+                onPointerDown={() => handleDockItemPressDown(3)}
+                onPointerUp={() => handleDockItemPressRelease(3)}
+                onPointerCancel={() => handleDockItemPressRelease(3)}
+                onFocus={(e) => {
+                  if (e.currentTarget.matches(':focus-visible')) {
+                    activateFloatingTip(3, pick('Thêm', 'More'), e.currentTarget);
+                  }
+                }}
                 onKeyDown={handleMoreTriggerKeyDown}
                 aria-label={pick('Thêm: Dự án và Tài chính', 'More: Projects and Finance')}
                 aria-haspopup="menu"
@@ -878,27 +1346,22 @@ export function Sidebar({
                 aria-controls={MORE_MENU_ID}
                 data-dock-more-trigger="true"
                 data-more-active={isMoreSectionActive ? 'true' : 'false'}
-                data-tip-suppressed={moreOpen ? 'true' : undefined}
-                className={`tide-more-trigger group relative w-10 h-10 sm:w-[46px] sm:h-[46px] rounded-[14px] sm:rounded-[16px] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 ${
-                  isMoreSectionActive
-                    ? 'shadow-[0_6px_18px_rgb(10_28_42/0.20)]'
-                    : moreOpen
-                      ? 'opacity-100 bg-black/[0.09] dark:bg-white/[0.15]'
-                      : 'opacity-78 hover:opacity-100 hover:-translate-y-0.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.11]'
+                data-active={isMoreSectionActive ? 'true' : 'false'}
+                className={`tide-more-trigger tide-dock-btn group w-10 h-10 sm:w-[46px] sm:h-[46px] rounded-[14px] sm:rounded-[16px] flex items-center justify-center cursor-pointer ${
+                  !isMoreSectionActive && moreOpen ? '!opacity-100 bg-black/[0.09] dark:bg-white/[0.15]' : ''
                 }`}
-                style={
-                  isMoreSectionActive
-                    ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                    : undefined
-                }
               >
-                <MoreHorizontal
-                  className="w-[20px] h-[20px] sm:w-[21px] sm:h-[21px] shrink-0"
-                  strokeWidth={isMoreSectionActive || moreOpen ? 2.2 : 1.9}
+                <span
+                  ref={(el) => {
+                    iconWrapRefs.current[3] = el;
+                  }}
+                  className="tide-dock-icon-wrap"
                   aria-hidden="true"
-                />
-                <span className="tide-dock-tip" aria-hidden="true">
-                  {pick('Thêm', 'More')}
+                >
+                  <MoreHorizontal
+                    className="w-[20px] h-[20px] sm:w-[21px] sm:h-[21px] shrink-0"
+                    strokeWidth={isMoreSectionActive || moreOpen ? 2.2 : 1.9}
+                  />
                 </span>
               </button>
 
@@ -975,7 +1438,7 @@ export function Sidebar({
               </div>
 
               <div
-                className="w-px h-6 sm:h-7 mx-0.5 shrink-0"
+                className="relative z-[1] w-px h-6 sm:h-7 mx-0.5 shrink-0"
                 style={{ background: 'var(--line)' }}
                 aria-hidden="true"
               />
@@ -983,10 +1446,36 @@ export function Sidebar({
               {/* Compact Utility Icons: Thùng rác, Cài đặt, Ủng hộ */}
               <nav
                 aria-label={pick('Tiện ích', 'Utilities')}
-                className="flex items-center gap-0.5 sm:gap-1"
+                className="relative z-[1] flex items-center gap-0.5 sm:gap-1"
               >
                 <button
+                  ref={(el) => setDockBtnRef('trash', el)}
                   type="button"
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      activateFloatingTip(
+                        4,
+                        trashCount > 0
+                          ? pick(`Thùng rác (${trashCount})`, `Trash (${trashCount})`)
+                          : pick('Thùng rác', 'Trash'),
+                        e.currentTarget
+                      );
+                    }
+                  }}
+                  onPointerDown={() => handleDockItemPressDown(4)}
+                  onPointerUp={() => handleDockItemPressRelease(4)}
+                  onPointerCancel={() => handleDockItemPressRelease(4)}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(':focus-visible')) {
+                      activateFloatingTip(
+                        4,
+                        trashCount > 0
+                          ? pick(`Thùng rác (${trashCount})`, `Trash (${trashCount})`)
+                          : pick('Thùng rác', 'Trash'),
+                        e.currentTarget
+                      );
+                    }
+                  }}
                   onClick={() => {
                     closeMorePopover();
                     setActiveSection('trash');
@@ -999,18 +1488,18 @@ export function Sidebar({
                       : pick('Thùng rác', 'Trash')
                   }
                   data-dock-item="trash"
-                  className={`group relative w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 ${
-                    activeSection === 'trash'
-                      ? 'shadow-xs'
-                      : 'opacity-74 hover:opacity-100 hover:-translate-y-0.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.11]'
-                  }`}
-                  style={
-                    activeSection === 'trash'
-                      ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                      : undefined
-                  }
+                  data-active={activeSection === 'trash' ? 'true' : 'false'}
+                  className="tide-dock-btn group w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center cursor-pointer"
                 >
-                  <Trash2 className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]" strokeWidth={1.9} aria-hidden="true" />
+                  <span
+                    ref={(el) => {
+                      iconWrapRefs.current[4] = el;
+                    }}
+                    className="tide-dock-icon-wrap"
+                    aria-hidden="true"
+                  >
+                    <Trash2 className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]" strokeWidth={1.9} />
+                  </span>
                   {trashCount > 0 && (
                     <span
                       aria-hidden="true"
@@ -1024,15 +1513,24 @@ export function Sidebar({
                       {trashCount > 99 ? '99+' : trashCount}
                     </span>
                   )}
-                  <span className="tide-dock-tip" aria-hidden="true">
-                    {trashCount > 0
-                      ? pick(`Thùng rác (${trashCount})`, `Trash (${trashCount})`)
-                      : pick('Thùng rác', 'Trash')}
-                  </span>
                 </button>
 
                 <button
+                  ref={(el) => setDockBtnRef('settings', el)}
                   type="button"
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      activateFloatingTip(5, pick('Cài đặt', 'Settings'), e.currentTarget);
+                    }
+                  }}
+                  onPointerDown={() => handleDockItemPressDown(5)}
+                  onPointerUp={() => handleDockItemPressRelease(5)}
+                  onPointerCancel={() => handleDockItemPressRelease(5)}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(':focus-visible')) {
+                      activateFloatingTip(5, pick('Cài đặt', 'Settings'), e.currentTarget);
+                    }
+                  }}
                   onClick={() => {
                     closeMorePopover();
                     openSettings('appearance');
@@ -1040,16 +1538,36 @@ export function Sidebar({
                   }}
                   aria-label={pick('Cài đặt', 'Settings')}
                   data-dock-utility="settings"
-                  className="group relative w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 opacity-74 hover:opacity-100 hover:-translate-y-0.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.11]"
+                  data-active="false"
+                  className="tide-dock-btn group w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center cursor-pointer"
                 >
-                  <Settings className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]" strokeWidth={1.9} aria-hidden="true" />
-                  <span className="tide-dock-tip" aria-hidden="true">
-                    {pick('Cài đặt', 'Settings')}
+                  <span
+                    ref={(el) => {
+                      iconWrapRefs.current[5] = el;
+                    }}
+                    className="tide-dock-icon-wrap"
+                    aria-hidden="true"
+                  >
+                    <Settings className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px]" strokeWidth={1.9} />
                   </span>
                 </button>
 
                 <button
+                  ref={(el) => setDockBtnRef('support', el)}
                   type="button"
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      activateFloatingTip(6, pick('Ủng hộ', 'Support'), e.currentTarget);
+                    }
+                  }}
+                  onPointerDown={() => handleDockItemPressDown(6)}
+                  onPointerUp={() => handleDockItemPressRelease(6)}
+                  onPointerCancel={() => handleDockItemPressRelease(6)}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(':focus-visible')) {
+                      activateFloatingTip(6, pick('Ủng hộ', 'Support'), e.currentTarget);
+                    }
+                  }}
                   onClick={() => {
                     closeMorePopover();
                     openSupport();
@@ -1057,15 +1575,20 @@ export function Sidebar({
                   }}
                   aria-label={pick('Ủng hộ', 'Support')}
                   data-dock-utility="support"
-                  className="group relative w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 opacity-78 hover:opacity-100 hover:-translate-y-0.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.11]"
+                  data-active="false"
+                  className="tide-dock-btn group w-[38px] h-[38px] sm:w-[44px] sm:h-[44px] rounded-[13px] sm:rounded-[15px] flex items-center justify-center cursor-pointer"
                 >
-                  <Heart
-                    className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] text-rose-500 tide-heart-hover"
-                    strokeWidth={1.9}
+                  <span
+                    ref={(el) => {
+                      iconWrapRefs.current[6] = el;
+                    }}
+                    className="tide-dock-icon-wrap"
                     aria-hidden="true"
-                  />
-                  <span className="tide-dock-tip" aria-hidden="true">
-                    {pick('Ủng hộ', 'Support')}
+                  >
+                    <Heart
+                      className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] text-rose-500 tide-heart-hover"
+                      strokeWidth={1.9}
+                    />
                   </span>
                 </button>
               </nav>
