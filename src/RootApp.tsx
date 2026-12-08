@@ -33,16 +33,10 @@ import { useUiStore } from './store/uiStore';
 // and Workspace only loads once the shared session gate confirms authentication.
 const LazyWorkspaceApp = lazy(() => import('./App'));
 const LazyWelcomeLandingPage = lazy(() => import('./features/welcome/WelcomeLandingPage'));
-const LazyPublicFeedbackPage = lazy(() => import('./features/feedback/PublicFeedbackPage'));
 
 function isWelcomePath(pathname: string): boolean {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   return normalized === '/welcome';
-}
-
-function isFeedbackPath(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
-  return normalized === '/feedback';
 }
 
 function captureInitialReturnPath(): string {
@@ -74,13 +68,8 @@ export function RootApp() {
   const [showWelcome, setShowWelcome] = useState<boolean>(() =>
     typeof window !== 'undefined' ? isWelcomePath(window.location.pathname) : false
   );
-  const [showPublicFeedback, setShowPublicFeedback] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? isFeedbackPath(window.location.pathname) : false
-  );
   const showWelcomeRef = useRef<boolean>(showWelcome);
   showWelcomeRef.current = showWelcome;
-  const showPublicFeedbackRef = useRef<boolean>(showPublicFeedback);
-  showPublicFeedbackRef.current = showPublicFeedback;
 
   // Shared Supabase session state (checked at the root entry point before rendering any workspace)
   const { lang } = useI18n();
@@ -144,22 +133,12 @@ export function RootApp() {
   const [authState, setAuthState] = useState<OpeningAuthState>('checking');
   const [session, setSession] = useState<Session | null>(null);
   const [recoveryPending, setRecoveryPending] = useState<boolean>(() =>
-    typeof window !== 'undefined' &&
-    !isWelcomePath(window.location.pathname) &&
-    !isFeedbackPath(window.location.pathname)
-      ? isRecoveryUrl()
-      : false
+    typeof window !== 'undefined' && !isWelcomePath(window.location.pathname) ? isRecoveryUrl() : false
   );
   const recoveryPendingRef = useRef<boolean>(recoveryPending);
   recoveryPendingRef.current = recoveryPending;
   const [oauthCallbackError, setOauthCallbackError] = useState<OAuthCallbackError | null>(() => {
-    if (
-      typeof window === 'undefined' ||
-      isWelcomePath(window.location.pathname) ||
-      isFeedbackPath(window.location.pathname)
-    ) {
-      return null;
-    }
+    if (typeof window === 'undefined' || isWelcomePath(window.location.pathname)) return null;
     return extractOAuthCallbackError(window.location.search, window.location.hash);
   });
 
@@ -176,13 +155,7 @@ export function RootApp() {
 
   // Remember valid internal workspace destination across auth / OAuth redirect
   const [returnPath, setReturnPath] = useState<string>(() => {
-    if (
-      typeof window === 'undefined' ||
-      isWelcomePath(window.location.pathname) ||
-      isFeedbackPath(window.location.pathname)
-    ) {
-      return '/';
-    }
+    if (typeof window === 'undefined' || isWelcomePath(window.location.pathname)) return '/';
     return captureInitialReturnPath();
   });
   const returnPathRef = useRef<string>(returnPath);
@@ -194,7 +167,7 @@ export function RootApp() {
   //    Auth (if needed) -> Loading promotion -> Particle Morph -> Real TideLogo -> Smooth Reveal.
   const [splashSession, setSplashSession] = useState<number | null>(() => {
     if (typeof window === 'undefined') return null;
-    return isWelcomePath(window.location.pathname) || isFeedbackPath(window.location.pathname) ? null : 1;
+    return isWelcomePath(window.location.pathname) ? null : 1;
   });
   const [workspaceReady, setWorkspaceReady] = useState<boolean>(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -204,7 +177,7 @@ export function RootApp() {
   authStateRef.current = authState;
 
   const restoreDestinationAfterAuth = useCallback(() => {
-    if (typeof window === 'undefined' || showWelcomeRef.current || showPublicFeedbackRef.current) return;
+    if (typeof window === 'undefined' || showWelcomeRef.current) return;
     const pending = consumePendingReturnPath();
     const target = pending || sanitizeInternalReturnPath(returnPathRef.current);
     stripOAuthParamsFromUrl();
@@ -268,7 +241,7 @@ export function RootApp() {
         setOauthCallbackError(null);
         setWorkspaceReady(false);
         setWorkspaceError(null);
-        if (!showWelcomeRef.current && !showPublicFeedbackRef.current) {
+        if (!showWelcomeRef.current) {
           setSplashSession((prev) => (prev ?? 0) + 1);
         }
         return;
@@ -295,7 +268,7 @@ export function RootApp() {
         setAuthState('unauthenticated');
         setWorkspaceReady(false);
         setWorkspaceError(null);
-        if (!showWelcomeRef.current && !showPublicFeedbackRef.current) {
+        if (!showWelcomeRef.current) {
           const current = sanitizeInternalReturnPath(
             `${window.location.pathname}${window.location.search}${window.location.hash}`
           );
@@ -320,7 +293,6 @@ export function RootApp() {
     setWorkspaceError(null);
     setSplashSession((prev) => (prev ?? 0) + 1);
     setShowWelcome(false);
-    setShowPublicFeedback(false);
   }, []);
 
   const handleAuthenticatedFromForm = useCallback(
@@ -375,22 +347,14 @@ export function RootApp() {
   useEffect(() => {
     const onPopState = () => {
       const nextWelcome = isWelcomePath(window.location.pathname);
-      const nextFeedback = isFeedbackPath(window.location.pathname);
       if (nextWelcome) {
-        if (!showWelcomeRef.current || showPublicFeedbackRef.current) {
+        if (!showWelcomeRef.current) {
           setSplashSession(null);
           setWorkspaceReady(false);
           setWorkspaceError(null);
-          setShowPublicFeedback(false);
           setShowWelcome(true);
         }
-      } else if (nextFeedback && (showWelcomeRef.current || showPublicFeedbackRef.current || authStateRef.current !== 'authenticated')) {
-        setSplashSession(null);
-        setWorkspaceReady(false);
-        setWorkspaceError(null);
-        setShowWelcome(false);
-        setShowPublicFeedback(true);
-      } else if (showWelcomeRef.current || showPublicFeedbackRef.current) {
+      } else if (showWelcomeRef.current) {
         startWorkspaceLaunch();
       }
     };
@@ -410,7 +374,6 @@ export function RootApp() {
     setSplashSession(null);
     setWorkspaceReady(false);
     setWorkspaceError(null);
-    setShowPublicFeedback(false);
     if (window.location.pathname !== '/welcome') {
       window.history.pushState({}, '', '/welcome');
     }
@@ -418,28 +381,15 @@ export function RootApp() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const handleOpenPublicFeedback = useCallback(() => {
-    setSplashSession(null);
-    setWorkspaceReady(false);
-    setWorkspaceError(null);
-    setShowWelcome(false);
-    if (window.location.pathname !== '/feedback') {
-      window.history.pushState({}, '', '/feedback');
-    }
-    setShowPublicFeedback(true);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
-
-  const isPublicPage = showWelcome || showPublicFeedback;
   const splashActive =
-    !isPublicPage && (splashSession !== null || authState !== 'authenticated' || Boolean(workspaceError));
-  const canMountWorkspace = !isPublicPage && authState === 'authenticated' && session !== null;
+    !showWelcome && (splashSession !== null || authState !== 'authenticated' || Boolean(workspaceError));
+  const canMountWorkspace = !showWelcome && authState === 'authenticated' && session !== null;
 
   return (
     <>
       <Suspense
         fallback={
-          isPublicPage ? (
+          showWelcome ? (
             <div
               className="min-h-dvh w-full"
               style={{
@@ -450,9 +400,7 @@ export function RootApp() {
         }
       >
         {showWelcome ? (
-          <LazyWelcomeLandingPage onOpenApp={handleOpenApp} onOpenFeedback={handleOpenPublicFeedback} />
-        ) : showPublicFeedback ? (
-          <LazyPublicFeedbackPage onOpenApp={handleOpenApp} onOpenWelcome={handleOpenWelcome} />
+          <LazyWelcomeLandingPage onOpenApp={handleOpenApp} />
         ) : canMountWorkspace ? (
           <LazyWorkspaceApp
             session={session}
@@ -476,7 +424,6 @@ export function RootApp() {
           workspaceError={workspaceError}
           onAuthenticated={handleAuthenticatedFromForm}
           onOpenWelcome={handleOpenWelcome}
-          onOpenFeedback={handleOpenPublicFeedback}
           onRetryWorkspace={handleRetryWorkspace}
           onSignOut={handleSignOutFromSplash}
           onComplete={handleSplashComplete}

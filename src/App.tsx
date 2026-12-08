@@ -603,7 +603,7 @@ export function App({
             />
           )}
 
-          {activeSection === 'feedback' && <MemoFeedbackPage />}
+          {activeSection === 'feedback' && <MemoFeedbackPage userEmail={userEmail} />}
         </div>
       )}
 

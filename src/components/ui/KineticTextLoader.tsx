@@ -548,8 +548,6 @@ export interface TideOpeningScreenProps {
   onAuthenticated?: (session: Session) => void;
   /** Navigate back to public /welcome landing page */
   onOpenWelcome?: () => void;
-  /** Navigate to public /feedback board */
-  onOpenFeedback?: () => void;
   /** Retry workspace initialization after an error */
   onRetryWorkspace?: () => void;
   /** Sign out from error recovery state */
@@ -574,7 +572,6 @@ export function TideOpeningScreen({
   workspaceError = null,
   onAuthenticated,
   onOpenWelcome,
-  onOpenFeedback,
   onRetryWorkspace,
   onSignOut,
   onComplete,
@@ -1607,26 +1604,14 @@ export function TideOpeningScreen({
               </div>
               <footer
                 role="contentinfo"
-                aria-label={pick('Góp ý và pháp lý Tide', 'Tide feedback and legal links')}
+                aria-label={pick('Hướng dẫn và pháp lý Tide', 'Tide help and legal links')}
                 className="w-full mt-4 select-text"
               >
                 <nav
-                  aria-label={pick('Liên kết góp ý và điều khoản', 'Feedback and terms links')}
+                  aria-label={pick('Liên kết hướng dẫn và điều khoản', 'Help and terms links')}
                   className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 text-[0.78rem] font-medium"
                   style={{ color: activeCaptionInk }}
                 >
-                  <a
-                    href="/feedback"
-                    onClick={(e) => {
-                      if (onOpenFeedback && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                        e.preventDefault();
-                        onOpenFeedback();
-                      }
-                    }}
-                    className="tide-line-link hover:opacity-100 opacity-90"
-                  >
-                    {pick('Góp ý', 'Feedback')}
-                  </a>
                   <a href="/help" className="tide-line-link hover:opacity-100 opacity-90">
                     {pick('Hướng dẫn', 'Help')}
                   </a>

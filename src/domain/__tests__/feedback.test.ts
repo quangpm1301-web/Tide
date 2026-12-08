@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyOptimisticReaction,
   FEEDBACK_MAX_LENGTH,
   formatFeedbackRelativeTime,
+  isFeedbackAdmin,
   normalizeFeedbackMessage,
   validateFeedbackMessage,
+  type PublicFeedbackItem,
 } from '../../lib/feedbackService';
 import { sanitizeInternalReturnPath } from '../../lib/authFlow';
 import { parseSectionFromLocation, SECTION_PATHS } from '../../store/uiStore';
@@ -42,5 +45,40 @@ describe('Anonymous Public Feedback helpers & routing', () => {
     expect(parseSectionFromLocation('/feedback')).toBe('feedback');
     expect(parseSectionFromLocation('/', '?section=feedback')).toBe('feedback');
     expect(sanitizeInternalReturnPath('/feedback')).toBe('/feedback');
+  });
+
+  it('recognizes only quangpm1301@gmail.com as feedback admin', () => {
+    expect(isFeedbackAdmin('quangpm1301@gmail.com')).toBe(true);
+    expect(isFeedbackAdmin('  QUANGPM1301@GMAIL.COM ')).toBe(true);
+    expect(isFeedbackAdmin('other@gmail.com')).toBe(false);
+    expect(isFeedbackAdmin(null)).toBe(false);
+    expect(isFeedbackAdmin(undefined)).toBe(false);
+    expect(isFeedbackAdmin('')).toBe(false);
+  });
+
+  it('toggles and switches optimistic like/dislike reactions accurately', () => {
+    const base: PublicFeedbackItem = {
+      id: 'fb-1',
+      message: 'Test',
+      createdAt: '2026-12-08T12:00:00Z',
+      likeCount: 2,
+      dislikeCount: 1,
+      myReaction: 0,
+    };
+
+    const liked = applyOptimisticReaction(base, 1);
+    expect(liked).toMatchObject({ likeCount: 3, dislikeCount: 1, myReaction: 1 });
+
+    // Clicking like again removes like
+    const unliked = applyOptimisticReaction(liked, 1);
+    expect(unliked).toMatchObject({ likeCount: 2, dislikeCount: 1, myReaction: 0 });
+
+    // Switching directly from like to dislike
+    const switchedToDislike = applyOptimisticReaction(liked, -1);
+    expect(switchedToDislike).toMatchObject({ likeCount: 2, dislikeCount: 2, myReaction: -1 });
+
+    // Clicking dislike again removes dislike
+    const unDisliked = applyOptimisticReaction(switchedToDislike, -1);
+    expect(unDisliked).toMatchObject({ likeCount: 2, dislikeCount: 1, myReaction: 0 });
   });
 });

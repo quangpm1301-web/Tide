@@ -19,12 +19,6 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://tide-bobby.vercel.app/feedback</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
     <loc>https://tide-bobby.vercel.app/terms</loc>
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
