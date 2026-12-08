@@ -243,7 +243,7 @@ export function ProjectsPage({
       )}
 
       {/* Centered Sticky Bottom Quick-Capture Pill (always dead-center inside main regardless of sidebar state!) */}
-      <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
+      <div className="sticky bottom-5 md:bottom-[92px] z-30 mt-6 flex justify-center pointer-events-none">
         <div className="pointer-events-auto w-[min(520px,100%)] flex items-center gap-2 p-2 pl-4 rounded-full glass-panel-strong shadow-lg tide-focus-shell">
           <input
             ref={createInputRef}

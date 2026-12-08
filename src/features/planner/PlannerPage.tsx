@@ -489,8 +489,8 @@ export function PlannerPage({
         </button>
       </div>
 
-      {/* Balanced Desktop Layout: stacks cleanly below 1280px so calendar never cramps at ~1000px */}
-      <div className="grid grid-cols-1 xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[324px_minmax(0,1fr)] gap-5 xl:gap-6 items-start">
+      {/* Balanced Desktop Layout: uses side-by-side from 1024px+ now that the floating rail is compact */}
+      <div className="grid grid-cols-1 lg:grid-cols-[276px_minmax(0,1fr)] xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[324px_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
         <OceanShelf
           db={db}
           preferences={preferences}

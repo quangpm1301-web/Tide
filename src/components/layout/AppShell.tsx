@@ -7,12 +7,15 @@ import {
   HardDrive,
   LogOut,
   Menu,
+  PenLine,
   RefreshCw,
   RotateCcw,
   Search,
+  Send,
   Settings,
 } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
+import { createQuickNote } from '../../domain/notes';
 import { handleMenuKeyDown } from '../../lib/a11y';
 import { SOCIAL_LINKS, useI18n } from '../../lib/i18n';
 import { signOutCloud } from '../../lib/supabase';
@@ -23,7 +26,9 @@ import { useUiStore } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings } from '../../types/models';
 import { BackgroundLayer } from '../background/BackgroundLayer';
 import { LiquidGlassOverlay } from '../background/LiquidGlassOverlay';
+import { FloatingMenuPortal } from '../ui/FloatingMenuPortal';
 import { LanguageToggle } from '../ui/LanguageToggle';
+import { TideMark } from '../ui/TideLogo';
 import { UserAvatar, useLocalAvatar } from '../ui/UserAvatar';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar, TideLogo } from './Sidebar';
@@ -66,6 +71,10 @@ export function AppShell({
   const { localAvatarUrl } = useLocalAvatar(db);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountPopover = useAnimatedPresence(accountOpen, 160);
+  const [quickNoteOpen, setQuickNoteOpen] = useState(false);
+  const [quickNoteText, setQuickNoteText] = useState('');
+  const quickNotePopover = useAnimatedPresence(quickNoteOpen, 160);
+  const quickNoteTriggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -161,6 +170,23 @@ export function AppShell({
     );
   };
 
+  const handleQuickCaptureSave = async () => {
+    const trimmed = quickNoteText.trim();
+    if (!trimmed) return;
+    try {
+      await createQuickNote(db, trimmed);
+      setQuickNoteText('');
+      setQuickNoteOpen(false);
+      showNotice('success', pick('Đã lưu vào Ghi chú (cột Ý tưởng).', 'Saved to Notes (Ideas column).'));
+      quickNoteTriggerRef.current?.focus();
+    } catch (err) {
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : pick('Không thể lưu ghi chú.', 'Could not save note.')
+      );
+    }
+  };
+
   return (
     <div className="min-h-dvh flex relative">
       <a href="#main-content" className="tide-skip-link">
@@ -191,10 +217,10 @@ export function AppShell({
       />
 
       <div className="flex-1 min-w-0 flex flex-col relative z-10">
-        {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
+        {/* Top bar (Mobile drawer trigger + Desktop logo, search, quick capture & account controls) */}
         <header
           aria-hidden={isRelax}
-          {...(isRelax ? { inert: '' as unknown as boolean } : {})}
+          inert={isRelax}
           className={`flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-40 transition-opacity duration-300 ${
             isRelax ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100'
           }`}
@@ -227,7 +253,23 @@ export function AppShell({
             </a>
           </div>
 
-          <div className="hidden md:flex items-center">
+          <div className="hidden md:flex items-center gap-2.5">
+            <a
+              href="/welcome"
+              onClick={(e) => {
+                if (onOpenWelcome && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenWelcome();
+                }
+              }}
+              aria-label={pick('Quay lại trang giới thiệu Tide', 'Back to Tide welcome page')}
+              title={pick('Quay lại trang giới thiệu Tide', 'Back to Tide welcome page')}
+              data-desktop-brand-logo="true"
+              className="w-10 h-10 rounded-[14px] glass-panel flex items-center justify-center transition-transform hover:scale-[1.04] active:scale-95 shrink-0"
+            >
+              <TideMark size={24} className="w-6 h-6" decorative />
+            </a>
+
             <button
               type="button"
               onClick={openCommand}
@@ -241,6 +283,81 @@ export function AppShell({
                 {pick('Tìm nhanh...', 'Quick search...')}
               </span>
             </button>
+
+            <button
+              ref={quickNoteTriggerRef}
+              type="button"
+              onClick={() => setQuickNoteOpen((v) => !v)}
+              aria-expanded={quickNoteOpen}
+              aria-haspopup="dialog"
+              data-quick-capture-trigger="true"
+              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              style={
+                quickNoteOpen
+                  ? { borderColor: 'var(--accent-teal)', color: 'var(--accent-teal)' }
+                  : undefined
+              }
+            >
+              <PenLine className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{pick('Ghi nhanh', 'Quick note')}</span>
+            </button>
+
+            <FloatingMenuPortal
+              anchorEl={quickNoteTriggerRef.current}
+              mounted={quickNotePopover.mounted}
+              closing={quickNotePopover.closing}
+              onClose={() => setQuickNoteOpen(false)}
+              align="left"
+              offsetY={8}
+              role="dialog"
+              ariaLabel={pick('Ghi chú nhanh vào cột Ý tưởng', 'Quick capture to Ideas column')}
+              className="w-[320px] max-w-[calc(100vw-24px)] rounded-2xl p-3.5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="quick-capture-desktop"
+                  className="text-[0.875rem] font-semibold"
+                  style={{ color: 'var(--ink)' }}
+                >
+                  {pick('Ghi nhanh', 'Quick capture')}
+                </label>
+                {quickNoteText.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickCaptureSave()}
+                    aria-label={pick('Lưu ghi nhanh vào cột Ý tưởng', 'Save quick note to Ideas column')}
+                    className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold px-2.5 py-1 rounded-full cursor-pointer"
+                    style={{ background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }}
+                  >
+                    <Send className="w-3 h-3" aria-hidden="true" />
+                    {pick('Lưu', 'Save')}
+                  </button>
+                )}
+              </div>
+              <div
+                className="rounded-xl p-2.5 border tide-focus-shell"
+                style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+              >
+                <textarea
+                  id="quick-capture-desktop"
+                  rows={3}
+                  autoFocus
+                  value={quickNoteText}
+                  onChange={(e) => setQuickNoteText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      void handleQuickCaptureSave();
+                    }
+                  }}
+                  placeholder={pick('Gõ ý tưởng ở đây...', 'Jot a thought here...')}
+                  className="w-full text-[0.9375rem] bg-transparent outline-none resize-none leading-snug tide-bare-input"
+                />
+              </div>
+              <div className="text-[0.75rem] leading-snug" style={{ color: 'var(--muted)' }}>
+                {pick('Nhấn Enter để lưu vào cột Ý tưởng · Esc để đóng', 'Press Enter to save to Ideas · Esc to close')}
+              </div>
+            </FloatingMenuPortal>
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -444,7 +561,7 @@ export function AppShell({
           {children}
         </main>
 
-        <footer className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-5 pt-2">
+        <footer className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-5 md:pb-[96px] pt-2">
           <div
             className="rounded-2xl px-4 py-2.5 glass-panel flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] font-medium"
             style={{ color: 'var(--muted)' }}

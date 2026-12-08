@@ -59,7 +59,7 @@ export function TopLayerToast({
       aria-live="polite"
       data-closing={closing ? 'true' : undefined}
       className={`tide-top-toast fixed left-1/2 -translate-x-1/2 z-[90] ${
-        position === 'top' ? 'top-4' : 'bottom-5'
+        position === 'top' ? 'top-4' : 'bottom-5 md:bottom-[92px]'
       } tide-toast-enter`}
     >
       <div className={className} style={style}>

@@ -44,6 +44,7 @@ import { useUiStore, type NavSection } from '../../store/uiStore';
 import type { AccountPreferences, DeviceSettings, RainMode } from '../../types/models';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
 import { LiquidGlassOverlay } from '../../components/background/LiquidGlassOverlay';
+import { TideLogo } from '../../components/ui/TideLogo';
 import { RelaxPanelHandle } from './RelaxPanelHandle';
 import { SpotifyPlayerCard } from './SpotifyPlayerCard';
 import { useRelaxDraggablePanel } from './useRelaxDraggablePanel';
@@ -310,12 +311,14 @@ export function RelaxPage({
     });
   };
 
-  const quickNavItems: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
+  const primaryNavItems: { id: NavSection; label: string; icon: typeof CalendarDays }[] = [
     { id: 'planner', label: pick('Kế hoạch', 'Planner'), icon: CalendarDays },
     { id: 'quick-notes', label: pick('Ghi chú', 'Notes'), icon: NotebookPen },
+  ];
+
+  const moreNavItems: { id: NavSection; label: string; icon: typeof FolderKanban }[] = [
     { id: 'projects', label: pick('Dự án', 'Projects'), icon: FolderKanban },
     { id: 'finance', label: pick('Tài chính', 'Finance'), icon: Wallet },
-    { id: 'trash', label: pick('Thùng rác', 'Trash'), icon: Trash2 },
   ];
 
   const timeStr = nowTime.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -395,7 +398,7 @@ export function RelaxPage({
             className="relative z-10 w-[264px] max-w-[82vw] h-full glass-popover tide-drawer-panel p-4 flex flex-col gap-2 shadow-2xl"
           >
             <div className="flex items-center justify-between px-1.5 mb-3">
-              <span className="font-title font-extrabold text-[1.5rem] tracking-[-0.04em]">Tide</span>
+              <TideLogo size="sm" />
               <button
                 type="button"
                 autoFocus
@@ -408,7 +411,7 @@ export function RelaxPage({
             </div>
 
             <nav className="space-y-1.5">
-              {quickNavItems.map((item) => {
+              {primaryNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
@@ -418,13 +421,50 @@ export function RelaxPage({
                       setNavDrawerOpen(false);
                       setActiveSection(item.id);
                     }}
-                    className="w-full flex items-center gap-4 px-3.5 py-3 rounded-2xl text-[1.0625rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                    className="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1.02rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
                   >
                     <Icon className="w-5 h-5 shrink-0" />
                     <span>{item.label}</span>
                   </button>
                 );
               })}
+
+              <div
+                className="pt-2 px-3 text-[0.72rem] font-semibold tracking-[0.12em] uppercase"
+                style={{ color: 'var(--muted)' }}
+              >
+                {pick('Thêm', 'More')}
+              </div>
+              {moreNavItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setNavDrawerOpen(false);
+                      setActiveSection(item.id);
+                    }}
+                    className="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1.02rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                  >
+                    <Icon className="w-5 h-5 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+
+              <div className="my-2 border-t" style={{ borderColor: 'var(--line)' }} />
+              <button
+                type="button"
+                onClick={() => {
+                  setNavDrawerOpen(false);
+                  setActiveSection('trash');
+                }}
+                className="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-[1rem] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+              >
+                <Trash2 className="w-5 h-5 shrink-0" />
+                <span>{pick('Thùng rác', 'Trash')}</span>
+              </button>
             </nav>
 
             <div className="mt-auto pt-3 border-t space-y-1" style={{ borderColor: 'var(--line)' }}>

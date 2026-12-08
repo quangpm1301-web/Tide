@@ -796,7 +796,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
 
       {/* Centered Sticky Bulk Selection Pill */}
       {bulkBarPresence.mounted && (
-        <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
+        <div className="sticky bottom-5 md:bottom-[92px] z-30 mt-6 flex justify-center pointer-events-none">
           <div
             data-closing={bulkBarPresence.closing ? 'true' : undefined}
             className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-2xl sm:rounded-full glass-popover shadow-lg tide-toast-enter"
