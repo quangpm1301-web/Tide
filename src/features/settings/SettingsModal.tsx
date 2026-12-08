@@ -62,7 +62,7 @@ function downloadTextFile(content: string, filename: string, mime: string) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function SettingsModal({
@@ -197,6 +197,7 @@ export function SettingsModal({
       setImportPreview(null);
       setImportError(null);
       setWallpaperError(null);
+      setAvatarError(null);
       preloadAllTideFonts();
     }
   }, [settingsOpen, settingsInitialTab]);
@@ -266,7 +267,7 @@ export function SettingsModal({
     setImportPreview(null);
     try {
       const text = await file.text();
-      const preview = await analyzeBackupImport(db, text, { cloudSyncEnabled: false });
+      const preview = await analyzeBackupImport(db, text, { cloudSyncEnabled: Boolean(userId) });
       setImportPreview(preview);
     } catch (err) {
       setImportError(err instanceof Error ? err.message : pick('Không thể đọc file sao lưu.', 'Could not read backup file.'));
@@ -280,6 +281,13 @@ export function SettingsModal({
     setBusy(true);
     try {
       const res = await applyBackupImport(db, importPreview.parsed, mode, 'fork_copy');
+      if (mode === 'replace') {
+        const importedPrefs = importPreview.parsed.data.accountPreferences;
+        const ui = useUiStore.getState();
+        ui.setTheme(importedPrefs.oceanNight ? 'night' : 'light');
+        if (importedPrefs.colorPalette) ui.setColorPalette(importedPrefs.colorPalette);
+        if (importedPrefs.fontFamily) ui.setFontFamily(importedPrefs.fontFamily);
+      }
       if (mode === 'replace' && res.preReplaceBackupJson) {
         downloadTextFile(
           res.preReplaceBackupJson,
@@ -312,7 +320,10 @@ export function SettingsModal({
     const noteGroupMap = new Map(noteGroups.map((g) => [g.id, g.name]));
     const projectMap = new Map(projects.map((p) => [p.id, p.title]));
     const fundMap = new Map(financeFunds.map((f) => [f.id, f.name]));
-    const monthPrefix = `${String(csvYear).padStart(4, '0')}-${String(csvMonth).padStart(2, '0')}`;
+    const safeYear = Number.isFinite(csvYear)
+      ? Math.max(1970, Math.min(9999, Math.trunc(csvYear)))
+      : new Date().getFullYear();
+    const monthPrefix = `${String(safeYear).padStart(4, '0')}-${String(csvMonth).padStart(2, '0')}`;
 
     const rows: string[][] = [];
 
@@ -322,13 +333,17 @@ export function SettingsModal({
       if (w.kind === 'reminder' && !csvIncludeReminders) continue;
       if (csvScope === 'month' && (!w.dueDate || !w.dueDate.startsWith(monthPrefix))) continue;
       rows.push([
-        w.kind === 'task' ? 'Công việc' : 'Lời nhắc',
+        w.kind === 'task' ? pick('Công việc', 'Task') : pick('Lời nhắc', 'Reminder'),
         w.title,
         w.groupId ? (groupNameMap.get(w.groupId) ?? '') : '',
         w.dueDate ?? '',
         w.dueTime ?? '',
         '',
-        w.completed ? 'Đã xong' : w.isImportant ? 'Quan trọng' : 'Chưa xong',
+        w.completed
+          ? pick('Đã xong', 'Completed')
+          : w.isImportant
+            ? pick('Quan trọng', 'Important')
+            : pick('Chưa xong', 'Pending'),
         w.notes,
       ]);
     }
@@ -338,13 +353,13 @@ export function SettingsModal({
         if (n.deletedAt !== null) continue;
         if (csvScope === 'month' && !n.updatedAt.startsWith(monthPrefix)) continue;
         rows.push([
-          'Ghi chú',
+          pick('Ghi chú', 'Note'),
           n.content.split('\n')[0] ?? '',
           noteGroupMap.get(n.groupId) ?? '',
           n.updatedAt.slice(0, 10),
           '',
           '',
-          'Đang dùng',
+          pick('Đang dùng', 'Active'),
           n.content,
         ]);
       }
@@ -355,13 +370,17 @@ export function SettingsModal({
         if (pn.deletedAt !== null) continue;
         if (csvScope === 'month' && !pn.updatedAt.startsWith(monthPrefix)) continue;
         rows.push([
-          'Nhánh dự án',
+          pick('Nhánh dự án', 'Project Branch'),
           pn.title,
           projectMap.get(pn.projectId) ?? '',
           pn.updatedAt.slice(0, 10),
           '',
           '',
-          pn.isTodo ? (pn.completed ? 'Todo đã xong' : 'Todo chưa xong') : 'Nhánh ý tưởng',
+          pn.isTodo
+            ? pn.completed
+              ? pick('Todo đã xong', 'Todo done')
+              : pick('Todo chưa xong', 'Todo open')
+            : pick('Nhánh ý tưởng', 'Idea branch'),
           pn.richNote,
         ]);
       }
@@ -376,14 +395,14 @@ export function SettingsModal({
           : (fundMap.get(tx.fundId) ?? '');
         const kindLabel =
           tx.kind === 'income'
-            ? 'Thu'
+            ? pick('Thu', 'Income')
             : tx.kind === 'expense'
-              ? 'Chi'
+              ? pick('Chi', 'Expense')
               : tx.kind === 'transfer'
-                ? 'Chuyển quỹ'
-                : 'Hoàn tiền';
+                ? pick('Chuyển quỹ', 'Transfer')
+                : pick('Hoàn tiền', 'Refund');
         rows.push([
-          `Tài chính (${kindLabel})`,
+          pick(`Tài chính (${kindLabel})`, `Finance (${kindLabel})`),
           tx.title,
           `${tx.category} | ${fundLabel}`,
           tx.txDate,
@@ -396,7 +415,16 @@ export function SettingsModal({
     }
 
     const csv = buildSafeCsv(
-      ['Loại', 'Tiêu đề', 'Nhóm / Quỹ', 'Ngày', 'Giờ', 'Số tiền (VND)', 'Trạng thái', 'Nội dung / Ghi chú'],
+      [
+        pick('Loại', 'Type'),
+        pick('Tiêu đề', 'Title'),
+        pick('Nhóm / Quỹ', 'Group / Fund'),
+        pick('Ngày', 'Date'),
+        pick('Giờ', 'Time'),
+        pick('Số tiền (VND)', 'Amount (VND)'),
+        pick('Trạng thái', 'Status'),
+        pick('Nội dung / Ghi chú', 'Content / Notes'),
+      ],
       rows
     );
     const suffix = csvScope === 'month' ? monthPrefix : 'all';
@@ -720,7 +748,7 @@ export function SettingsModal({
                   <div className="relative h-28 rounded-xl overflow-hidden border" style={{ borderColor: 'var(--line-strong)' }}>
                     <img
                       src={wallpaperPreviewUrl}
-                      alt="Xem trước ảnh nền"
+                      alt={pick('Xem trước ảnh nền', 'Wallpaper preview')}
                       className="w-full h-full object-cover"
                     />
                     <div
@@ -1223,8 +1251,18 @@ export function SettingsModal({
                   <input
                     aria-label={pick('Chọn năm xuất CSV', 'Choose year for CSV export')}
                     type="number"
+                    min={1970}
+                    max={9999}
                     value={csvYear}
-                    onChange={(e) => setCsvYear(Number(e.target.value))}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (Number.isFinite(val)) setCsvYear(val);
+                    }}
+                    onBlur={() =>
+                      setCsvYear((y) =>
+                        Number.isFinite(y) ? Math.max(1970, Math.min(9999, Math.trunc(y))) : new Date().getFullYear()
+                      )
+                    }
                     className="w-20 rounded-lg px-2 py-1 border bg-white/80 dark:bg-slate-900/80 tabular-nums"
                     style={{ borderColor: 'var(--line-strong)' }}
                   />

@@ -312,7 +312,9 @@ export async function executeUndo(
     async () => {
       for (const change of snapshot.changes) {
         const table = db[change.table];
-        const current = (await table.get(change.id)) as { localRev: number } | undefined;
+        const current = (await table.get(change.id)) as
+          | { localRev: number; serverVersion?: number; commitSeq?: number }
+          | undefined;
         if (!current || current.localRev !== change.expectedLocalRev) {
           skippedIds.push(change.id);
           continue;
@@ -320,6 +322,8 @@ export async function executeUndo(
         const prev = change.previousRecord as Record<string, unknown>;
         await (table as { put: (item: unknown) => Promise<unknown> }).put({
           ...prev,
+          ...(typeof current.serverVersion === 'number' ? { serverVersion: current.serverVersion } : {}),
+          ...(typeof current.commitSeq === 'number' ? { commitSeq: current.commitSeq } : {}),
           localRev: current.localRev + 1,
           updatedAt: nowIso,
         });
@@ -452,7 +456,15 @@ export async function restoreProjectNodeFromTrash(
     }
 
     const project = await db.projects.get(node.projectId);
-    if (!project) {
+    const reparentingToNewProject = Boolean(
+      options?.targetProjectId && options.targetProjectId !== node.projectId
+    );
+    if (reparentingToNewProject) {
+      const targetProj = await db.projects.get(options!.targetProjectId!);
+      if (!targetProj || targetProj.deletedAt !== null) {
+        throw new Error('Dự án đích không hợp lệ.');
+      }
+    } else if (!project) {
       if (!options?.targetProjectId) {
         return { status: 'needs_new_parent' };
       }
@@ -462,24 +474,26 @@ export async function restoreProjectNodeFromTrash(
       }
     }
 
-    // Collect deleted ancestor nodes in Trash
+    // Collect deleted ancestor nodes in Trash (only needed when restoring into the original project)
     const deletedAncestorIds: string[] = [];
-    let currParentId = node.parentId;
-    while (currParentId && project) {
-      const pNode = await db.projectNodes.get(currParentId);
-      if (!pNode) {
-        if (options?.targetProjectId === undefined && options?.targetParentId === undefined) {
-          return { status: 'needs_new_parent' };
+    if (!reparentingToNewProject && project) {
+      let currParentId = node.parentId;
+      while (currParentId) {
+        const pNode = await db.projectNodes.get(currParentId);
+        if (!pNode) {
+          if (options?.targetProjectId === undefined && options?.targetParentId === undefined) {
+            return { status: 'needs_new_parent' };
+          }
+          break;
         }
-        break;
+        if (pNode.deletedAt !== null) {
+          deletedAncestorIds.push(pNode.id);
+        }
+        currParentId = pNode.parentId;
       }
-      if (pNode.deletedAt !== null) {
-        deletedAncestorIds.push(pNode.id);
-      }
-      currParentId = pNode.parentId;
     }
 
-    const projectInTrash = Boolean(project && project.deletedAt !== null);
+    const projectInTrash = !reparentingToNewProject && Boolean(project && project.deletedAt !== null);
     if ((projectInTrash || deletedAncestorIds.length > 0) && !options?.confirmRestoreAncestors) {
       return {
         status: 'needs_parent_confirm',
@@ -515,24 +529,49 @@ export async function restoreProjectNodeFromTrash(
       }
     }
 
-    // Restore node itself + descendants from the SAME deleteBatchId only
-    const batchNodes = node.deleteBatchId
-      ? await db.projectNodes
-          .where('deleteBatchId')
-          .equals(node.deleteBatchId)
-          .and((n) => n.projectId === node.projectId)
-          .toArray()
-      : [node];
+    // Restore ONLY `node` + its strict BFS descendants sharing the SAME `deleteBatchId`
+    // (never resurrect unrelated siblings that happened to share a project-level deleteBatchId!)
+    let subtreeNodes: ProjectNode[];
+    if (node.deleteBatchId) {
+      const sameBatch = await db.projectNodes
+        .where('deleteBatchId')
+        .equals(node.deleteBatchId)
+        .and((n) => n.projectId === node.projectId)
+        .toArray();
+      const childrenByParent = new Map<string, ProjectNode[]>();
+      for (const n of sameBatch) {
+        if (n.parentId) {
+          const list = childrenByParent.get(n.parentId) ?? [];
+          list.push(n);
+          childrenByParent.set(n.parentId, list);
+        }
+      }
+      const visited = new Set<string>([node.id]);
+      const queue: ProjectNode[] = [node];
+      subtreeNodes = [];
+      while (queue.length > 0) {
+        const curr = queue.shift()!;
+        subtreeNodes.push(curr);
+        for (const child of childrenByParent.get(curr.id) ?? []) {
+          if (!visited.has(child.id)) {
+            visited.add(child.id);
+            queue.push(child);
+          }
+        }
+      }
+    } else {
+      subtreeNodes = [node];
+    }
 
     const targetProjectId = options?.targetProjectId ?? node.projectId;
-    for (const bn of batchNodes) {
+    for (const bn of subtreeNodes) {
       const isRootRestored = bn.id === node.id;
       await db.projectNodes.put({
         ...bn,
         projectId: targetProjectId,
         parentId:
-          isRootRestored && options?.targetParentId !== undefined
-            ? options.targetParentId
+          isRootRestored && (options?.targetParentId !== undefined || reparentingToNewProject)
+            ? (options?.targetParentId ?? null)
             : bn.parentId,
         deletedAt: null,
         deleteBatchId: null,

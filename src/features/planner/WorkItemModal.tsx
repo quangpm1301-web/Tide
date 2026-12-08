@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronDown, Repeat, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { createUuid, getDefaultTaskGroupId, type TideDatabase } from '../../db/dexie';
 import {
@@ -99,18 +99,31 @@ export function WorkItemModal({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const initializedSessionRef = useRef<string | null>(null);
 
   const today = todayLocalDate();
   const tomorrow = addDaysLocal(today, 1);
   const dayAfter = addDaysLocal(today, 2);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedSessionRef.current = null;
+      return;
+    }
+    if (editingId && !editingItem) return;
+
+    const sessionKey = `${editingId ?? '__new__'}|${editingOccurrenceDate ?? ''}|${defaultKind}|${defaultGroupId ?? ''}|${defaultDate ?? ''}`;
+    if (initializedSessionRef.current === sessionKey) return;
+    initializedSessionRef.current = sessionKey;
+
     setError(null);
     setEditScope('this');
 
     if (editingItem) {
-      const initTime = editingException?.overrideDueTime ?? editingItem.dueTime ?? '';
+      const initTime =
+        editingException?.overrideDueTime === ''
+          ? ''
+          : (editingException?.overrideDueTime ?? editingItem.dueTime ?? '');
       const initNotes = editingException?.overrideNotes ?? editingItem.notes;
       const initAlerts = editingItem.advanceAlerts ?? [];
       const initFreq = editingItem.recurrenceRule?.freq ?? 'none';
@@ -162,6 +175,7 @@ export function WorkItemModal({
     }
   }, [
     open,
+    editingId,
     editingItem,
     editingException,
     editingOccurrenceDate,
@@ -210,7 +224,13 @@ export function WorkItemModal({
       );
       return;
     }
-    if (seriesEndDate && dueDate && seriesEndDate < dueDate) {
+    if (
+      targetRecurrence !== null &&
+      (!isEditingRecurringInstance || editScope === 'following') &&
+      seriesEndDate &&
+      dueDate &&
+      seriesEndDate < dueDate
+    ) {
       setError(
         pick(
           'Ngày kết thúc chuỗi phải lớn hơn hoặc bằng ngày bắt đầu.',
@@ -231,6 +251,12 @@ export function WorkItemModal({
       if (isEditingRecurringInstance && editingItem && editingOccurrenceDate) {
         if (editScope === 'this') {
           const isNewEx = !editingException;
+          const overrideDueTimeVal =
+            targetDueTime === editingItem.dueTime
+              ? null
+              : targetDueTime === null
+              ? ''
+              : targetDueTime;
           const savedEx = await upsertOccurrenceException(db, editingItem.id, editingOccurrenceDate, {
             completed,
             completedAt: completed ? now : null,
@@ -238,7 +264,7 @@ export function WorkItemModal({
             overrideNotes: notes !== editingItem.notes ? notes : null,
             overrideDueDate:
               targetDueDate && targetDueDate !== editingOccurrenceDate ? targetDueDate : null,
-            overrideDueTime: targetDueTime !== editingItem.dueTime ? targetDueTime : null,
+            overrideDueTime: overrideDueTimeVal,
             overrideIsImportant: isImportant !== editingItem.isImportant ? isImportant : null,
           });
           await maybeEnqueueException(db, savedEx, isNewEx);
@@ -262,15 +288,21 @@ export function WorkItemModal({
 
         if (hasPriorHistory) {
           const splitRes = await splitRecurringSeries(db, editingItem.id, editingOccurrenceDate, {
+            groupId: kind === 'task' ? groupId || defGroupId : null,
             title: trimmed,
             notes,
             dueTime: targetDueTime,
+            seriesEndDate: targetRecurrence ? (seriesEndDate || null) : null,
+            advanceAlerts,
             isImportant,
             recurrenceRule: targetRecurrence,
             newAnchorDate: targetDueDate ?? editingOccurrenceDate,
           });
           await maybeEnqueueWorkItem(db, splitRes.oldSeries, false);
           await maybeEnqueueWorkItem(db, splitRes.newSeries, true);
+          for (const exRow of splitRes.migratedExceptionRows) {
+            await maybeEnqueueException(db, exRow, false);
+          }
           await clearFutureNotificationDispatches(db, editingItem.id, editingOccurrenceDate);
           showNotice(
             'success',
@@ -353,7 +385,8 @@ export function WorkItemModal({
   };
 
   const handleDelete = async () => {
-    if (!editingItem) return;
+    if (!editingItem || submitting) return;
+    setSubmitting(true);
     try {
       if (isEditingRecurringInstance && editingOccurrenceDate) {
         if (editScope === 'this') {
@@ -397,6 +430,8 @@ export function WorkItemModal({
       setActiveUndo(undo);
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : pick('Không thể xóa mục.', 'Could not delete item.'));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -419,12 +454,13 @@ export function WorkItemModal({
   if (completed) advancedSummaryParts.push(pick('Đã xong', 'Done'));
 
   const modalFooter = (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       {editingItem ? (
         <button
           type="button"
+          disabled={submitting}
           onClick={() => void handleDelete()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[0.8125rem] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[0.8125rem] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-50"
         >
           <Trash2 className="w-4 h-4 shrink-0" />
           <span>
@@ -763,6 +799,7 @@ export function WorkItemModal({
                         onChange={(e) => {
                           const next = e.target.value as 'none' | RecurrenceFreq;
                           setFreq(next);
+                          if (next === 'none') setSeriesEndDate('');
                           if (next !== 'none' && !dueDate) setDueDate(today);
                         }}
                         className="w-full rounded-xl px-3 py-2 text-[0.875rem] border bg-white/85 dark:bg-slate-900/75"

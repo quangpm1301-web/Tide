@@ -105,6 +105,7 @@ interface UiState {
   setSelectedReminderBucket: (bucket: ReminderBucket) => void;
   setCalendarMode: (mode: CalendarMode) => void;
   toggleShowCompleted: () => void;
+  setShowCompleted: (show: boolean) => void;
   setViewYearMonth: (year: number, month: number) => void;
   stepMonth: (delta: number) => void;
   jumpToday: () => void;
@@ -182,6 +183,7 @@ export const useUiStore = create<UiState>((set) => ({
   setSelectedReminderBucket: (selectedReminderBucket) => set({ selectedReminderBucket }),
   setCalendarMode: (calendarMode) => set({ calendarMode }),
   toggleShowCompleted: () => set((s) => ({ showCompleted: !s.showCompleted })),
+  setShowCompleted: (showCompleted) => set({ showCompleted }),
   setViewYearMonth: (viewYear, viewMonth) => set({ viewYear, viewMonth }),
   stepMonth: (delta) =>
     set((s) => {

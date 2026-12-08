@@ -71,12 +71,12 @@
   --preview-day-hover: rgb(255 255 255 / 0.88);
 }
 
-:root:has(> head > meta[name='color-scheme'][content='light']),
+:where(:root:has(> head > meta[name='color-scheme'][content='light'])),
 :root[data-theme='light'] {
   color-scheme: light;
 }
 
-:root:has(> head > meta[name='color-scheme'][content='dark']),
+:where(:root:has(> head > meta[name='color-scheme'][content='dark'])),
 :root[data-theme='night'] {
   color-scheme: dark;
 
@@ -497,45 +497,48 @@ summary:focus-visible {
   outline-offset: 2px;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-html {
-  font-size: 16px;
-}
+  html {
+    font-size: 16px;
+    scrollbar-gutter: stable;
+  }
 
-html,
-body,
-#root {
-  min-height: 100%;
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
 
-body {
-  background: transparent;
-}
+  body {
+    background: transparent;
+  }
 
-button,
-input,
-select,
-textarea {
-  font-family: inherit;
-  color: inherit;
-}
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    color: inherit;
+  }
 
-input::placeholder,
-textarea::placeholder {
-  color: color-mix(in srgb, var(--muted) 86%, transparent);
-  opacity: 1;
+  input::placeholder,
+  textarea::placeholder {
+    color: color-mix(in srgb, var(--muted) 86%, transparent);
+    opacity: 1;
+  }
 }
 
 /* Theme-adaptive loading auth card overrides (immune to unlayered button inherit) */
@@ -846,32 +849,65 @@ button.tide-preview-item:active {
   box-shadow: inset -1px 0 0 var(--glass-rim-top);
 }
 
-/* Keep Relax sanctuary controls airy while ensuring moved/expanded cards stay crisp over Clock */
+/* Keep Relax sanctuary controls airy while adapting to active palette & opacity */
 [data-tide-relax-root='true'] .glass-panel {
-  background: rgb(238 246 250 / 0.72);
+  background: color-mix(in srgb, var(--paper) 78%, transparent);
 }
 
 [data-tide-relax-root='true'] .glass-panel-strong {
-  background: rgb(243 249 252 / 0.86);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
 }
 
 :root[data-theme='night'] [data-tide-relax-root='true'] .glass-panel {
-  background: rgb(11 26 42 / 0.74);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
 }
 
 :root[data-theme='night'] [data-tide-relax-root='true'] .glass-panel-strong {
-  background: rgb(11 26 42 / 0.9);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
 }
 
-/* High-legibility floating popovers, dropdown menus, toasts & drawers — palette-aware & NEVER bleed through */
+/* High-legibility floating popovers, dropdown menus, toasts & drawers — palette-aware & zero bleed-through */
 .glass-popover {
-  background: var(--glass-reading);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  background: color-mix(in srgb, var(--paper) 95%, transparent);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid var(--line-strong);
   box-shadow:
     inset 0 1px 0 var(--glass-rim-top),
     var(--shadow-modal);
+}
+
+:root[data-theme='night'] .glass-popover {
+  background: color-mix(in srgb, var(--paper) 97%, transparent);
+}
+
+.glass-modal {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    var(--shadow-modal);
+}
+
+:root[data-theme='night'] .glass-modal {
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+}
+
+.glass-modal-footer {
+  background: color-mix(in srgb, var(--paper) 97%, transparent);
+}
+
+/* Top-layer manual popover wrapper for global Notice & Undo toasts (always above <dialog> and desktop Sidebar) */
+.tide-top-toast[popover] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+  inset: auto;
 }
 
 /* Graceful fallback when backdrop-filter is unavailable: keep text and buttons crisp and legible */
@@ -884,29 +920,30 @@ button.tide-preview-item:active {
   .glass-reading-surface,
   .tide-preview-card,
   .glass-sidebar,
-  .glass-popover {
+  .glass-popover,
+  .glass-modal {
     background: var(--paper);
     border-color: var(--line-strong);
   }
 }
 
-/* Global Liquid Glass Material (@ybouane/liquidglass WebGL shader + CSS optical bevels) */
+/* Global Liquid Glass Material (@ybouane/liquidglass WebGL shader + CSS optical bevels — palette-adaptive) */
 :root[data-glass='liquid'] {
-  --liquid-veil: rgb(238 247 251 / clamp(0.42, calc(var(--glass-opacity) - 0.06), 0.66));
-  --liquid-veil-strong: rgb(244 250 253 / clamp(0.56, calc(var(--glass-opacity) + 0.06), 0.78));
-  --liquid-rim: rgb(255 255 255 / 0.80);
-  --liquid-outer-ring: rgb(14 42 60 / 0.14);
-  --liquid-inset-top: rgb(255 255 255 / 0.94);
-  --liquid-inset-bottom: rgb(14 116 144 / 0.16);
+  --liquid-veil: color-mix(in srgb, var(--paper) 54%, transparent);
+  --liquid-veil-strong: color-mix(in srgb, var(--paper) 74%, transparent);
+  --liquid-rim: rgb(255 255 255 / 0.8);
+  --liquid-outer-ring: var(--line);
+  --liquid-inset-top: rgb(255 255 255 / 0.92);
+  --liquid-inset-bottom: color-mix(in srgb, var(--accent-teal) 18%, transparent);
 }
 
 :root[data-glass='liquid'][data-theme='night'] {
-  --liquid-veil: rgb(11 26 42 / clamp(0.46, calc(var(--glass-opacity) + 0.02), 0.78));
-  --liquid-veil-strong: rgb(10 24 40 / clamp(0.64, calc(var(--glass-opacity) + 0.16), 0.88));
-  --liquid-rim: rgb(186 230 253 / 0.28);
-  --liquid-outer-ring: rgb(186 230 253 / 0.14);
-  --liquid-inset-top: rgb(224 242 254 / 0.28);
-  --liquid-inset-bottom: rgb(56 189 248 / 0.14);
+  --liquid-veil: color-mix(in srgb, var(--paper) 64%, transparent);
+  --liquid-veil-strong: color-mix(in srgb, var(--paper) 82%, transparent);
+  --liquid-rim: color-mix(in srgb, var(--ink) 26%, transparent);
+  --liquid-outer-ring: var(--line);
+  --liquid-inset-top: color-mix(in srgb, var(--ink) 22%, transparent);
+  --liquid-inset-bottom: color-mix(in srgb, var(--accent-teal) 16%, transparent);
 }
 
 :root[data-glass='liquid'] .glass-panel,
@@ -961,17 +998,29 @@ button.tide-preview-item:active {
   display: none;
 }
 
-/* Top-layer <dialog> modals, nested glass panels, and non-WebGL fallback always keep crisp saturated CSS glass */
+/* Nested glass panels and non-WebGL fallback keep crisp saturated CSS glass (dialogs use high-legibility .glass-modal) */
 :root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-panel,
 :root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-panel-strong,
 :root[data-glass='liquid']:not([data-liquid-webgl='active']) .glass-sidebar,
 :root[data-glass='liquid'] .glass-panel .glass-panel-strong,
-:root[data-glass='liquid'] .glass-panel .glass-panel,
-:root[data-glass='liquid'] dialog .glass-panel,
-:root[data-glass='liquid'] dialog .glass-panel-strong {
+:root[data-glass='liquid'] .glass-panel .glass-panel {
   background: var(--liquid-veil-strong);
   backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(185%) brightness(1.03);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(185%) brightness(1.03);
+}
+
+:root[data-glass='liquid'] dialog .glass-panel,
+:root[data-glass='liquid'] dialog .glass-panel-strong,
+:root[data-glass='liquid'] dialog .glass-modal {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+:root[data-glass='liquid'][data-theme='night'] dialog .glass-panel,
+:root[data-glass='liquid'][data-theme='night'] dialog .glass-panel-strong,
+:root[data-glass='liquid'][data-theme='night'] dialog .glass-modal {
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
 }
 
 /* Sleek site-wide thin translucent scrollbars (never break rounded card/modal corners on Windows) */

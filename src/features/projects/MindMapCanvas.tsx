@@ -18,6 +18,7 @@ import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import type { Project, ProjectNode } from '../../types/models';
 import { ModalDialog } from '../../components/ui/ModalDialog';
+import { FloatingMenuPortal } from '../../components/ui/FloatingMenuPortal';
 
 type NodeSize = 'sm' | 'md' | 'lg';
 type TextDensity = 'default' | 'more' | 'max';
@@ -32,7 +33,8 @@ interface MindMapCanvasProps {
 export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps) {
   const { setActiveUndo, showNotice } = useUiStore();
   const { pick } = useI18n();
-  const optionsMenuRef = useRef<HTMLDivElement>(null);
+  const optionsBtnRef = useRef<HTMLButtonElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const activeNodes = useMemo(
     () => nodes.filter((n) => n.projectId === project.id && n.deletedAt === null),
@@ -42,6 +44,7 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
   // Pan & Zoom state
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
+  const [dragNodePos, setDragNodePos] = useState<{ id: string; x: number; y: number } | null>(null);
   const draggingPanRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const draggingNodeRef = useRef<{
     node: ProjectNode;
@@ -49,6 +52,9 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
     startY: number;
     origX: number;
     origY: number;
+    x: number;
+    y: number;
+    moved: boolean;
   } | null>(null);
 
   // Display options popover
@@ -57,24 +63,6 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
   const [nodeSize, setNodeSize] = useState<NodeSize>('md');
   const [density, setDensity] = useState<TextDensity>('default');
   const [showPreview, setShowPreview] = useState(true);
-
-  useEffect(() => {
-    if (!optionsOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
-        setOptionsOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOptionsOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [optionsOpen]);
 
   // Selected / Adding / Expanded state
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -92,6 +80,19 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
 
   const nodeById = useMemo(() => new Map(activeNodes.map((n) => [n.id, n])), [activeNodes]);
   const expandedNode = expandedNodeId ? nodeById.get(expandedNodeId) ?? null : null;
+
+  // Clear orphaned UI focus states whenever a branch is deleted (e.g. subtree delete or external change)
+  useEffect(() => {
+    if (selectedNodeId && !nodeById.has(selectedNodeId)) {
+      setSelectedNodeId(null);
+    }
+    if (expandedNodeId && !nodeById.has(expandedNodeId)) {
+      setExpandedNodeId(null);
+    }
+    if (addingUnderParentId && addingUnderParentId !== 'root' && !nodeById.has(addingUnderParentId)) {
+      setAddingUnderParentId(null);
+    }
+  }, [nodeById, selectedNodeId, expandedNodeId, addingUnderParentId]);
 
   const sizeWidth = nodeSize === 'sm' ? 185 : nodeSize === 'lg' ? 260 : 220;
   const previewClamp = density === 'max' ? 'line-clamp-5' : density === 'more' ? 'line-clamp-3' : 'line-clamp-2';
@@ -175,17 +176,21 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
 
   // Compute SVG Bézier curves connecting root (0,0) -> top branches -> child branches
   const edges = useMemo(() => {
+    const getPos = (n: ProjectNode) =>
+      dragNodePos && dragNodePos.id === n.id ? dragNodePos : { x: n.x, y: n.y };
     return activeNodes.map((n) => {
       const parent = n.parentId ? nodeById.get(n.parentId) : null;
-      const sx = parent ? parent.x : 0;
-      const sy = parent ? parent.y : 0;
-      const tx = n.x;
-      const ty = n.y;
+      const pPos = parent ? getPos(parent) : { x: 0, y: 0 };
+      const cPos = getPos(n);
+      const sx = pPos.x;
+      const sy = pPos.y;
+      const tx = cPos.x;
+      const ty = cPos.y;
       const dx = (tx - sx) * 0.45;
       const d = `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
       return { id: n.id, d };
     });
-  }, [activeNodes, nodeById]);
+  }, [activeNodes, nodeById, dragNodePos]);
 
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('[data-mindmap-interactive="true"]')) return;
@@ -196,10 +201,16 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
 
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (draggingNodeRef.current) {
-      const { node, startX, startY, origX, origY } = draggingNodeRef.current;
-      const nextX = Math.round(origX + (e.clientX - startX) / zoom);
-      const nextY = Math.round(origY + (e.clientY - startY) / zoom);
-      void db.projectNodes.update(node.id, { x: nextX, y: nextY });
+      const drag = draggingNodeRef.current;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 2) return;
+      const nextX = Math.round(drag.origX + dx / zoom);
+      const nextY = Math.round(drag.origY + dy / zoom);
+      drag.x = nextX;
+      drag.y = nextY;
+      drag.moved = true;
+      setDragNodePos({ id: drag.node.id, x: nextX, y: nextY });
       return;
     }
     if (draggingPanRef.current) {
@@ -208,15 +219,19 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
     }
   };
 
-  const onCanvasPointerUp = () => {
+  const finishDrag = (commit: boolean) => {
     draggingPanRef.current = null;
-    if (draggingNodeRef.current) {
-      const node = draggingNodeRef.current.node;
-      draggingNodeRef.current = null;
+    const drag = draggingNodeRef.current;
+    draggingNodeRef.current = null;
+    setDragNodePos(null);
+    if (commit && drag && drag.moved) {
+      const { node, x, y } = drag;
       void db.projectNodes.get(node.id).then((fresh) => {
-        if (fresh) {
+        if (fresh && fresh.deletedAt === null) {
           return db.projectNodes.put({
             ...fresh,
+            x,
+            y,
             localRev: fresh.localRev + 1,
             updatedAt: new Date().toISOString(),
           });
@@ -224,6 +239,9 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
       });
     }
   };
+
+  const onCanvasPointerUp = () => finishDrag(true);
+  const onCanvasPointerCancel = () => finishDrag(false);
 
   return (
     <div className="space-y-3">
@@ -249,8 +267,9 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
           </span>
         </div>
 
-        <div ref={optionsMenuRef} className="relative">
+        <div className="relative">
           <button
+            ref={optionsBtnRef}
             type="button"
             aria-expanded={optionsOpen}
             onClick={() => setOptionsOpen((v) => !v)}
@@ -260,84 +279,91 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
             {pick('Tùy chọn hiển thị ý tưởng', 'Idea Display Options')}
           </button>
 
-          {optionsPresence.mounted && (
-            <div
-              data-closing={optionsPresence.closing ? 'true' : undefined}
-              className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl glass-popover z-50 space-y-3 tide-pop-in"
-            >
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
-                  {pick('Kích thước ý tưởng', 'Card Size')}
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {([
-                    { id: 'sm', label: pick('Nhỏ', 'Small') },
-                    { id: 'md', label: pick('Vừa', 'Medium') },
-                    { id: 'lg', label: pick('To', 'Large') },
-                  ] as const).map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setNodeSize(s.id)}
-                      className="py-1 rounded-lg text-[11.5px] font-semibold cursor-pointer border"
-                      style={
-                        nodeSize === s.id
-                          ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
-                          : { borderColor: 'var(--line-strong)' }
-                      }
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
+          <FloatingMenuPortal
+            anchorEl={optionsBtnRef.current}
+            mounted={optionsPresence.mounted}
+            closing={optionsPresence.closing}
+            onClose={() => setOptionsOpen(false)}
+            align="right"
+            offsetY={8}
+            role="dialog"
+            ariaLabel={pick('Tùy chọn hiển thị ý tưởng', 'Idea Display Options')}
+            className="w-64 max-w-[calc(100vw-24px)] p-3.5 rounded-2xl space-y-3"
+          >
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                {pick('Kích thước ý tưởng', 'Card Size')}
               </div>
-
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
-                  {pick('Mật độ chữ', 'Text Density')}
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {([
-                    { id: 'default', label: pick('Mặc định', 'Default') },
-                    { id: 'more', label: pick('Nhiều hơn', 'More') },
-                    { id: 'max', label: pick('Tối đa', 'Max') },
-                  ] as const).map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => setDensity(d.id)}
-                      className="py-1 rounded-lg text-[11.5px] font-semibold cursor-pointer border"
-                      style={
-                        density === d.id
-                          ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
-                          : { borderColor: 'var(--line-strong)' }
-                      }
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  { id: 'sm', label: pick('Nhỏ', 'Small') },
+                  { id: 'md', label: pick('Vừa', 'Medium') },
+                  { id: 'lg', label: pick('To', 'Large') },
+                ] as const).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setNodeSize(s.id)}
+                    className="py-1 rounded-lg text-[11.5px] font-semibold cursor-pointer border"
+                    style={
+                      nodeSize === s.id
+                        ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                        : { borderColor: 'var(--line-strong)' }
+                    }
+                  >
+                    {s.label}
+                  </button>
+                ))}
               </div>
-
-              <label className="flex items-center justify-between text-[12.5px] cursor-pointer pt-1">
-                <span>{pick('Xem trước ghi chú card', 'Show card note preview')}</span>
-                <input
-                  type="checkbox"
-                  checked={showPreview}
-                  onChange={(e) => setShowPreview(e.target.checked)}
-                  className="w-4 h-4 accent-sky-600"
-                />
-              </label>
             </div>
-          )}
+
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: 'var(--muted)' }}>
+                {pick('Mật độ chữ', 'Text Density')}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  { id: 'default', label: pick('Mặc định', 'Default') },
+                  { id: 'more', label: pick('Nhiều hơn', 'More') },
+                  { id: 'max', label: pick('Tối đa', 'Max') },
+                ] as const).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDensity(d.id)}
+                    className="py-1 rounded-lg text-[11.5px] font-semibold cursor-pointer border"
+                    style={
+                      density === d.id
+                        ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)', borderColor: 'transparent' }
+                        : { borderColor: 'var(--line-strong)' }
+                    }
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between text-[12.5px] cursor-pointer pt-1">
+              <span>{pick('Xem trước ghi chú card', 'Show card note preview')}</span>
+              <input
+                type="checkbox"
+                checked={showPreview}
+                onChange={(e) => setShowPreview(e.target.checked)}
+                className="w-4 h-4 accent-sky-600"
+              />
+            </label>
+          </FloatingMenuPortal>
         </div>
       </div>
 
       {/* Interactive Dot-Grid Mind-Map Canvas */}
       <div
+        ref={canvasRef}
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onCanvasPointerMove}
         onPointerUp={onCanvasPointerUp}
+        onPointerCancel={onCanvasPointerCancel}
         className="relative w-full h-[64dvh] min-h-[460px] rounded-[26px] glass-panel overflow-hidden select-none touch-none cursor-grab active:cursor-grabbing"
       >
         {/* Inset subtle dot grid so dots never clip jaggedly along the outer border */}
@@ -404,6 +430,8 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
           {/* Child Branch Nodes */}
           {activeNodes.map((node) => {
             const isSelected = selectedNodeId === node.id;
+            const posX = dragNodePos && dragNodePos.id === node.id ? dragNodePos.x : node.x;
+            const posY = dragNodePos && dragNodePos.id === node.id ? dragNodePos.y : node.y;
             return (
               <div
                 key={node.id}
@@ -417,11 +445,19 @@ export function MindMapCanvas({ db, project, nodes, onBack }: MindMapCanvasProps
                     startY: e.clientY,
                     origX: node.x,
                     origY: node.y,
+                    x: node.x,
+                    y: node.y,
+                    moved: false,
                   };
+                  try {
+                    canvasRef.current?.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore if pointer cannot be captured
+                  }
                 }}
                 style={{
-                  left: node.x,
-                  top: node.y,
+                  left: posX,
+                  top: posY,
                   width: sizeWidth,
                   borderColor: isSelected ? project.color : 'var(--line-strong)',
                 }}

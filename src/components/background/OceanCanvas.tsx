@@ -292,25 +292,31 @@ export function OceanCanvas({
   const motionRef = useRef(motionEnabled);
   const rainModeRef = useRef<RainMode>(rainMode);
   const windRef = useRef(wind);
+  const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     paletteRef.current = activePalette;
+    wakeRef.current?.();
   }, [activePalette]);
 
   useEffect(() => {
     nightTargetRef.current = night ? 1 : 0;
+    wakeRef.current?.();
   }, [night]);
 
   useEffect(() => {
     motionRef.current = motionEnabled;
+    wakeRef.current?.();
   }, [motionEnabled]);
 
   useEffect(() => {
     rainModeRef.current = rainMode;
+    wakeRef.current?.();
   }, [rainMode]);
 
   useEffect(() => {
     windRef.current = wind;
+    wakeRef.current?.();
   }, [wind]);
 
   useEffect(() => {
@@ -812,13 +818,25 @@ export function OceanCanvas({
       }
     };
 
+    const wake = () => {
+      needsPaint = true;
+      if (document.hidden) return;
+      cancelAnimationFrame(rafId);
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(draw);
+    };
+
     const start = () => {
       cancelAnimationFrame(rafId);
       resize();
       needsPaint = true;
       lastTs = performance.now();
-      rafId = requestAnimationFrame(draw);
+      // Paint synchronously right after resize() so the 2D canvas is NEVER left blank/transparent-black
+      // (prevents WebGL LiquidGlassOverlay from sampling an empty black canvas on resize/tab switch!)
+      draw(lastTs);
     };
+
+    wakeRef.current = wake;
 
     const onVisibility = () => {
       if (!document.hidden) start();
@@ -832,12 +850,13 @@ export function OceanCanvas({
     start();
 
     return () => {
+      wakeRef.current = null;
       cancelAnimationFrame(rafId);
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       reducedMotionQuery.removeEventListener('change', start);
     };
-  }, [dprCap, variant, night, activePalette, motionEnabled, rainMode, wind]);
+  }, [dprCap, variant]);
 
   return (
     <canvas

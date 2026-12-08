@@ -43,6 +43,7 @@ import type {
 import { OceanShelf } from './OceanShelf';
 import { WorkItemModal } from './WorkItemModal';
 import { PlanningReviewModal } from './PlanningReviewModal';
+import { FloatingMenuPortal } from '../../components/ui/FloatingMenuPortal';
 
 const WEEKDAY_SHORT_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -67,11 +68,12 @@ export function PlannerPage({
   const {
     shelfTab,
     selectedTaskGroupId,
+    setSelectedTaskGroupId,
     selectedReminderBucket,
     calendarMode,
     setCalendarMode,
     showCompleted,
-    toggleShowCompleted,
+    setShowCompleted,
     viewYear,
     viewMonth,
     setViewYearMonth,
@@ -92,33 +94,26 @@ export function PlannerPage({
   const [showFullMonthTimeline, setShowFullMonthTimeline] = useState(false);
   const [hideEmptyDays, setHideEmptyDays] = useState(false);
   const [selectedMobileDate, setSelectedMobileDate] = useState<string>(today);
-  const toolbarRef = useRef<HTMLDivElement>(null);
+  const monthPickerBtnRef = useRef<HTMLButtonElement>(null);
+  const displayMenuBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setShowFullMonthTimeline(false);
-  }, [viewYear, viewMonth]);
+    const todayYear = Number(today.slice(0, 4));
+    const todayMonth = Number(today.slice(5, 7));
+    setSelectedMobileDate(
+      viewYear === todayYear && viewMonth === todayMonth ? today : formatLocalDate(viewYear, viewMonth, 1)
+    );
+  }, [viewYear, viewMonth, today]);
 
+  // Clear orphaned selectedTaskGroupId when that group is deleted or disappears after sync/import
   useEffect(() => {
-    if (!monthPickerOpen && !displayMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
-        setMonthPickerOpen(false);
-        setDisplayMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMonthPickerOpen(false);
-        setDisplayMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [monthPickerOpen, displayMenuOpen]);
+    if (selectedTaskGroupId === null || taskGroups.length === 0) return;
+    const stillActive = taskGroups.some((g) => g.id === selectedTaskGroupId && g.deletedAt === null);
+    if (!stillActive) {
+      setSelectedTaskGroupId(null);
+    }
+  }, [selectedTaskGroupId, taskGroups, setSelectedTaskGroupId]);
 
   const groupMap = useMemo(
     () => new Map(taskGroups.map((g) => [g.id, g])),
@@ -141,18 +136,36 @@ export function PlannerPage({
     });
   }, [viewYear, viewMonth]);
 
-  // Expand all active workItems (including recurring series) across visible range + overdue window
+  // Expand all active workItems (including recurring series) across visible range + generous overdue lookback
   const expandedAllInView = useMemo(() => {
     const gridFirst = monthGridCells[0]?.dateStr ?? formatLocalDate(viewYear, viewMonth, 1);
     const gridLast =
       monthGridCells[monthGridCells.length - 1]?.dateStr ??
       formatLocalDate(viewYear, viewMonth, daysInMonth(viewYear, viewMonth));
-    const rangeStart = gridFirst < addDaysLocal(today, -31) ? gridFirst : addDaysLocal(gridFirst, -31);
+    const overdueLookback = addDaysLocal(today, -180);
+    const rangeStart = gridFirst < overdueLookback ? gridFirst : overdueLookback;
     const rangeEnd = gridLast;
 
     const list: ExpandedOccurrence[] = [];
     for (const item of workItems) {
       if (item.deletedAt !== null) continue;
+      if (!item.recurrenceRule && !item.completed && item.dueDate && item.dueDate < rangeStart) {
+        list.push({
+          workItemId: item.id,
+          sourceItem: item,
+          occurrenceDate: item.dueDate,
+          effectiveDueDate: item.dueDate,
+          effectiveDueTime: item.dueTime,
+          title: item.title,
+          notes: item.notes,
+          completed: false,
+          completedAt: null,
+          isImportant: item.isImportant,
+          isRecurring: false,
+          hasException: false,
+        });
+        continue;
+      }
       const occs = expandWorkItemOccurrences(item, exceptions, rangeStart, rangeEnd);
       list.push(...occs);
     }
@@ -248,7 +261,10 @@ export function PlannerPage({
     await maybeEnqueueWorkItem(db, updated, false);
   };
 
+  const completedVisible = showCompleted && preferences.completedDisplay !== 'hide';
+
   const setCompletedDisplayMode = async (mode: CompletedDisplayMode) => {
+    setShowCompleted(mode !== 'hide');
     const meta = await db.accountMeta.get('account');
     if (!meta) return;
     await db.accountMeta.put({
@@ -260,7 +276,26 @@ export function PlannerPage({
     setDisplayMenuOpen(false);
   };
 
-  // Timeline dates for viewed month — starts cleanly at Today (plus any earlier dates with items)
+  const handleToggleCompletedVisible = async () => {
+    if (completedVisible) {
+      setShowCompleted(false);
+      return;
+    }
+    setShowCompleted(true);
+    if (preferences.completedDisplay === 'hide') {
+      const meta = await db.accountMeta.get('account');
+      if (meta) {
+        await db.accountMeta.put({
+          ...meta,
+          preferences: { ...meta.preferences, completedDisplay: 'strike' },
+          localRev: meta.localRev + 1,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+  };
+
+  // Timeline dates for viewed month — starts cleanly at Today (plus any earlier dates with incomplete/overdue items)
   const allMonthTimelineDates = useMemo(() => {
     const totalDays = daysInMonth(viewYear, viewMonth);
     const todayYear = Number(today.slice(0, 4));
@@ -273,7 +308,7 @@ export function PlannerPage({
     const dates: string[] = [];
     if (isCurrentMonth) {
       const earlierDates = [...occurrencesByDate.keys()]
-        .filter((d) => d < firstShown)
+        .filter((d) => d < firstShown && (occurrencesByDate.get(d)?.some((occ) => !occ.completed) ?? false))
         .sort();
       dates.push(...earlierDates);
     }
@@ -462,6 +497,7 @@ export function PlannerPage({
           deviceSettings={deviceSettings}
           taskGroups={taskGroups}
           workItems={workItems}
+          exceptions={exceptions}
         />
 
         {/* Frosted Calendar & Timeline Container */}
@@ -471,7 +507,6 @@ export function PlannerPage({
         >
           {/* Compact Editorial Toolbar (2 clean rows max on 390px mobile) */}
           <div
-            ref={toolbarRef}
             className="space-y-3 pb-4 border-b"
             style={{ borderColor: 'var(--line)' }}
           >
@@ -487,6 +522,7 @@ export function PlannerPage({
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
+                  ref={monthPickerBtnRef}
                   type="button"
                   onClick={() => {
                     setDisplayMenuOpen(false);
@@ -510,7 +546,10 @@ export function PlannerPage({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={jumpToday}
+                  onClick={() => {
+                    jumpToday();
+                    setSelectedMobileDate(today);
+                  }}
                   className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                   style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
                 >
@@ -528,50 +567,55 @@ export function PlannerPage({
                 </button>
               </div>
 
-              {monthPickerPresence.mounted && (
-                <div
-                  data-closing={monthPickerPresence.closing ? 'true' : undefined}
-                  className="absolute left-0 top-12 w-64 p-3.5 rounded-2xl glass-popover z-50 tide-pop-in"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setViewYearMonth(viewYear - 1, viewMonth)}
-                      className="px-2.5 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer font-semibold"
-                    >
-                      −
-                    </button>
-                    <span className="font-title font-bold text-[1rem] tabular-nums">{viewYear}</span>
-                    <button
-                      type="button"
-                      onClick={() => setViewYearMonth(viewYear + 1, viewMonth)}
-                      className="px-2.5 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer font-semibold"
-                    >
-                      +
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => {
-                          setViewYearMonth(viewYear, m);
-                          setMonthPickerOpen(false);
-                        }}
-                        className="py-2 rounded-xl text-[0.875rem] font-semibold cursor-pointer tabular-nums"
-                        style={
-                          m === viewMonth
-                            ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
-                            : undefined
-                        }
-                      >
-                        {formatMonthChip(m, lang)}
-                      </button>
-                    ))}
-                  </div>
+              <FloatingMenuPortal
+                anchorEl={monthPickerBtnRef.current}
+                mounted={monthPickerPresence.mounted}
+                closing={monthPickerPresence.closing}
+                onClose={() => setMonthPickerOpen(false)}
+                align="left"
+                offsetY={8}
+                role="dialog"
+                ariaLabel={pick('Chọn tháng và năm', 'Select month and year')}
+                className="w-64 p-3.5 rounded-2xl"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <button
+                    type="button"
+                    onClick={() => setViewYearMonth(viewYear - 1, viewMonth)}
+                    className="px-2.5 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer font-semibold"
+                  >
+                    −
+                  </button>
+                  <span className="font-title font-bold text-[1rem] tabular-nums">{viewYear}</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewYearMonth(viewYear + 1, viewMonth)}
+                    className="px-2.5 py-1 rounded-lg hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer font-semibold"
+                  >
+                    +
+                  </button>
                 </div>
-              )}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setViewYearMonth(viewYear, m);
+                        setMonthPickerOpen(false);
+                      }}
+                      className="py-2 rounded-xl text-[0.875rem] font-semibold cursor-pointer tabular-nums"
+                      style={
+                        m === viewMonth
+                          ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
+                          : undefined
+                      }
+                    >
+                      {formatMonthChip(m, lang)}
+                    </button>
+                  ))}
+                </div>
+              </FloatingMenuPortal>
             </div>
 
             {/* Row 2: Dòng thời gian | Lịch tháng + Compact Completed Display Popover */}
@@ -638,37 +682,45 @@ export function PlannerPage({
                 )}
 
                 <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMonthPickerOpen(false);
-                    setDisplayMenuOpen((v) => !v);
-                  }}
-                  aria-expanded={displayMenuOpen}
-                  aria-label={pick('Tùy chọn việc đã xong', 'Completed items options')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer tabular-nums whitespace-nowrap hover:bg-black/5 dark:hover:bg-white/10"
-                  style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
-                >
-                  <Eye className="w-4 h-4 opacity-75" />
-                  <span>{pick('Đã xong', 'Done')} ({completedInMonthCount})</span>
-                </button>
+                  <button
+                    ref={displayMenuBtnRef}
+                    type="button"
+                    onClick={() => {
+                      setMonthPickerOpen(false);
+                      setDisplayMenuOpen((v) => !v);
+                    }}
+                    aria-expanded={displayMenuOpen}
+                    aria-label={pick('Tùy chọn việc đã xong', 'Completed items options')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.875rem] font-semibold border cursor-pointer tabular-nums whitespace-nowrap hover:bg-black/5 dark:hover:bg-white/10"
+                    style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
+                  >
+                    <Eye className="w-4 h-4 opacity-75" />
+                    <span>{pick('Đã xong', 'Done')} ({completedInMonthCount})</span>
+                  </button>
 
-                {displayMenuPresence.mounted && (
-                  <div
-                    data-closing={displayMenuPresence.closing ? 'true' : undefined}
-                    className="absolute right-0 mt-2 w-56 p-2 rounded-2xl glass-popover z-50 space-y-1 tide-pop-in"
+                  <FloatingMenuPortal
+                    anchorEl={displayMenuBtnRef.current}
+                    mounted={displayMenuPresence.mounted}
+                    closing={displayMenuPresence.closing}
+                    onClose={() => setDisplayMenuOpen(false)}
+                    align="right"
+                    offsetY={8}
+                    role="menu"
+                    ariaLabel={pick('Tùy chọn hiển thị việc đã xong', 'Completed items display options')}
+                    className="w-56 p-2 rounded-2xl space-y-1"
                   >
                     <button
                       type="button"
-                      onClick={toggleShowCompleted}
+                      role="menuitem"
+                      onClick={() => void handleToggleCompletedVisible()}
                       className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <span>
-                        {showCompleted
+                        {completedVisible
                           ? pick('Ẩn việc đã xong', 'Hide completed')
                           : pick('Hiện việc đã xong', 'Show completed')}
                       </span>
-                      {showCompleted && <Check className="w-4 h-4" />}
+                      {completedVisible && <Check className="w-4 h-4" />}
                     </button>
                     <div className="border-t my-1" style={{ borderColor: 'var(--line)' }} />
                     <div
@@ -687,6 +739,7 @@ export function PlannerPage({
                       <button
                         key={opt.id}
                         type="button"
+                        role="menuitem"
                         onClick={() => void setCompletedDisplayMode(opt.id)}
                         className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                       >
@@ -694,8 +747,7 @@ export function PlannerPage({
                         {preferences.completedDisplay === opt.id && <Check className="w-4 h-4" />}
                       </button>
                     ))}
-                  </div>
-                )}
+                  </FloatingMenuPortal>
                 </div>
               </div>
             </div>
@@ -770,12 +822,9 @@ export function PlannerPage({
                       <div>
                         <div
                           className={`text-[1rem] font-bold ${
-                            dateStr === today
-                              ? 'text-blue-700 dark:text-sky-300'
-                              : isPast
-                              ? 'text-red-700 dark:text-red-400'
-                              : ''
+                            isPast && dateStr !== today ? 'text-red-700 dark:text-red-400' : ''
                           }`}
+                          style={dateStr === today ? { color: 'var(--accent-teal)' } : undefined}
                         >
                           {formatDayHeader(dateStr)}
                         </div>
@@ -938,10 +987,10 @@ export function PlannerPage({
                           `Select ${cell.dateStr} (${cellItems.length} items)`
                         )}
                         aria-pressed={isSelectedMobile}
-                        className="sm:hidden w-full min-h-[56px] py-2 px-1 flex flex-col items-center justify-between cursor-pointer"
+                        className="sm:hidden w-full min-h-[54px] py-1.5 px-0.5 flex flex-col items-center justify-between cursor-pointer"
                       >
                         <span
-                          className="text-[0.9375rem] font-bold tabular-nums w-7 h-7 rounded-full flex items-center justify-center"
+                          className="text-[0.875rem] font-bold tabular-nums w-6 h-6 rounded-full flex items-center justify-center"
                           style={
                             isToday
                               ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -1014,7 +1063,11 @@ export function PlannerPage({
                                   })
                                 }
                                 className={`w-full text-left text-[0.8125rem] font-medium px-2 py-1 rounded-lg truncate cursor-pointer flex items-center gap-1.5 bg-white/90 dark:bg-slate-900/85 ${
-                                  occ.completed ? 'line-through opacity-60' : ''
+                                  occ.completed
+                                    ? preferences.completedDisplay === 'strike'
+                                      ? 'line-through opacity-60'
+                                      : 'opacity-60'
+                                    : ''
                                 }`}
                               >
                                 <span

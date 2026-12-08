@@ -16,6 +16,11 @@ import {
 } from '../../domain/trash';
 import { handleTabListKeyDown } from '../../lib/a11y';
 import { useI18n } from '../../lib/i18n';
+import {
+  maybeEnqueueDeleteTaskGroup,
+  maybeEnqueueTaskGroup,
+  maybeEnqueueWorkItem,
+} from '../../lib/plannerOutboxHook';
 import { useUiStore } from '../../store/uiStore';
 import type {
   FinanceTransaction,
@@ -264,6 +269,10 @@ export function TrashPage({
       if (entry.type === 'workItem') {
         const res = await restoreWorkItemFromTrash(db, entry.id);
         if (res.status === 'restored') {
+          const restored = await db.workItems.get(entry.id);
+          if (restored) {
+            await maybeEnqueueWorkItem(db, restored, false);
+          }
           showNotice(
             'success',
             res.reassignedToDefault
@@ -277,13 +286,15 @@ export function TrashPage({
       } else if (entry.type === 'taskGroup') {
         const grp = await db.taskGroups.get(entry.id);
         if (grp && grp.deletedAt !== null) {
-          await db.taskGroups.put({
+          const restoredGrp: TaskGroup = {
             ...grp,
             deletedAt: null,
             deleteBatchId: null,
             localRev: grp.localRev + 1,
             updatedAt: new Date().toISOString(),
-          });
+          };
+          await db.taskGroups.put(restoredGrp);
+          await maybeEnqueueTaskGroup(db, restoredGrp, false);
           showNotice('success', pick(`Đã khôi phục nhóm "${entry.title}".`, `Restored group "${entry.title}".`));
         }
       } else if (entry.type === 'noteGroup') {
@@ -407,9 +418,29 @@ export function TrashPage({
     if (!confirmHardDelete) return;
     try {
       if (confirmHardDelete.type === 'workItem') {
+        const existingItem = await db.workItems.get(confirmHardDelete.id);
         await hardDeleteWorkItemFromTrash(db, confirmHardDelete.id);
+        if (existingItem) {
+          await maybeEnqueueWorkItem(db, existingItem, false);
+        }
       } else if (confirmHardDelete.type === 'taskGroup') {
+        const existingGrp = await db.taskGroups.get(confirmHardDelete.id);
+        const refItemIds = (
+          await db.workItems.where('groupId').equals(confirmHardDelete.id).toArray()
+        ).map((w) => w.id);
         await hardDeleteTaskGroupFromTrash(db, confirmHardDelete.id);
+        for (const wid of refItemIds) {
+          const updatedItem = await db.workItems.get(wid);
+          if (updatedItem) await maybeEnqueueWorkItem(db, updatedItem, false);
+        }
+        if (existingGrp) {
+          await maybeEnqueueDeleteTaskGroup(
+            db,
+            existingGrp.id,
+            existingGrp.serverVersion,
+            existingGrp.localRev + 1
+          );
+        }
       } else if (confirmHardDelete.type === 'noteGroup') {
         await hardDeleteNoteGroupFromTrash(db, confirmHardDelete.id);
       } else if (confirmHardDelete.type === 'quickNote') {
@@ -471,7 +502,7 @@ export function TrashPage({
               setTab
             )
           }
-          className="inline-flex flex-wrap p-1 rounded-2xl sm:rounded-full border gap-1"
+          className="inline-flex flex-wrap p-1.5 rounded-[22px] border gap-1"
           style={{ background: 'var(--soft)', borderColor: 'var(--line)' }}
         >
           {tabs.map((t) => (
@@ -482,7 +513,7 @@ export function TrashPage({
               aria-selected={tab === t.id}
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
-              className="px-3.5 py-2 rounded-full text-[0.875rem] font-semibold cursor-pointer tabular-nums transition-colors"
+              className="px-3.5 py-1.5 rounded-full text-[0.875rem] font-semibold whitespace-nowrap cursor-pointer tabular-nums transition-colors"
               style={
                 tab === t.id
                   ? { background: 'var(--active-pill-bg)', color: 'var(--active-pill-ink)' }
@@ -495,7 +526,10 @@ export function TrashPage({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-55" />
+          <Search
+            aria-hidden="true"
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none opacity-65"
+          />
           <input
             type="search"
             value={query}

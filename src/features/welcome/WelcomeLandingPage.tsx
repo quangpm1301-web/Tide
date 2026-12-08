@@ -116,6 +116,9 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
   const [prefersReduced, setPrefersReduced] = useState<boolean>(readReducedMotion);
   const [oceanPaused, setOceanPaused] = useState<boolean>(readInitialMotionPaused);
   const [tabHidden, setTabHidden] = useState<boolean>(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
+  );
 
   // Section 1 (Hero): On-demand full-workspace gallery with symmetric exit animation & focus return
   const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
@@ -162,17 +165,22 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
         : 'Lập kế hoạch, ghi chú và tài chính cá nhân | Tide';
   }, [lang]);
 
-  // Sync reduced motion preference & tab visibility
+  // Sync reduced motion preference, desktop breakpoint & tab visibility
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMq = () => setPrefersReduced(mq.matches);
     mq.addEventListener('change', onMq);
+
+    const desktopMq = window.matchMedia('(min-width: 768px)');
+    const onDesktopMq = () => setIsDesktop(desktopMq.matches);
+    desktopMq.addEventListener('change', onDesktopMq);
 
     const onVis = () => setTabHidden(document.hidden);
     document.addEventListener('visibilitychange', onVis);
 
     return () => {
       mq.removeEventListener('change', onMq);
+      desktopMq.removeEventListener('change', onDesktopMq);
       document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
@@ -207,8 +215,9 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
     window.addEventListener('wheel', markUserScrolled, { passive: true, once: true });
     window.addEventListener('touchmove', markUserScrolled, { passive: true, once: true });
 
+    let cancelled = false;
     const alignIfStillTarget = () => {
-      if (!userScrolledRef.current && window.location.hash === hash) {
+      if (!cancelled && !userScrolledRef.current && window.location.hash === hash) {
         scrollToHash(hash, false);
       }
     };
@@ -218,6 +227,7 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
     void document.fonts?.ready.then(alignIfStillTarget);
 
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(raf1);
       window.clearTimeout(settleTimer);
       window.removeEventListener('wheel', markUserScrolled);
@@ -1104,35 +1114,37 @@ export default function WelcomeLandingPage({ onOpenApp }: WelcomeLandingPageProp
                     </div>
                   </button>
 
-                  {/* Mobile inline detail (< md): wrapped cleanly so .md:hidden never clashes with .tide-collapse-grid */}
-                  <div className="md:hidden">
-                    <div
-                      id={`bento-detail-${mod.id}`}
-                      className="tide-collapse-grid"
-                      data-open={isExpanded ? 'true' : 'false'}
-                      aria-hidden={!isExpanded}
-                    >
-                      <div className="tide-collapse-inner">
-                        {(isExpanded || (detailPresence.mounted && displayModule === mod.id)) && (
-                          <div className="rounded-[22px] p-4 glass-liquid-focus">
-                            {renderModuleDetail(mod)}
-                          </div>
-                        )}
+                  {/* Mobile inline detail (< md): mount ONLY on mobile so live Canvas/3D previews never double-mount */}
+                  {!isDesktop && (
+                    <div>
+                      <div
+                        id={`bento-detail-${mod.id}`}
+                        className="tide-collapse-grid"
+                        data-open={isExpanded ? 'true' : 'false'}
+                        aria-hidden={!isExpanded}
+                      >
+                        <div className="tide-collapse-inner">
+                          {(isExpanded || (detailPresence.mounted && displayModule === mod.id)) && (
+                            <div className="rounded-[22px] p-4 glass-liquid-focus">
+                              {renderModuleDetail(mod)}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}
           </div>
 
-          {/* Desktop expanded detail (>= md): Liquid Glass surface with symmetric open & close animation */}
-          {detailPresence.mounted && expandedModuleObj && (
+          {/* Desktop expanded detail (>= md): mount ONLY on desktop with matching aria-controls id */}
+          {isDesktop && detailPresence.mounted && expandedModuleObj && (
             <div
               key={expandedModuleObj.id}
-              id={`bento-detail-desktop-${expandedModuleObj.id}`}
+              id={`bento-detail-${expandedModuleObj.id}`}
               data-closing={detailPresence.closing ? 'true' : undefined}
-              className="hidden md:block rounded-[24px] p-5 sm:p-6 glass-liquid-focus tide-expand-panel"
+              className="rounded-[24px] p-5 sm:p-6 glass-liquid-focus tide-expand-panel"
             >
               {renderModuleDetail(expandedModuleObj)}
             </div>

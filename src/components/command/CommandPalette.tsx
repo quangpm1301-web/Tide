@@ -333,6 +333,7 @@ export function CommandPalette({
 
     return list;
   }, [
+    db,
     query,
     scope,
     workItems,
@@ -369,7 +370,7 @@ export function CommandPalette({
       visible: true,
     });
     item.scrollIntoView({ block: 'nearest' });
-  }, [activeIdx, rows.length, commandOpen]);
+  }, [activeIdx, rows.length, commandOpen, scope]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (rows.length === 0) return;
@@ -379,7 +380,7 @@ export function CommandPalette({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((i) => (i - 1 + rows.length) % rows.length);
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && document.activeElement === inputRef.current) {
       e.preventDefault();
       rows[activeIdx]?.run();
     }

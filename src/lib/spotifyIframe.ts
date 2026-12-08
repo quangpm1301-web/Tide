@@ -63,10 +63,16 @@ export function loadSpotifyIframeApi(): Promise<SpotifyIFrameAPI> {
 
   apiPromise = new Promise<SpotifyIFrameAPI>((resolve, reject) => {
     let settled = false;
+    const removeDeadScript = () => {
+      document
+        .querySelector<HTMLScriptElement>(`script[src="${SPOTIFY_IFRAME_API_SRC}"]`)
+        ?.remove();
+    };
     const timeoutId = window.setTimeout(() => {
       if (!settled) {
         settled = true;
         apiPromise = null;
+        removeDeadScript();
         reject(new Error('Spotify Embed iFrame API timed out'));
       }
     }, 12_000);
@@ -97,6 +103,7 @@ export function loadSpotifyIframeApi(): Promise<SpotifyIFrameAPI> {
           settled = true;
           window.clearTimeout(timeoutId);
           apiPromise = null;
+          script.remove();
           reject(new Error('Failed to load Spotify Embed iFrame API'));
         }
       };

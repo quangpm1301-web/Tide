@@ -1,4 +1,5 @@
 import { createUuid, type TideDatabase } from '../db/dexie';
+import { parseLocalDate } from './recurrence';
 import {
   MAX_SAFE_VND,
   MIN_OPENING_BALANCE_VND,
@@ -171,6 +172,11 @@ export async function saveFinanceTransaction(
   const amt = parseTransactionAmountVnd(input.amountVnd);
   if (!input.title.trim()) throw new Error('Tiêu đề giao dịch không được để trống.');
   if (!input.category.trim()) throw new Error('Danh mục giao dịch không được để trống.');
+  try {
+    parseLocalDate(input.txDate);
+  } catch {
+    throw new Error('Ngày giao dịch không hợp lệ (định dạng YYYY-MM-DD).');
+  }
 
   if (input.kind === 'transfer') {
     if (!input.counterpartyFundId || input.counterpartyFundId === input.fundId) {
@@ -221,20 +227,27 @@ export async function saveFinanceTransaction(
       }
     }
 
-    if (existing && input.kind === 'expense') {
+    if (existing && existing.kind === 'expense') {
       const activeRefunds = await db.financeTransactions
         .where('refundOfTxId')
         .equals(input.id)
         .and((r) => r.deletedAt === null)
         .toArray();
-      const refundedSoFar = activeRefunds.reduce(
-        (acc, r) => acc + parseTransactionAmountVnd(r.amountVnd),
-        0n
-      );
-      if (amt < refundedSoFar) {
+      if (activeRefunds.length > 0 && input.kind !== 'expense') {
         throw new Error(
-          `Không thể giảm khoản chi xuống thấp hơn tổng đã hoàn tiền (${formatVnd(refundedSoFar)}).`
+          `Không thể đổi loại khoản chi đang có ${activeRefunds.length} khoản hoàn tiền liên kết.`
         );
+      }
+      if (input.kind === 'expense') {
+        const refundedSoFar = activeRefunds.reduce(
+          (acc, r) => acc + parseTransactionAmountVnd(r.amountVnd),
+          0n
+        );
+        if (amt < refundedSoFar) {
+          throw new Error(
+            `Không thể giảm khoản chi xuống thấp hơn tổng đã hoàn tiền (${formatVnd(refundedSoFar)}).`
+          );
+        }
       }
     }
 
@@ -364,6 +377,41 @@ export async function restoreFinanceTransactionFromTrash(
     const batchItems = tx.deleteBatchId
       ? await db.financeTransactions.where('deleteBatchId').equals(tx.deleteBatchId).toArray()
       : [tx];
+
+    // Enforce cumulative refund <= parent expense amount when restoring refunds
+    const batchIds = new Set(batchItems.map((i) => i.id));
+    const refundsByParent = new Map<string, bigint>();
+    for (const item of batchItems) {
+      if (item.kind === 'refund' && item.refundOfTxId) {
+        refundsByParent.set(
+          item.refundOfTxId,
+          (refundsByParent.get(item.refundOfTxId) ?? 0n) + parseTransactionAmountVnd(item.amountVnd)
+        );
+      }
+    }
+    for (const [parentId, batchRefundAmt] of refundsByParent.entries()) {
+      const parent =
+        batchItems.find((i) => i.id === parentId) ??
+        (await db.financeTransactions.get(parentId));
+      if (!parent || (parent.deletedAt !== null && !batchIds.has(parent.id))) {
+        throw new Error('Cần khôi phục khoản chi gốc trước khi khôi phục khoản hoàn tiền này.');
+      }
+      const otherActiveRefunds = await db.financeTransactions
+        .where('refundOfTxId')
+        .equals(parentId)
+        .and((r) => r.deletedAt === null && !batchIds.has(r.id))
+        .toArray();
+      const existingAmt = otherActiveRefunds.reduce(
+        (acc, r) => acc + parseTransactionAmountVnd(r.amountVnd),
+        0n
+      );
+      const originalAmt = parseTransactionAmountVnd(parent.amountVnd);
+      if (existingAmt + batchRefundAmt > originalAmt) {
+        throw new Error(
+          `Không thể khôi phục hoàn tiền vì tổng hoàn tiền (${formatVnd(existingAmt + batchRefundAmt)}) vượt quá khoản chi gốc (${formatVnd(originalAmt)}).`
+        );
+      }
+    }
 
     for (const item of batchItems) {
       await db.financeTransactions.put({

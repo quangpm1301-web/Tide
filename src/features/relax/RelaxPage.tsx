@@ -344,7 +344,7 @@ export function RelaxPage({
 
       {/* Global Liquid Glass WebGL refraction over live Relax rain & waves when enabled */}
       <LiquidGlassOverlay
-        enabled={preferences.glassStyle === 'liquid'}
+        enabled={preferences.glassStyle === 'liquid' && !leaving}
         scope="relax"
         bgMode="ocean"
         gradientId={preferences.gradientId}
@@ -525,13 +525,13 @@ export function RelaxPage({
         <div className={`transition-opacity duration-200 ${showClock ? 'opacity-100' : 'opacity-0'}`}>
           <div
             className="font-title font-extrabold text-[58px] sm:text-[76px] leading-none tracking-[-0.04em] tabular-nums drop-shadow-sm"
-            style={{ color: preferences.oceanNight ? '#f1f8fc' : '#0f2533' }}
+            style={{ color: 'var(--ink)' }}
           >
             {timeStr}
           </div>
           <div
             className="text-[14px] sm:text-[15px] font-medium mt-2 capitalize opacity-85"
-            style={{ color: preferences.oceanNight ? '#d5e9f7' : '#1b3a4b' }}
+            style={{ color: 'var(--muted)' }}
           >
             {dateStr}
           </div>

@@ -5,13 +5,14 @@ import { runNotificationTick, type ActiveAdvanceAlert } from '../../domain/notif
 import { useI18n } from '../../lib/i18n';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
+import { FloatingMenuPortal } from '../ui/FloatingMenuPortal';
 
 interface NotificationBellProps {
   db: TideDatabase;
 }
 
 export function NotificationBell({ db }: NotificationBellProps) {
-  const { openWorkItemModal } = useUiStore();
+  const { openWorkItemModal, setActiveSection } = useUiStore();
   const { pick } = useI18n();
   const [open, setOpen] = useState(false);
   const popover = useAnimatedPresence(open, 160);
@@ -19,9 +20,10 @@ export function NotificationBell({ db }: NotificationBellProps) {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
-  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    setAlerts([]);
     let active = true;
     const scan = async () => {
       const newlyTriggered = await runNotificationTick(db);
@@ -49,22 +51,6 @@ export function NotificationBell({ db }: NotificationBellProps) {
     };
   }, [db]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   const requestBrowserPermission = async () => {
     if (typeof Notification === 'undefined') return;
     const result = await Notification.requestPermission();
@@ -72,8 +58,9 @@ export function NotificationBell({ db }: NotificationBellProps) {
   };
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -88,77 +75,83 @@ export function NotificationBell({ db }: NotificationBellProps) {
         )}
       </button>
 
-      {popover.mounted && (
-        <div
-          data-closing={popover.closing ? 'true' : undefined}
-          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 glass-popover z-50 space-y-2.5 tide-pop-in"
-        >
-          <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--line)' }}>
-            <div className="font-semibold text-[13.5px]">{pick('Báo trước hạn', 'Advance Alerts')}</div>
-            {alerts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setAlerts([])}
-                className="text-[11.5px] font-medium hover:underline cursor-pointer"
-                style={{ color: 'var(--muted)' }}
-              >
-                {pick('Đã xem hết', 'Mark all read')}
-              </button>
-            )}
-          </div>
-
-          {alerts.length === 0 ? (
-            <div className="py-4 text-center text-[12.5px]" style={{ color: 'var(--muted)' }}>
-              {pick('Hiện chưa có lời nhắc sắp đến hạn mới.', 'No upcoming reminders right now.')}
-            </div>
-          ) : (
-            <div className="space-y-1.5 max-h-60 overflow-y-auto">
-              {alerts.map((a) => (
-                <button
-                  key={a.dispatchKey}
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    openWorkItemModal({
-                      editingId: a.workItemId,
-                      editingOccurrenceDate: a.occurrenceDate,
-                    });
-                  }}
-                  className="w-full text-left p-2.5 rounded-xl border hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                  style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
-                >
-                  <div className="text-[13px] font-semibold truncate">{a.title}</div>
-                  <div className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-                    {pick(`Còn ${a.offsetLabel}, hạn ${a.effectiveDueDate}`, `In ${a.offsetLabel}, due ${a.effectiveDueDate}`)}
-                    {a.effectiveDueTime ? (pick(` lúc ${a.effectiveDueTime}`, ` at ${a.effectiveDueTime}`)) : ''}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {(permission === 'default' || permission === 'granted') && (
-            <div className="pt-2 border-t text-[11.5px] space-y-1.5" style={{ borderColor: 'var(--line)' }}>
-              {permission === 'default' && (
-                <button
-                  type="button"
-                  onClick={() => void requestBrowserPermission()}
-                  className="w-full py-1.5 px-3 rounded-xl font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-                  style={{ borderColor: 'var(--line-strong)' }}
-                >
-                  {pick('Bật thông báo trình duyệt', 'Enable browser notifications')}
-                </button>
-              )}
-              {permission === 'granted' && (
-                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-                  <Check className="w-3.5 h-3.5" />
-                  {pick('Thông báo trình duyệt đang bật', 'Browser notifications enabled')}
-                </div>
-              )}
-            </div>
+      <FloatingMenuPortal
+        anchorEl={triggerRef.current}
+        mounted={popover.mounted}
+        closing={popover.closing}
+        onClose={() => setOpen(false)}
+        align="right"
+        offsetY={8}
+        role="dialog"
+        ariaLabel={pick('Thông báo báo trước hạn', 'Advance alert notifications')}
+        className="w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 space-y-2.5"
+      >
+        <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--line)' }}>
+          <div className="font-semibold text-[13.5px]">{pick('Báo trước hạn', 'Advance Alerts')}</div>
+          {alerts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setAlerts([])}
+              className="text-[11.5px] font-medium hover:underline cursor-pointer"
+              style={{ color: 'var(--muted)' }}
+            >
+              {pick('Đã xem hết', 'Mark all read')}
+            </button>
           )}
         </div>
-      )}
+
+        {alerts.length === 0 ? (
+          <div className="py-4 text-center text-[12.5px]" style={{ color: 'var(--muted)' }}>
+            {pick('Hiện chưa có lời nhắc sắp đến hạn mới.', 'No upcoming reminders right now.')}
+          </div>
+        ) : (
+          <div className="space-y-1.5 max-h-60 overflow-y-auto">
+            {alerts.map((a) => (
+              <button
+                key={a.dispatchKey}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setActiveSection('planner');
+                  openWorkItemModal({
+                    editingId: a.workItemId,
+                    editingOccurrenceDate: a.occurrenceDate,
+                  });
+                }}
+                className="w-full text-left p-2.5 rounded-xl border hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                style={{ borderColor: 'var(--line)', background: 'var(--soft)' }}
+              >
+                <div className="text-[13px] font-semibold truncate">{a.title}</div>
+                <div className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
+                  {pick(`Còn ${a.offsetLabel}, hạn ${a.effectiveDueDate}`, `In ${a.offsetLabel}, due ${a.effectiveDueDate}`)}
+                  {a.effectiveDueTime ? pick(` lúc ${a.effectiveDueTime}`, ` at ${a.effectiveDueTime}`) : ''}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {(permission === 'default' || permission === 'granted') && (
+          <div className="pt-2 border-t text-[11.5px] space-y-1.5" style={{ borderColor: 'var(--line)' }}>
+            {permission === 'default' && (
+              <button
+                type="button"
+                onClick={() => void requestBrowserPermission()}
+                className="w-full py-1.5 px-3 rounded-xl font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ borderColor: 'var(--line-strong)' }}
+              >
+                {pick('Bật thông báo trình duyệt', 'Enable browser notifications')}
+              </button>
+            )}
+            {permission === 'granted' && (
+              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                <Check className="w-3.5 h-3.5" />
+                {pick('Thông báo trình duyệt đang bật', 'Browser notifications enabled')}
+              </div>
+            )}
+          </div>
+        )}
+      </FloatingMenuPortal>
     </div>
   );
 }

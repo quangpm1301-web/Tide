@@ -92,39 +92,45 @@ export function PlanningReviewModal({
         taskGroups,
         preferences.excludedReportIds,
         rangeStart,
-        rangeEnd
+        rangeEnd,
+        today
       ),
-    [workItems, exceptions, taskGroups, preferences.excludedReportIds, rangeStart, rangeEnd]
+    [workItems, exceptions, taskGroups, preferences.excludedReportIds, rangeStart, rangeEnd, today]
   );
 
   const toggleExcludedId = async (workItemId: string) => {
-    const meta = await db.accountMeta.get('account');
-    if (!meta) return;
-    const current = new Set(meta.preferences.excludedReportIds);
-    if (current.has(workItemId)) current.delete(workItemId);
-    else current.add(workItemId);
+    await db.transaction('rw', db.accountMeta, async () => {
+      const meta = await db.accountMeta.get('account');
+      if (!meta) return;
+      const current = new Set(meta.preferences.excludedReportIds);
+      if (current.has(workItemId)) current.delete(workItemId);
+      else current.add(workItemId);
 
-    await db.accountMeta.put({
-      ...meta,
-      preferences: { ...meta.preferences, excludedReportIds: [...current] },
-      localRev: meta.localRev + 1,
-      updatedAt: new Date().toISOString(),
+      await db.accountMeta.put({
+        ...meta,
+        preferences: { ...meta.preferences, excludedReportIds: [...current] },
+        localRev: meta.localRev + 1,
+        updatedAt: new Date().toISOString(),
+      });
     });
   };
 
   const setAllSelectable = async (includeAll: boolean) => {
-    const meta = await db.accountMeta.get('account');
-    if (!meta) return;
-    const current = new Set(meta.preferences.excludedReportIds);
-    for (const s of report.selectableItems) {
-      if (includeAll) current.delete(s.workItemId);
-      else current.add(s.workItemId);
-    }
-    await db.accountMeta.put({
-      ...meta,
-      preferences: { ...meta.preferences, excludedReportIds: [...current] },
-      localRev: meta.localRev + 1,
-      updatedAt: new Date().toISOString(),
+    const ids = report.selectableItems.map((s) => s.workItemId);
+    await db.transaction('rw', db.accountMeta, async () => {
+      const meta = await db.accountMeta.get('account');
+      if (!meta) return;
+      const current = new Set(meta.preferences.excludedReportIds);
+      for (const id of ids) {
+        if (includeAll) current.delete(id);
+        else current.add(id);
+      }
+      await db.accountMeta.put({
+        ...meta,
+        preferences: { ...meta.preferences, excludedReportIds: [...current] },
+        localRev: meta.localRev + 1,
+        updatedAt: new Date().toISOString(),
+      });
     });
   };
 

@@ -92,7 +92,7 @@ export function SyncStatusModal({
     a.href = url;
     a.download = `tide-epoch-recovery-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     showNotice('success', pick('Đã xuất vùng đối chiếu dữ liệu chưa đồng bộ.', 'Exported recovery stash JSON.'));
   };
 

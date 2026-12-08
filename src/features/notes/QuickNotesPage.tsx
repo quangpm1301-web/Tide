@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +25,7 @@ import { localizeDefaultName, useI18n } from '../../lib/i18n';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import type { NoteGroup, QuickNote } from '../../types/models';
+import { FloatingMenuPortal } from '../../components/ui/FloatingMenuPortal';
 
 interface QuickNotesPageProps {
   db: TideDatabase;
@@ -64,29 +65,11 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
   const [editingNoteText, setEditingNoteText] = useState('');
   const [colMenuId, setColMenuId] = useState<string | null>(null);
   const [displayColMenuId, setDisplayColMenuId] = useState<string | null>(null);
+  const [colMenuAnchorEl, setColMenuAnchorEl] = useState<HTMLButtonElement | null>(null);
   const colMenuPresence = useAnimatedPresence(Boolean(colMenuId), 155);
-  const boardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (colMenuId) setDisplayColMenuId(colMenuId);
-  }, [colMenuId]);
-
-  useEffect(() => {
-    if (!colMenuId) return;
-    const onDown = (e: MouseEvent) => {
-      if (boardRef.current && !boardRef.current.contains(e.target as Node)) {
-        setColMenuId(null);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setColMenuId(null);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
   }, [colMenuId]);
 
   const activeColumns = useMemo(
@@ -101,6 +84,19 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
       .filter((n) => !q || n.content.toLowerCase().includes(q) || n.links.some((l) => l.url.toLowerCase().includes(q)))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }, [quickNotes, query]);
+
+  // Prune selection so bulk actions only apply to currently visible filtered notes
+  useEffect(() => {
+    if (selectedIds.size === 0) return;
+    const visibleIds = new Set(activeNotes.map((n) => n.id));
+    let changed = false;
+    const pruned = new Set<string>();
+    for (const id of selectedIds) {
+      if (visibleIds.has(id)) pruned.add(id);
+      else changed = true;
+    }
+    if (changed) setSelectedIds(pruned);
+  }, [activeNotes, selectedIds]);
 
   const notesByCol = useMemo(() => {
     const map = new Map<string, QuickNote[]>();
@@ -142,12 +138,17 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
   const handleReorderCol = async (idx: number, delta: -1 | 1) => {
     const target = idx + delta;
     if (target < 0 || target >= activeColumns.length) return;
-    const a = activeColumns[idx]!;
-    const b = activeColumns[target]!;
+    const reordered = [...activeColumns];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(target, 0, moved!);
     const now = new Date().toISOString();
     await db.transaction('rw', db.noteGroups, async () => {
-      await db.noteGroups.put({ ...a, sortOrder: b.sortOrder, localRev: a.localRev + 1, updatedAt: now });
-      await db.noteGroups.put({ ...b, sortOrder: a.sortOrder, localRev: b.localRev + 1, updatedAt: now });
+      for (let i = 0; i < reordered.length; i++) {
+        const col = reordered[i]!;
+        if (col.sortOrder !== i) {
+          await db.noteGroups.put({ ...col, sortOrder: i, localRev: col.localRev + 1, updatedAt: now });
+        }
+      }
     });
   };
 
@@ -250,14 +251,22 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
     [quickNotes]
   );
 
+  const displayMenuColIdx = displayColMenuId
+    ? activeColumns.findIndex((c) => c.id === displayColMenuId)
+    : -1;
+  const displayMenuCol = displayMenuColIdx >= 0 ? activeColumns[displayMenuColIdx]! : null;
+
   return (
-    <div ref={boardRef} className="pb-16">
+    <div className="pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h1 className="tide-page-title">{pick('Ghi chú', 'Notes')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-60" />
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none opacity-65"
+            />
             <input
               type="search"
               value={query}
@@ -303,6 +312,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
               if (firstCol) {
                 setComposerColId(firstCol.id);
                 setComposerText('');
+                setComposerLinkUrl('');
               }
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[1rem] font-semibold shadow-sm cursor-pointer"
@@ -347,7 +357,10 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
           </button>
           <button
             type="button"
-            onClick={() => setAddingColumn(false)}
+            onClick={() => {
+              setAddingColumn(false);
+              setNewColName('');
+            }}
             aria-label={pick('Hủy tạo cột', 'Cancel creating column')}
             className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer"
           >
@@ -377,6 +390,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
               if (firstCol) {
                 setComposerColId(firstCol.id);
                 setComposerText('');
+                setComposerLinkUrl('');
               }
             }}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-[0.9375rem] font-semibold cursor-pointer shrink-0"
@@ -390,7 +404,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
 
       {/* Horizontal Kanban Columns */}
       <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4 items-start">
-        {activeColumns.map((col, idx) => {
+        {activeColumns.map((col) => {
           const colNotes = notesByCol.get(col.id) ?? [];
           const isComposing = composerColId === col.id;
           const isRenaming = renamingColId === col.id;
@@ -434,6 +448,14 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenamingColId(null)}
+                        aria-label={pick('Hủy đổi tên cột', 'Cancel renaming column')}
+                        className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 min-w-0">
@@ -449,7 +471,10 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                   <div className="relative shrink-0">
                     <button
                       type="button"
-                      onClick={() => setColMenuId((curr) => (curr === col.id ? null : col.id))}
+                      onClick={(e) => {
+                        setColMenuAnchorEl(e.currentTarget);
+                        setColMenuId((curr) => (curr === col.id ? null : col.id));
+                      }}
                       aria-label={pick(`Quản lý cột ${col.name}`, `Manage column ${localizeDefaultName(col.name, lang)}`)}
                       title={pick(`Quản lý cột ${col.name}`, `Manage column ${localizeDefaultName(col.name, lang)}`)}
                       aria-expanded={colMenuId === col.id}
@@ -458,71 +483,6 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                     >
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
-
-                    {colMenuPresence.mounted && displayColMenuId === col.id && (
-                      <div
-                        role="menu"
-                        aria-label={pick(`Tùy chọn cột ${col.name}`, `Options for ${localizeDefaultName(col.name, lang)}`)}
-                        onKeyDown={handleMenuKeyDown}
-                        data-closing={colMenuPresence.closing || colMenuId !== col.id ? 'true' : undefined}
-                        className="absolute right-0 top-9 w-48 p-1.5 rounded-2xl glass-popover z-40 space-y-0.5 tide-pop-in"
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          autoFocus
-                          onClick={() => {
-                            setColMenuId(null);
-                            setRenamingColId(col.id);
-                            setRenamingColName(col.name);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
-                        >
-                          <Pencil className="w-4 h-4 opacity-75" />
-                          {pick('Đổi tên cột', 'Rename column')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={idx === 0}
-                          onClick={() => {
-                            setColMenuId(null);
-                            void handleReorderCol(idx, -1);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
-                        >
-                          <ArrowLeft className="w-4 h-4 opacity-75" />
-                          {pick('Chuyển sang trái', 'Move left')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={idx === activeColumns.length - 1}
-                          onClick={() => {
-                            setColMenuId(null);
-                            void handleReorderCol(idx, 1);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
-                        >
-                          <ArrowRight className="w-4 h-4 opacity-75" />
-                          {pick('Chuyển sang phải', 'Move right')}
-                        </button>
-                        {!col.isDefault && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setColMenuId(null);
-                              void handleDeleteCol(col);
-                            }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer text-left"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                            {pick('Xóa cột', 'Delete column')}
-                          </button>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
@@ -555,6 +515,14 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
                       type="url"
                       value={composerLinkUrl}
                       onChange={(e) => setComposerLinkUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          void handleCreateNote(col.id);
+                        } else if (e.key === 'Escape') {
+                          setComposerColId(null);
+                        }
+                      }}
                       placeholder={pick('Đính kèm link (tùy chọn, https://...)', 'Attach link (optional, https://...)')}
                       className="flex-1 text-[0.875rem] bg-transparent outline-none tide-bare-input"
                     />
@@ -669,19 +637,29 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
 
                       {note.links.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {note.links.map((lk, i) => (
-                            <a
-                              key={i}
-                              href={lk.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11.5px] px-2 py-0.5 rounded-full border hover:underline"
-                              style={{ borderColor: 'var(--line-strong)', color: 'var(--accent-cobalt)' }}
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              {lk.label}
-                            </a>
-                          ))}
+                          {note.links.map((lk, i) =>
+                            isSafeHttpUrl(lk.url) ? (
+                              <a
+                                key={i}
+                                href={lk.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11.5px] px-2 py-0.5 rounded-full border hover:underline"
+                                style={{ borderColor: 'var(--line-strong)', color: 'var(--accent-cobalt)' }}
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                {lk.label}
+                              </a>
+                            ) : (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1 text-[11.5px] px-2 py-0.5 rounded-full border opacity-65"
+                                style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}
+                              >
+                                {lk.label}
+                              </span>
+                            )
+                          )}
                         </div>
                       )}
 
@@ -742,12 +720,86 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
         })}
       </div>
 
+      {/* Portal Column Action Menu (always above lower Kanban columns & closes cleanly on outside click) */}
+      {displayMenuCol && (
+        <FloatingMenuPortal
+          anchorEl={colMenuAnchorEl}
+          mounted={colMenuPresence.mounted}
+          closing={colMenuPresence.closing || !colMenuId}
+          onClose={() => setColMenuId(null)}
+          align="right"
+          offsetY={6}
+          role="menu"
+          ariaLabel={pick(
+            `Tùy chọn cột ${displayMenuCol.name}`,
+            `Options for ${localizeDefaultName(displayMenuCol.name, lang)}`
+          )}
+          onKeyDown={handleMenuKeyDown}
+          className="w-48 p-1.5 rounded-2xl space-y-0.5"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            autoFocus
+            onClick={() => {
+              setColMenuId(null);
+              setRenamingColId(displayMenuCol.id);
+              setRenamingColName(displayMenuCol.name);
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+          >
+            <Pencil className="w-4 h-4 opacity-75" />
+            {pick('Đổi tên cột', 'Rename column')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={displayMenuColIdx <= 0}
+            onClick={() => {
+              setColMenuId(null);
+              void handleReorderCol(displayMenuColIdx, -1);
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
+          >
+            <ArrowLeft className="w-4 h-4 opacity-75" />
+            {pick('Chuyển sang trái', 'Move left')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={displayMenuColIdx >= activeColumns.length - 1}
+            onClick={() => {
+              setColMenuId(null);
+              void handleReorderCol(displayMenuColIdx, 1);
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
+          >
+            <ArrowRight className="w-4 h-4 opacity-75" />
+            {pick('Chuyển sang phải', 'Move right')}
+          </button>
+          {!displayMenuCol.isDefault && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setColMenuId(null);
+                void handleDeleteCol(displayMenuCol);
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.875rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer text-left"
+            >
+              <Trash2 className="w-4 h-4" />
+              {pick('Xóa cột', 'Delete column')}
+            </button>
+          )}
+        </FloatingMenuPortal>
+      )}
+
       {/* Centered Sticky Bulk Selection Pill */}
       {bulkBarPresence.mounted && (
         <div className="sticky bottom-5 z-30 mt-6 flex justify-center pointer-events-none">
           <div
             data-closing={bulkBarPresence.closing ? 'true' : undefined}
-            className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-full glass-popover shadow-lg tide-toast-enter"
+            className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-2xl sm:rounded-full glass-popover shadow-lg tide-toast-enter"
           >
             <span className="text-[0.9375rem] font-semibold tabular-nums">
               {pick(`Đã chọn ${selectedIds.size}`, `${selectedIds.size} selected`)}
@@ -763,7 +815,7 @@ export function QuickNotesPage({ db, noteGroups, quickNotes }: QuickNotesPagePro
               <>
                 <select
                   aria-label={pick('Chuyển các ghi chú đã chọn sang cột', 'Move selected notes to column')}
-                  defaultValue=""
+                  value=""
                   onChange={(e) => {
                     if (e.target.value) void handleBulkMove(e.target.value);
                   }}

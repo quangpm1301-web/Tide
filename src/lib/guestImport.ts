@@ -350,12 +350,12 @@ export async function importGuestPlannerToAccount(
 
     for (const fund of guestFunds) {
       const matchedTargetId = targetFundByName.get(fund.name.trim().toLowerCase());
-      if (matchedTargetId && guestTx.every((t) => t.fundId !== fund.id && t.counterpartyFundId !== fund.id)) {
-        // Unused default-named guest fund -> reuse existing account fund silently
-        fundIdMap.set(fund.id, matchedTargetId);
-        continue;
-      }
-      if (matchedTargetId && (fund.openingBalanceVnd === '0' || !fund.openingBalanceVnd)) {
+      const isDefaultEmptyFund =
+        (fund.openingBalanceVnd === '0' || !fund.openingBalanceVnd) &&
+        !fund.bankCode &&
+        !fund.isArchived;
+      if (matchedTargetId && isDefaultEmptyFund) {
+        // Unmodified default-named guest fund with zero opening balance -> reuse existing account fund silently
         fundIdMap.set(fund.id, matchedTargetId);
         continue;
       }
@@ -401,10 +401,15 @@ export async function importGuestPlannerToAccount(
       }
     }
 
+    const existingTargetBudgets = await targetDb.financeMonthlyBudgets.toArray();
+    const existingBudgetKeys = new Set(
+      existingTargetBudgets.map((b) => `${b.yearMonth}|${b.category.trim().toLowerCase()}`)
+    );
     for (const budget of guestBudgets) {
+      const key = `${budget.yearMonth}|${budget.category.trim().toLowerCase()}`;
       const mappedId = deterministicUuid(`${targetUserId}:guest`, `finance_budgets:${budget.id}`);
       const existing = await targetDb.financeMonthlyBudgets.get(mappedId);
-      if (!existing) {
+      if (!existing && !existingBudgetKeys.has(key)) {
         await targetDb.financeMonthlyBudgets.put({
           ...budget,
           id: mappedId,
@@ -414,6 +419,7 @@ export async function importGuestPlannerToAccount(
           lastOpId: null,
           updatedAt: now,
         });
+        existingBudgetKeys.add(key);
       }
     }
 

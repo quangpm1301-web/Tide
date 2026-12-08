@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { X } from 'lucide-react';
@@ -24,6 +24,7 @@ import {
   DEFAULT_DEVICE_SETTINGS,
 } from './types/models';
 import { AppShell } from './components/layout/AppShell';
+import { TopLayerToast } from './components/ui/TopLayerToast';
 import { UndoToast } from './components/ui/UndoToast';
 import { SupportModal } from './components/support/SupportModal';
 import { CommandPalette } from './components/command/CommandPalette';
@@ -117,6 +118,8 @@ export function App({
     fontFamily: uiFont,
   } = useUiStore();
   const { lang, pick } = useI18n();
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
   const [relaxMounted, setRelaxMounted] = useState(activeSection === 'relax');
   const [relaxLeaving, setRelaxLeaving] = useState(false);
   const [initialOpenSpotifyNowPlaying, setInitialOpenSpotifyNowPlaying] = useState(false);
@@ -166,6 +169,7 @@ export function App({
     }
     if (relaxMounted) {
       setRelaxLeaving(true);
+      setInitialOpenSpotifyNowPlaying(false);
       const t = window.setTimeout(() => {
         setRelaxMounted(false);
         setRelaxLeaving(false);
@@ -295,7 +299,7 @@ export function App({
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : pick(
+            : pickRef.current(
                 'Không thể mở cơ sở dữ liệu trình duyệt. Vui lòng thử lại.',
                 'Could not open local browser database. Please try again.'
               );
@@ -308,7 +312,7 @@ export function App({
     return () => {
       active = false;
     };
-  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError, pick]);
+  }, [db, userId, authChecked, retryNonce, onWorkspaceInitError]);
 
   const syncInFlightRef = useRef(false);
   const lastSyncCompletedAtRef = useRef(0);
@@ -338,11 +342,11 @@ export function App({
           setAuthExpired(false);
           if (res.networkError) {
             setLastSyncError(res.networkError);
-            if (opts?.manual) showNotice('error', pick(`Lỗi đồng bộ: ${res.networkError}`, `Sync error: ${res.networkError}`));
+            if (opts?.manual) showNotice('error', pickRef.current(`Lỗi đồng bộ: ${res.networkError}`, `Sync error: ${res.networkError}`));
           } else if (res.epochResetCount > 0) {
             showNotice(
               'info',
-              pick(
+              pickRef.current(
                 'Workspace đã được cập nhật từ epoch mới. Thay đổi chưa gửi (nếu có) được lưu tại Vùng phục hồi.',
                 'Workspace updated from a newer epoch. Any unsent local edits were saved in the Recovery Stash.'
               )
@@ -350,7 +354,7 @@ export function App({
           } else if (res.conflictsCreated > 0) {
             showNotice(
               'info',
-              pick(
+              pickRef.current(
                 `Phát hiện ${res.conflictsCreated} xung đột cần đối chiếu (các dữ liệu khác vẫn đồng bộ bình thường).`,
                 `Detected ${res.conflictsCreated} conflict(s) to review (other items synced normally).`
               )
@@ -358,7 +362,7 @@ export function App({
           } else if (opts?.manual && (res.pushedCount > 0 || res.pulledCommitCount > 0)) {
             showNotice(
               'success',
-              pick(
+              pickRef.current(
                 `Đồng bộ thành công (đẩy ${res.pushedCount}, nhận ${res.pulledCommitCount}).`,
                 `Synced successfully (pushed ${res.pushedCount}, pulled ${res.pulledCommitCount}).`
               )
@@ -366,16 +370,16 @@ export function App({
           }
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : pick('Lỗi không xác định khi đồng bộ', 'Unknown sync error');
+        const msg = err instanceof Error ? err.message : pickRef.current('Lỗi không xác định khi đồng bộ', 'Unknown sync error');
         setLastSyncError(msg);
-        if (opts?.manual) showNotice('error', pick(`Lỗi đồng bộ: ${msg}`, `Sync error: ${msg}`));
+        if (opts?.manual) showNotice('error', pickRef.current(`Lỗi đồng bộ: ${msg}`, `Sync error: ${msg}`));
       } finally {
         syncInFlightRef.current = false;
         lastSyncCompletedAtRef.current = Date.now();
         setSyncing(false);
       }
     },
-    [db, userId, showNotice, pick]
+    [db, userId, showNotice]
   );
 
   // Periodic 30s + online/focus sync loop when authenticated
@@ -458,6 +462,11 @@ export function App({
 
   const workspaceDataReady = ready && authChecked && metaLoaded;
 
+  // Synchronously resync WebGL Liquid Glass quads BEFORE browser paint on section switch (zero ghost cards)
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event('tide:panel-layout-changed'));
+  }, [activeSection]);
+
   // Signal RootApp strictly after the workspace has mounted and committed its first paint frame
   useEffect(() => {
     if (!workspaceDataReady || readyNotifiedRef.current) return;
@@ -495,13 +504,13 @@ export function App({
       onOpenSyncModal={handleOpenSyncModal}
       onOpenWelcome={onOpenWelcome}
     >
-      {/* Floating Notice Toast — smooth enter & exit without shifting layout */}
-      {noticePresence.mounted && displayNotice && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-closing={noticePresence.closing ? 'true' : undefined}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-popover text-[0.9375rem] font-medium shadow-lg max-w-[min(520px,calc(100vw-24px))] tide-toast-enter"
+      {/* Floating Notice Toast — Top Layer popover so it always renders above Sidebar & open <dialog> modals */}
+      {displayNotice && (
+        <TopLayerToast
+          mounted={noticePresence.mounted}
+          closing={noticePresence.closing}
+          position="top"
+          className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl glass-popover text-[0.9375rem] font-medium shadow-lg max-w-[min(520px,calc(100vw-24px))]"
           style={
             displayNotice.tone === 'error'
               ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
@@ -517,7 +526,7 @@ export function App({
           >
             <X className="w-4 h-4" />
           </button>
-        </div>
+        </TopLayerToast>
       )}
 
       {/* Full-Viewport Relax Sanctuary — smooth enter & exit choreography while Sidebar glides left/right */}

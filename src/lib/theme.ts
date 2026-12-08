@@ -276,13 +276,17 @@ export function resolveInitialFont(): TideFont {
 function updateThemeColorMeta(theme: TideTheme, palette: TidePalette): void {
   if (typeof document === 'undefined') return;
   const meta = getPaletteMeta(palette);
+  const bg = theme === 'night' ? meta.nightThemeColor : meta.lightThemeColor;
+  if (document.documentElement.style) {
+    document.documentElement.style.backgroundColor = bg;
+  }
   let themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])');
   if (!themeColorMeta) {
     themeColorMeta = document.createElement('meta');
     themeColorMeta.name = 'theme-color';
     document.head.appendChild(themeColorMeta);
   }
-  themeColorMeta.content = theme === 'night' ? meta.nightThemeColor : meta.lightThemeColor;
+  themeColorMeta.content = bg;
 }
 
 /**

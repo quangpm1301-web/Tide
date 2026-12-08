@@ -241,7 +241,13 @@ export function Sidebar({
               <>
                 <span className="flex-1 text-left truncate">{pick('Thùng rác', 'Trash')}</span>
                 {trashCount > 0 && (
-                  <span className="tabular-nums text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full bg-black/10 dark:bg-white/15">
+                  <span
+                    className={`tabular-nums text-[0.8125rem] font-semibold px-2.5 py-0.5 rounded-full ${
+                      activeSection === 'trash'
+                        ? 'bg-white/22 dark:bg-black/18'
+                        : 'bg-black/10 dark:bg-white/15'
+                    }`}
+                  >
                     {trashCount}
                   </span>
                 )}
@@ -290,7 +296,11 @@ export function Sidebar({
               isCompact ? 'justify-center px-2' : 'gap-4 px-3.5'
             } py-3 rounded-2xl text-[1.125rem] leading-snug font-semibold transition-colors cursor-pointer active:scale-[0.985] opacity-90 hover:opacity-100`}
           >
-            <Compass className="w-[21px] h-[21px] shrink-0 text-teal-600 dark:text-teal-300" strokeWidth={2} />
+            <Compass
+              className="w-[21px] h-[21px] shrink-0"
+              style={{ color: 'var(--accent-teal)' }}
+              strokeWidth={2}
+            />
             {!isCompact && <span className="flex-1 text-left truncate">{pick('Giới thiệu', 'Welcome')}</span>}
           </a>
         </nav>
@@ -370,6 +380,7 @@ export function Sidebar({
       {/* Desktop Sticky Sidebar — smoothly slides out to the left above Relax canvas! */}
       <aside
         aria-hidden={hiddenForRelax}
+        {...(hiddenForRelax ? { inert: '' as unknown as boolean } : {})}
         className={`hidden md:block shrink-0 h-dvh sticky top-0 z-[45] glass-sidebar overflow-hidden tide-sidebar-shell ${
           hiddenForRelax
             ? 'w-0 -translate-x-full opacity-0 pointer-events-none border-r-0'
@@ -400,6 +411,22 @@ export function Sidebar({
           />
           <aside
             data-closing={mobileDrawer.closing ? 'true' : undefined}
+            onKeyDown={(e) => {
+              if (e.key !== 'Tab') return;
+              const focusables = e.currentTarget.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+              );
+              if (focusables.length === 0) return;
+              const first = focusables[0]!;
+              const last = focusables[focusables.length - 1]!;
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+              }
+            }}
             className="relative z-10 w-[288px] max-w-[84vw] h-full glass-popover tide-drawer-panel shadow-2xl"
           >
             {renderContent(true)}

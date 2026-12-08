@@ -42,6 +42,7 @@ export class OceanAudioEngine {
   private rainFilter: BiquadFilterNode | null = null;
   private started = false;
   private randomTimer: number | null = null;
+  private suspendTimer: number | null = null;
   private randomPhase = 0.45;
 
   private params: OceanAudioParams = {
@@ -172,10 +173,26 @@ export class OceanAudioEngine {
         window.clearInterval(this.randomTimer);
         this.randomTimer = null;
       }
+      if (this.suspendTimer !== null) {
+        window.clearTimeout(this.suspendTimer);
+        this.suspendTimer = null;
+      }
       if (this.ctx && this.masterGain) {
-        this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.18);
+        this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.14);
+        const ctxToSuspend = this.ctx;
+        this.suspendTimer = window.setTimeout(() => {
+          this.suspendTimer = null;
+          if (!this.params.enabled && this.ctx === ctxToSuspend && ctxToSuspend.state === 'running') {
+            void ctxToSuspend.suspend().catch(() => {});
+          }
+        }, 420);
       }
       return;
+    }
+
+    if (this.suspendTimer !== null) {
+      window.clearTimeout(this.suspendTimer);
+      this.suspendTimer = null;
     }
 
     const ok = this.ensureGraph();
@@ -189,6 +206,11 @@ export class OceanAudioEngine {
       } catch {
         // Browser may require a user gesture before resuming
       }
+    }
+
+    // Abort if disabled while awaiting AudioContext.resume()
+    if (!this.params.enabled || !this.ctx) {
+      return;
     }
 
     this.applyLevels();
@@ -224,6 +246,10 @@ export class OceanAudioEngine {
     if (this.randomTimer !== null) {
       window.clearInterval(this.randomTimer);
       this.randomTimer = null;
+    }
+    if (this.suspendTimer !== null) {
+      window.clearTimeout(this.suspendTimer);
+      this.suspendTimer = null;
     }
     if (this.ctx) {
       void this.ctx.close();

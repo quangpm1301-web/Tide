@@ -71,7 +71,11 @@ export async function createProjectNode(
       const siblings = activeNodes.filter((n) => n.parentId === parentId);
       const side = parent.x < 0 ? -1 : 1;
       baseX = parent.x + side * 250;
-      baseY = parent.y + (siblings.length - Math.floor(siblings.length / 2)) * 96;
+      const slot =
+        siblings.length === 0
+          ? 0
+          : (siblings.length % 2 === 1 ? 1 : -1) * Math.ceil(siblings.length / 2);
+      baseY = parent.y + slot * 96;
     } else {
       const topSiblings = activeNodes.filter((n) => n.parentId === null);
       const side = topSiblings.length % 2 === 0 ? 1 : -1;

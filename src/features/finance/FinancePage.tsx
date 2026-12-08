@@ -374,7 +374,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
       if (parent) {
         setTxRefundOfId(parent.id);
         setTxCategory(parent.category);
-        if (!txTitle.trim()) setTxTitle(`Hoàn tiền: ${parent.title}`);
+        if (!txTitle.trim()) setTxTitle(pick(`Hoàn tiền: ${parent.title}`, `Refund: ${parent.title}`));
       }
     } else {
       if (!EXPENSE_CATEGORIES.includes(txCategory)) setTxCategory(EXPENSE_CATEGORIES[0] ?? 'Ăn uống');
@@ -1088,7 +1088,7 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                   const rawSpent = monthlyCategorySpend.get(b.category) ?? 0n;
                   const spent = rawSpent > 0n ? rawSpent : 0n;
                   const limit = BigInt(b.limitVnd);
-                  const over = limit > 0n && spent > limit;
+                  const over = spent > limit;
                   const pct =
                     limit === 0n
                       ? spent > 0n
@@ -1274,7 +1274,10 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
                 </select>
 
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-55" />
+                  <Search
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none opacity-65"
+                  />
                   <input
                     type="search"
                     value={searchQuery}
@@ -1553,7 +1556,14 @@ export function FinancePage({ db, funds, transactions, budgets }: FinancePagePro
               </label>
               <select
                 value={txFundId}
-                onChange={(e) => setTxFundId(e.target.value)}
+                onChange={(e) => {
+                  const nextFundId = e.target.value;
+                  setTxFundId(nextFundId);
+                  if (txKind === 'transfer' && nextFundId === txCounterpartyFundId) {
+                    const other = activeFunds.find((f) => f.id !== nextFundId) ?? funds.find((f) => f.id !== nextFundId);
+                    setTxCounterpartyFundId(other?.id ?? '');
+                  }
+                }}
                 className="w-full rounded-xl px-3 py-2 text-[13px] border bg-white/85 dark:bg-slate-900/85"
                 style={{ borderColor: 'var(--line-strong)' }}
               >

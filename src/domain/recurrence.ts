@@ -151,75 +151,77 @@ export function expandWorkItemOccurrences(
   const effectiveEnd =
     item.seriesEndDate && item.seriesEndDate < rangeEnd ? item.seriesEndDate : rangeEnd;
 
-  if (effectiveEnd < anchorStr) return [];
-
   const candidateDates: string[] = [];
 
-  if (rule.freq === 'daily') {
-    const startDelta = Math.max(0, diffDaysLocal(anchorStr, rangeStart));
-    const firstStep = Math.ceil(startDelta / interval);
-    for (let step = firstStep; ; step++) {
-      const occ = addDaysLocal(anchorStr, step * interval);
-      if (occ > effectiveEnd) break;
-      if (occ >= rangeStart) candidateDates.push(occ);
-    }
-  } else if (rule.freq === 'weekly') {
-    const weekdays =
-      rule.byWeekday && rule.byWeekday.length > 0
-        ? [...new Set(rule.byWeekday)].sort((a, b) => a - b)
-        : [dayOfWeekLocal(anchorStr)];
-    const anchorDow = dayOfWeekLocal(anchorStr);
-    const weekStartAnchor = addDaysLocal(anchorStr, -anchorDow);
-    const daysSinceWeekStart = Math.max(0, diffDaysLocal(weekStartAnchor, rangeStart));
-    const firstWeekIdx = Math.max(0, Math.floor(daysSinceWeekStart / (7 * interval)) - 1);
-
-    for (let weekStep = firstWeekIdx; ; weekStep++) {
-      const weekBase = addDaysLocal(weekStartAnchor, weekStep * interval * 7);
-      if (weekBase > effectiveEnd) break;
-      for (const wd of weekdays) {
-        const occ = addDaysLocal(weekBase, wd);
-        if (occ < anchorStr) continue;
-        if (occ > effectiveEnd) continue;
+  if (effectiveEnd >= anchorStr) {
+    if (rule.freq === 'daily') {
+      const startDelta = Math.max(0, diffDaysLocal(anchorStr, rangeStart));
+      const firstStep = Math.ceil(startDelta / interval);
+      for (let step = firstStep; ; step++) {
+        const occ = addDaysLocal(anchorStr, step * interval);
+        if (occ > effectiveEnd) break;
         if (occ >= rangeStart) candidateDates.push(occ);
       }
-    }
-  } else if (rule.freq === 'monthly') {
-    const startP = parseLocalDate(rangeStart);
-    const approxMonthDiff = Math.max(
-      0,
-      (startP.year - anchor.year) * 12 + (startP.month - anchor.month)
-    );
-    const firstStep = Math.max(0, Math.floor(approxMonthDiff / interval) - 1);
-    for (let step = firstStep; ; step++) {
-      const occ = addMonthsAnchored(anchor.year, anchor.month, anchorDay, step * interval);
-      if (occ > effectiveEnd) break;
-      if (occ >= anchorStr && occ >= rangeStart) {
-        candidateDates.push(occ);
+    } else if (rule.freq === 'weekly') {
+      const weekdays =
+        rule.byWeekday && rule.byWeekday.length > 0
+          ? [...new Set(rule.byWeekday)].sort((a, b) => a - b)
+          : [dayOfWeekLocal(anchorStr)];
+      const anchorDow = dayOfWeekLocal(anchorStr);
+      const weekStartAnchor = addDaysLocal(anchorStr, -anchorDow);
+      const daysSinceWeekStart = Math.max(0, diffDaysLocal(weekStartAnchor, rangeStart));
+      const firstWeekIdx = Math.max(0, Math.floor(daysSinceWeekStart / (7 * interval)) - 1);
+
+      for (let weekStep = firstWeekIdx; ; weekStep++) {
+        const weekBase = addDaysLocal(weekStartAnchor, weekStep * interval * 7);
+        if (weekBase > effectiveEnd) break;
+        for (const wd of weekdays) {
+          const occ = addDaysLocal(weekBase, wd);
+          if (occ < anchorStr) continue;
+          if (occ > effectiveEnd) continue;
+          if (occ >= rangeStart) candidateDates.push(occ);
+        }
       }
-    }
-  } else if (rule.freq === 'yearly') {
-    const startP = parseLocalDate(rangeStart);
-    const approxYearDiff = Math.max(0, startP.year - anchor.year);
-    const firstStep = Math.max(0, Math.floor(approxYearDiff / interval) - 1);
-    for (let step = firstStep; ; step++) {
-      const occ = addMonthsAnchored(anchor.year, anchor.month, anchorDay, step * interval * 12);
-      if (occ > effectiveEnd) break;
-      if (occ >= anchorStr && occ >= rangeStart) {
-        candidateDates.push(occ);
+    } else if (rule.freq === 'monthly') {
+      const startP = parseLocalDate(rangeStart);
+      const approxMonthDiff = Math.max(
+        0,
+        (startP.year - anchor.year) * 12 + (startP.month - anchor.month)
+      );
+      const firstStep = Math.max(0, Math.floor(approxMonthDiff / interval) - 1);
+      for (let step = firstStep; ; step++) {
+        const occ = addMonthsAnchored(anchor.year, anchor.month, anchorDay, step * interval);
+        if (occ > effectiveEnd) break;
+        if (occ >= anchorStr && occ >= rangeStart) {
+          candidateDates.push(occ);
+        }
+      }
+    } else if (rule.freq === 'yearly') {
+      const startP = parseLocalDate(rangeStart);
+      const approxYearDiff = Math.max(0, startP.year - anchor.year);
+      const firstStep = Math.max(0, Math.floor(approxYearDiff / interval) - 1);
+      for (let step = firstStep; ; step++) {
+        const occ = addMonthsAnchored(anchor.year, anchor.month, anchorDay, step * interval * 12);
+        if (occ > effectiveEnd) break;
+        if (occ >= anchorStr && occ >= rangeStart) {
+          candidateDates.push(occ);
+        }
       }
     }
   }
 
-  // Also include any exception whose overrideDueDate moved into [rangeStart, rangeEnd]
+  // Also include exceptions whose overrideDueDate moved into [rangeStart, rangeEnd] (even before anchorDate)
+  // and preserved completed history exceptions (e.g. completed past seriesEndDate after a schedule-change split).
   const seenOccurrenceDates = new Set(candidateDates);
   for (const ex of exByDate.values()) {
+    const effectiveDate = ex.overrideDueDate ?? ex.occurrenceDate;
+    const withinSeriesEnd = !item.seriesEndDate || ex.occurrenceDate <= item.seriesEndDate;
     if (
       !seenOccurrenceDates.has(ex.occurrenceDate) &&
       !ex.isSkipped &&
-      ex.overrideDueDate &&
-      ex.overrideDueDate >= rangeStart &&
-      ex.overrideDueDate <= rangeEnd &&
-      (!item.seriesEndDate || ex.occurrenceDate <= item.seriesEndDate)
+      effectiveDate >= rangeStart &&
+      effectiveDate <= rangeEnd &&
+      (ex.completed || (Boolean(ex.overrideDueDate) && withinSeriesEnd))
     ) {
       candidateDates.push(ex.occurrenceDate);
       seenOccurrenceDates.add(ex.occurrenceDate);
@@ -234,11 +236,18 @@ export function expandWorkItemOccurrences(
     const effectiveDueDate = ex?.overrideDueDate ?? occDate;
     if (effectiveDueDate < rangeStart || effectiveDueDate > rangeEnd) continue;
 
+    const effectiveDueTime =
+      ex?.overrideDueTime !== undefined && ex.overrideDueTime !== null
+        ? ex.overrideDueTime === ''
+          ? null
+          : ex.overrideDueTime
+        : item.dueTime;
+
     results.push({
       workItemId: item.id,
       occurrenceDate: occDate,
       effectiveDueDate,
-      effectiveDueTime: ex?.overrideDueTime !== undefined && ex.overrideDueTime !== null ? ex.overrideDueTime : item.dueTime,
+      effectiveDueTime,
       title: ex?.overrideTitle ?? item.title,
       notes: ex?.overrideNotes ?? item.notes,
       isImportant: ex?.overrideIsImportant ?? item.isImportant,
@@ -256,7 +265,10 @@ export function expandWorkItemOccurrences(
 export interface SplitSeriesChanges {
   title?: string;
   notes?: string;
+  groupId?: string | null;
   dueTime?: string | null;
+  seriesEndDate?: string | null;
+  advanceAlerts?: AdvanceAlertOffset[];
   isImportant?: boolean;
   recurrenceRule?: RecurrenceRule | null;
   newAnchorDate?: string;
@@ -275,7 +287,13 @@ export async function splitRecurringSeries(
   workItemId: string,
   splitDate: string,
   changes: SplitSeriesChanges
-): Promise<{ oldSeries: WorkItem; newSeries: WorkItem; migratedExceptions: number; droppedUncompletedExceptions: number }> {
+): Promise<{
+  oldSeries: WorkItem;
+  newSeries: WorkItem;
+  migratedExceptions: number;
+  migratedExceptionRows: WorkItemException[];
+  droppedUncompletedExceptions: number;
+}> {
   return db.transaction('rw', [db.workItems, db.workItemExceptions], async () => {
     const item = await db.workItems.get(workItemId);
     if (!item || item.deletedAt !== null) {
@@ -312,14 +330,18 @@ export async function splitRecurringSeries(
     const newSeries: WorkItem = {
       ...item,
       id: newId,
+      groupId: changes.groupId !== undefined ? changes.groupId : item.groupId,
       title: changes.title !== undefined ? changes.title.trim() : item.title,
       notes: changes.notes !== undefined ? changes.notes : item.notes,
       dueTime: changes.dueTime !== undefined ? changes.dueTime : item.dueTime,
+      advanceAlerts: changes.advanceAlerts !== undefined ? changes.advanceAlerts : item.advanceAlerts,
       isImportant: changes.isImportant !== undefined ? changes.isImportant : item.isImportant,
       anchorDate: nextAnchorDate,
       anchorDay: nextAnchorDay,
       dueDate: nextAnchorDate,
-      seriesEndDate: item.seriesEndDate,
+      seriesEndDate: nextRule
+        ? (changes.seriesEndDate !== undefined ? changes.seriesEndDate : item.seriesEndDate)
+        : null,
       seriesRootId: item.seriesRootId ?? item.id,
       splitFromId: item.id,
       recurrenceRule: nextRule,
@@ -342,16 +364,19 @@ export async function splitRecurringSeries(
       .toArray();
 
     let migratedExceptions = 0;
+    const migratedExceptionRows: WorkItemException[] = [];
     let droppedUncompletedExceptions = 0;
 
     for (const ex of futureExceptions) {
       if (!scheduleChanged && !anchorDateChanged) {
-        await db.workItemExceptions.put({
+        const migratedRow: WorkItemException = {
           ...ex,
           workItemId: newSeries.id,
           localRev: ex.localRev + 1,
           updatedAt: now,
-        });
+        };
+        await db.workItemExceptions.put(migratedRow);
+        migratedExceptionRows.push(migratedRow);
         migratedExceptions++;
       } else if (!ex.completed) {
         // Schedule changed: drop non-completed future overrides, preserve any already-completed history on old series!
@@ -364,6 +389,7 @@ export async function splitRecurringSeries(
       oldSeries: updatedOld,
       newSeries,
       migratedExceptions,
+      migratedExceptionRows,
       droppedUncompletedExceptions,
     };
   });

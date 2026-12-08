@@ -119,6 +119,7 @@ export function SpotifyPlayerCard({
   const [playlistError, setPlaylistError] = useState<string | null>(null);
 
   const [embedStatus, setEmbedStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [embedRetryNonce, setEmbedRetryNonce] = useState(0);
   const [embedPlaying, setEmbedPlaying] = useState(false);
   const [playlistActivated, setPlaylistActivated] = useState(false);
   const [activeTrackUri, setActiveTrackUri] = useState<string | null>(null);
@@ -131,6 +132,8 @@ export function SpotifyPlayerCard({
   const embedPlayingRef = useRef(false);
   const loadedUriRef = useRef<string | null>(null);
   const pendingUriRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  const readyFallbackTimerRef = useRef<number | null>(null);
 
   // Mode 2: Spotify Now Playing (Read-Only PKCE)
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
@@ -144,6 +147,9 @@ export function SpotifyPlayerCard({
 
   const selectedPlaylist =
     playlists.find((p) => p.id === selectedPlaylistId) ?? playlists[0] ?? null;
+  const hasSelectedPlaylist = Boolean(selectedPlaylist);
+  const selectedPlaylistUriRef = useRef<string | null>(selectedPlaylist?.uri ?? null);
+  selectedPlaylistUriRef.current = selectedPlaylist?.uri ?? null;
 
   // Persist mode selection
   const handleSelectMode = (nextMode: SpotifyPlayerMode) => {
@@ -187,7 +193,7 @@ export function SpotifyPlayerCard({
 
   // Lazily initialize a SINGLE Spotify EmbedController ONLY when Playlist mode is opened
   useEffect(() => {
-    if (!playlistActivated || mode !== 'playlist' || !selectedPlaylist) return;
+    if (!playlistActivated || mode !== 'playlist' || !hasSelectedPlaylist) return;
     if (controllerRef.current) return;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -196,13 +202,12 @@ export function SpotifyPlayerCard({
     }
 
     let cancelled = false;
-    let readyFallbackTimer: number | null = null;
     setEmbedStatus('loading');
 
     void loadSpotifyIframeApi()
       .then((api) => {
-        if (cancelled || !embedHostRef.current || controllerRef.current) return;
-        const targetUri = selectedPlaylist.uri;
+        const targetUri = selectedPlaylistUriRef.current;
+        if (cancelled || !mountedRef.current || !embedHostRef.current || controllerRef.current || !targetUri) return;
         loadedUriRef.current = targetUri;
 
         // Pass an imperative child slot so Spotify's replaceChild(iframe, slot) stays isolated from React reconciliation
@@ -217,7 +222,7 @@ export function SpotifyPlayerCard({
             height: 152,
           },
           (controller) => {
-            if (cancelled) {
+            if (!mountedRef.current || controllerRef.current) {
               try {
                 controller.destroy?.();
               } catch {
@@ -228,19 +233,19 @@ export function SpotifyPlayerCard({
             controllerRef.current = controller;
 
             const markReady = () => {
-              if (cancelled || embedReadyRef.current) return;
+              if (!mountedRef.current || embedReadyRef.current) return;
               embedReadyRef.current = true;
-              if (readyFallbackTimer !== null) {
-                window.clearTimeout(readyFallbackTimer);
-                readyFallbackTimer = null;
+              if (readyFallbackTimerRef.current !== null) {
+                window.clearTimeout(readyFallbackTimerRef.current);
+                readyFallbackTimerRef.current = null;
               }
               setEmbedStatus('ready');
-              if (pendingUriRef.current && pendingUriRef.current !== loadedUriRef.current) {
-                const queued = pendingUriRef.current;
+              const desiredUri = pendingUriRef.current ?? selectedPlaylistUriRef.current;
+              if (desiredUri && desiredUri !== loadedUriRef.current) {
                 pendingUriRef.current = null;
-                loadedUriRef.current = queued;
+                loadedUriRef.current = desiredUri;
                 try {
-                  loadPlaylistEntity(controller, queued);
+                  loadPlaylistEntity(controller, desiredUri);
                 } catch {
                   setEmbedStatus('error');
                 }
@@ -249,10 +254,13 @@ export function SpotifyPlayerCard({
 
             controller.addListener('ready', markReady);
             // Safe fallback if a Spotify Embed build omits the ready event
-            readyFallbackTimer = window.setTimeout(markReady, 5000);
+            if (readyFallbackTimerRef.current !== null) {
+              window.clearTimeout(readyFallbackTimerRef.current);
+            }
+            readyFallbackTimerRef.current = window.setTimeout(markReady, 5000);
 
             controller.addListener('playback_update', (evt) => {
-              if (!evt?.data) return;
+              if (!mountedRef.current || !evt?.data) return;
               const nowPlaying = !evt.data.isPaused;
               if (nowPlaying || (evt.data.duration ?? 0) > 0) {
                 markReady();
@@ -265,7 +273,7 @@ export function SpotifyPlayerCard({
             });
 
             controller.addListener('playback_started', (evt) => {
-              if (!evt?.data) return;
+              if (!mountedRef.current || !evt?.data) return;
               markReady();
               embedPlayingRef.current = true;
               setEmbedPlaying(true);
@@ -277,16 +285,13 @@ export function SpotifyPlayerCard({
         );
       })
       .catch(() => {
-        if (!cancelled) setEmbedStatus('error');
+        if (!cancelled && mountedRef.current) setEmbedStatus('error');
       });
 
     return () => {
       cancelled = true;
-      if (readyFallbackTimer !== null) {
-        window.clearTimeout(readyFallbackTimer);
-      }
     };
-  }, [playlistActivated, mode, selectedPlaylist?.id]);
+  }, [playlistActivated, mode, hasSelectedPlaylist, embedRetryNonce]);
 
   // Switch playlist using loadEntity() on the SAME controller (never auto-plays!)
   useEffect(() => {
@@ -356,7 +361,13 @@ export function SpotifyPlayerCard({
 
   // Clean up controller ONLY when leaving Relax completely (unmount)
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      if (readyFallbackTimerRef.current !== null) {
+        window.clearTimeout(readyFallbackTimerRef.current);
+        readyFallbackTimerRef.current = null;
+      }
       try {
         if (embedReadyRef.current && embedPlayingRef.current) {
           controllerRef.current?.pause();
@@ -451,7 +462,12 @@ export function SpotifyPlayerCard({
         } catch {
           // ignore
         }
+        embedPlayingRef.current = false;
         setEmbedPlaying(false);
+        setActiveTrackUri(null);
+        setPlaylistArtworkUrl(null);
+        setTrackArtworkUrl(null);
+        setEmbedArtworkTitle(null);
       }
     }
   };
@@ -824,16 +840,37 @@ export function SpotifyPlayerCard({
                           'Could not load Spotify Embed (offline or restricted content). Tide ocean & rain audio still works offline.'
                         )}
                       </div>
-                      <a
-                        href={selectedPlaylist.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold underline"
-                        style={{ color: 'var(--ink)' }}
-                      >
-                        {pick('Mở trực tiếp trong Spotify', 'Open directly in Spotify')}
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              controllerRef.current?.destroy?.();
+                            } catch {
+                              // ignore
+                            }
+                            controllerRef.current = null;
+                            embedReadyRef.current = false;
+                            loadedUriRef.current = null;
+                            setEmbedRetryNonce((n) => n + 1);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold border cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                          style={{ borderColor: 'var(--line-strong)', color: 'var(--ink)' }}
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>{pick('Thử lại', 'Retry')}</span>
+                        </button>
+                        <a
+                          href={selectedPlaylist.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold underline"
+                          style={{ color: 'var(--ink)' }}
+                        >
+                          {pick('Mở trực tiếp trong Spotify', 'Open directly in Spotify')}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
                     </div>
                   )}
                 </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 interface ModalDialogProps {
   open: boolean;
@@ -46,8 +46,9 @@ export function ModalDialog({ open, onClose, titleId, wide = false, footer, chil
   const openRef = useRef(open);
   openRef.current = open;
   const [rendered, setRendered] = useState(open);
+  const shouldRender = open || rendered;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
 
@@ -70,8 +71,9 @@ export function ModalDialog({ open, onClose, titleId, wide = false, footer, chil
     };
 
     if (open) {
-      setRendered(true);
+      if (!rendered) setRendered(true);
       el.removeAttribute('data-closing');
+      // Children are already mounted synchronously via `shouldRender`, so showModal() finds focusable controls & animates cleanly
       if (!el.open && el.isConnected) {
         el.showModal();
       }
@@ -162,15 +164,15 @@ export function ModalDialog({ open, onClose, titleId, wide = false, footer, chil
       className={`tide-dialog ${wide ? 'tide-dialog-wide' : ''}`}
       {...({ closedby: 'any' } as Record<string, string>)}
     >
-      {rendered ? (
-        <div className="glass-panel-strong rounded-[24px] overflow-hidden max-h-[calc(100dvh-32px)] flex flex-col">
+      {shouldRender ? (
+        <div className="glass-modal rounded-[24px] overflow-hidden max-h-[calc(100dvh-32px)] flex flex-col">
           <div className="overflow-y-auto tide-scroll p-6 sm:p-7 flex-1 min-h-0">
             {children}
           </div>
           {footer && (
             <div
-              className="shrink-0 border-t px-6 sm:px-7 py-3.5"
-              style={{ borderColor: 'var(--line)', background: 'var(--glass-surface-strong)' }}
+              className="shrink-0 border-t px-6 sm:px-7 py-3.5 glass-modal-footer"
+              style={{ borderColor: 'var(--line)' }}
             >
               {footer}
             </div>

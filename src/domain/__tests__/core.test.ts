@@ -578,9 +578,9 @@ describe('4. Backup JSON v1 Round-Trip, Merge/Replace Safety & CSV Formula Sanit
     expect(exported).toContain('"includesWallpapers": false');
     expect(exported).not.toContain('serverVersion');
 
-    // Re-importing same backup in merge mode produces 0 duplicates
+    // Re-importing same backup in merge mode produces 0 duplicates (1 workItem + 2 default financeFunds match)
     const preview1 = await analyzeBackupImport(db, exported);
-    expect(preview1.identicalIdCount).toBe(1);
+    expect(preview1.identicalIdCount).toBe(3);
     const merge1 = await applyBackupImport(db, preview1.parsed, 'merge');
     expect(merge1.importedCount).toBe(0);
     expect(merge1.skippedIdenticalCount).toBeGreaterThanOrEqual(1);

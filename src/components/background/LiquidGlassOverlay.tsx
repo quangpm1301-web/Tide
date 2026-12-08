@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { FS_BLIT, FS_BLUR, FS_GLASS, VS_GLASS, VS_QUAD } from '../../lib/liquidGlassShaders';
 import { useUiStore } from '../../store/uiStore';
 import type { BackgroundMode } from '../../types/models';
@@ -157,8 +157,11 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
   zClassName = '-z-[5]',
 }: LiquidGlassOverlayProps) {
   const colorPalette = useUiStore((s) => s.colorPalette);
+  const language = useUiStore((s) => s.language);
+  const fontFamily = useUiStore((s) => s.fontFamily);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const redrawRef = useRef<((backdropChanged: boolean) => void) | null>(null);
+  const [restoreNonce, setRestoreNonce] = useState(0);
   const configRef = useRef({
     bgMode,
     gradientId,
@@ -185,6 +188,14 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
   useEffect(() => {
     redrawRef.current?.(true);
   }, [bgMode, gradientId, night, colorPalette, glassBlur, glassOpacity, refractionStrength, motionEnabled]);
+
+  // Re-measure panel geometry whenever language or font family changes (pill widths & card heights shift)
+  useEffect(() => {
+    redrawRef.current?.(false);
+    void document.fonts?.ready.then(() => {
+      redrawRef.current?.(false);
+    });
+  }, [language, fontFamily]);
 
   useEffect(() => {
     if (!enabled) {
@@ -215,6 +226,9 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
     const progBlur = createProgram(gl, VS_QUAD, FS_BLUR);
     const progGlass = createProgram(gl, VS_GLASS, FS_GLASS);
     if (!progBlit || !progBlur || !progGlass) {
+      if (progBlit) gl.deleteProgram(progBlit);
+      if (progBlur) gl.deleteProgram(progBlur);
+      if (progGlass) gl.deleteProgram(progGlass);
       document.documentElement.setAttribute('data-liquid-webgl', 'fallback');
       return;
     }
@@ -222,12 +236,16 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
     document.documentElement.setAttribute('data-liquid-webgl', 'active');
 
     const fullQuadBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, fullQuadBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    if (fullQuadBuf) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, fullQuadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    }
 
     const panelQuadBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, panelQuadBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+    if (panelQuadBuf) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, panelQuadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+    }
 
     const bgTex = createLinearTexture(gl);
     const blurTexA = createLinearTexture(gl);
@@ -236,6 +254,16 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
     const fboB = gl.createFramebuffer();
 
     if (!fullQuadBuf || !panelQuadBuf || !bgTex || !blurTexA || !blurTexB || !fboA || !fboB) {
+      if (bgTex) gl.deleteTexture(bgTex);
+      if (blurTexA) gl.deleteTexture(blurTexA);
+      if (blurTexB) gl.deleteTexture(blurTexB);
+      if (fboA) gl.deleteFramebuffer(fboA);
+      if (fboB) gl.deleteFramebuffer(fboB);
+      if (fullQuadBuf) gl.deleteBuffer(fullQuadBuf);
+      if (panelQuadBuf) gl.deleteBuffer(panelQuadBuf);
+      gl.deleteProgram(progBlit);
+      gl.deleteProgram(progBlur);
+      gl.deleteProgram(progGlass);
       document.documentElement.setAttribute('data-liquid-webgl', 'fallback');
       return;
     }
@@ -283,7 +311,6 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
     let fboReady = false;
     let disposed = false;
     let rafId: number | null = null;
-    let domRescanTimer: number | null = null;
 
     let domDirty = true;
     let rectDirty = true;
@@ -393,19 +420,22 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
         const oceanCanvas = cachedOceanCanvas;
         if (oceanCanvas && oceanCanvas.width > 0 && oceanCanvas.height > 0) {
           const oceanFrame = (oceanCanvas as HTMLCanvasElement & { __tideFrame?: number }).__tideFrame ?? 0;
-          const timeReady = now - lastBackdropUploadTs >= 44; // cap live backdrop upload+blur at ~22fps
-          if (!hasUploadedBackdrop || backdropDirty || (oceanFrame !== lastOceanFrame && timeReady)) {
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, bgTex);
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, oceanCanvas);
-            activeBlurTex = runBlurPasses(cfg.glassBlur);
-            hasUploadedBackdrop = true;
-            backdropDirty = false;
-            lastOceanFrame = oceanFrame;
-            lastBackdropUploadTs = now;
+          // Only upload oceanCanvas AFTER it has finished at least one full paint (never upload a cleared black canvas!)
+          if (oceanFrame > 0) {
+            const timeReady = now - lastBackdropUploadTs >= 44; // cap live backdrop upload+blur at ~22fps
+            if (!hasUploadedBackdrop || backdropDirty || (oceanFrame !== lastOceanFrame && timeReady)) {
+              gl.activeTexture(gl.TEXTURE0);
+              gl.bindTexture(gl.TEXTURE_2D, bgTex);
+              gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, oceanCanvas);
+              activeBlurTex = runBlurPasses(cfg.glassBlur);
+              hasUploadedBackdrop = true;
+              backdropDirty = false;
+              lastOceanFrame = oceanFrame;
+              lastBackdropUploadTs = now;
+            }
+            return true;
           }
-          return true;
         }
       }
 
@@ -448,11 +478,23 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stagingCanvas);
       activeBlurTex = runBlurPasses(cfg.glassBlur);
       hasUploadedBackdrop = true;
-      backdropDirty = false;
+      // Keep backdropDirty=true while waiting for OceanCanvas's first painted frame so we swap to live ocean immediately
+      backdropDirty = isOceanLive;
       return true;
     };
 
-    // Tier 1: Scan DOM for glass panels ONLY when DOM structure changes (debounced)
+    // Dedicated per-panel ResizeObserver: re-aligns all quads in the SAME frame whenever any pill/card changes width/height
+    // (e.g. "Đang đồng bộ..." -> "Đã đồng bộ", sidebar collapse, language/font change) without reallocating WebGL FBOs!
+    const panelResizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (disposed) return;
+            rectDirty = true;
+            renderFrame(performance.now());
+          })
+        : null;
+
+    // Tier 1: Scan DOM for glass panels ONLY when DOM structure changes
     const scanGlassPanels = () => {
       const container: ParentNode =
         scope === 'relax'
@@ -481,6 +523,16 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
         next.push({ el, parsedRadius });
       }
       trackedPanels = next;
+      if (panelResizeObserver) {
+        panelResizeObserver.disconnect();
+        for (let i = 0; i < next.length; i++) {
+          panelResizeObserver.observe(next[i]!.el);
+        }
+        if (scope === 'main') {
+          const headerEl = document.querySelector('header');
+          if (headerEl) panelResizeObserver.observe(headerEl);
+        }
+      }
       domDirty = false;
       rectDirty = true;
     };
@@ -516,6 +568,14 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
 
     const renderFrame = (now: number) => {
       if (disposed || document.hidden) return;
+      if (!domDirty) {
+        for (let i = 0; i < trackedPanels.length; i++) {
+          if (!trackedPanels[i]!.el.isConnected) {
+            domDirty = true;
+            break;
+          }
+        }
+      }
       if (domDirty) {
         scanGlassPanels();
       }
@@ -615,6 +675,7 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
         const oceanChanged = (needsOceanLookup || oceanFrame !== lastOceanFrame) && now - lastBackdropUploadTs >= 44;
 
         if (domDirty || rectDirty || backdropDirty || oceanChanged) {
+          if (oceanChanged) rectDirty = true;
           renderFrame(now);
         }
         if (shouldRunLiveLoop()) {
@@ -626,29 +687,37 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       rafId = window.requestAnimationFrame(step);
     };
 
+    const isGlassBearingNode = (node: Node): boolean => {
+      if (!(node instanceof HTMLElement)) return false;
+      if (
+        node.classList.contains('glass-panel') ||
+        node.classList.contains('glass-panel-strong') ||
+        node.classList.contains('glass-sidebar')
+      ) {
+        return true;
+      }
+      return Boolean(node.querySelector('.glass-panel, .glass-panel-strong, .glass-sidebar'));
+    };
+
     const scheduleDomRescan = () => {
       if (disposed) return;
-      if (domRescanTimer !== null) return;
-      domRescanTimer = window.setTimeout(() => {
-        domRescanTimer = null;
-        domDirty = true;
-        rectDirty = true;
-        scheduleRender();
-      }, 60);
+      domDirty = true;
+      rectDirty = true;
+      scheduleRender();
     };
 
     resizeBuffers();
+    renderFrame(performance.now());
     if (shouldRunLiveLoop()) {
       startLoop();
-    } else {
-      scheduleRender();
     }
 
     const onResize = () => {
       resizeBuffers();
       domDirty = true;
       rectDirty = true;
-      scheduleRender();
+      // Redraw synchronously right after buffer reallocation so resized WebGL buffer is never blank/black
+      renderFrame(performance.now());
     };
     const onScroll = () => {
       // Ultra-cheap scroll path: only reposition cached panel quads on existing GPU blur texture
@@ -664,10 +733,9 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       } else {
         backdropDirty = true;
         rectDirty = true;
+        renderFrame(performance.now());
         if (shouldRunLiveLoop()) {
           startLoop();
-        } else {
-          scheduleRender();
         }
       }
     };
@@ -679,6 +747,11 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
         rafId = null;
       }
     };
+    const onContextRestored = () => {
+      if (!disposed) {
+        setRestoreNonce((n) => n + 1);
+      }
+    };
 
     redrawRef.current = (backdropChanged: boolean) => {
       if (backdropChanged) {
@@ -688,21 +761,49 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       }
       domDirty = true;
       rectDirty = true;
+      renderFrame(performance.now());
       if (shouldRunLiveLoop()) {
         startLoop();
-      } else {
-        scheduleRender();
       }
     };
 
-    // Only observe structural node additions/removals (debounced 60ms) — ignore noisy hover/typing attribute mutations!
+    // Immediate next-frame DOM rescan when glass elements mount/unmount, AND rect refresh when content inside a tracked panel changes!
     const mutationObserver = new MutationObserver((records) => {
+      let hasDisconnected = false;
+      for (let i = 0; i < trackedPanels.length; i++) {
+        if (!trackedPanels[i]!.el.isConnected) {
+          hasDisconnected = true;
+          break;
+        }
+      }
+      if (hasDisconnected) {
+        scheduleDomRescan();
+        return;
+      }
+      let interiorChanged = false;
       for (let i = 0; i < records.length; i++) {
         const r = records[i]!;
-        if (r.addedNodes.length > 0 || r.removedNodes.length > 0) {
-          scheduleDomRescan();
-          return;
+        for (let j = 0; j < r.addedNodes.length; j++) {
+          if (isGlassBearingNode(r.addedNodes[j]!)) {
+            scheduleDomRescan();
+            return;
+          }
         }
+        for (let j = 0; j < r.removedNodes.length; j++) {
+          if (isGlassBearingNode(r.removedNodes[j]!)) {
+            scheduleDomRescan();
+            return;
+          }
+        }
+        if (!interiorChanged && r.target instanceof HTMLElement) {
+          if (r.target.closest('.glass-panel, .glass-panel-strong, .glass-sidebar, header')) {
+            interiorChanged = true;
+          }
+        }
+      }
+      if (interiorChanged) {
+        rectDirty = true;
+        scheduleRender();
       }
     });
     mutationObserver.observe(document.body, {
@@ -710,20 +811,22 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       subtree: true,
     });
 
+    // Observe the fixed full-viewport canvas itself (not documentElement height) so content changes never reallocate WebGL FBOs
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
             resizeBuffers();
             rectDirty = true;
-            scheduleRender();
+            renderFrame(performance.now());
           })
         : null;
-    resizeObserver?.observe(document.documentElement);
+    resizeObserver?.observe(canvas);
 
     const onPanelLayoutChanged = () => {
       domDirty = true;
       rectDirty = true;
-      scheduleRender();
+      // Redraw synchronously when triggered from React useLayoutEffect on route/sidebar toggle (0 ghost frames!)
+      renderFrame(performance.now());
     };
     const onLayoutSettled = (e: Event) => {
       const target = e.target;
@@ -745,6 +848,7 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
     document.addEventListener('animationend', onLayoutSettled, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
     canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     return () => {
       disposed = true;
@@ -753,11 +857,8 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
-      if (domRescanTimer !== null) {
-        window.clearTimeout(domRescanTimer);
-        domRescanTimer = null;
-      }
       mutationObserver.disconnect();
+      panelResizeObserver?.disconnect();
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, { capture: true });
@@ -766,6 +867,7 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       document.removeEventListener('animationend', onLayoutSettled, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
 
       gl.deleteTexture(bgTex);
       gl.deleteTexture(blurTexA);
@@ -778,7 +880,7 @@ export const LiquidGlassOverlay = memo(function LiquidGlassOverlay({
       gl.deleteProgram(progBlur);
       gl.deleteProgram(progGlass);
     };
-  }, [enabled, scope]);
+  }, [enabled, scope, restoreNonce]);
 
   if (!enabled) return null;
 

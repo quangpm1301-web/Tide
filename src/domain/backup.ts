@@ -2,8 +2,8 @@ import { z } from 'zod';
 import {
   createUuid,
   ensureWorkspaceDefaults,
-  getDefaultNoteGroupId,
-  getDefaultTaskGroupId,
+  resolveDefaultNoteGroupId,
+  resolveDefaultTaskGroupId,
   type TideDatabase,
 } from '../db/dexie';
 import {
@@ -114,7 +114,7 @@ const backupExceptionSchema = z.object({
   overrideTitle: nonEmptyTrimmed.nullable(),
   overrideNotes: z.string().nullable(),
   overrideDueDate: z.string().regex(dateRe).nullable(),
-  overrideDueTime: z.string().regex(timeRe).nullable(),
+  overrideDueTime: z.union([z.string().regex(timeRe), z.literal('')]).nullable(),
   overrideIsImportant: z.boolean().nullable(),
   updatedAt: z.string(),
 });
@@ -393,20 +393,50 @@ export async function analyzeBackupImport(
     }
   }
 
-  // Count identical vs conflicting IDs against current workspace
+  // Count identical vs conflicting IDs against current workspace across all entity tables
   let identicalIdCount = 0;
   let conflictingIdCount = 0;
 
-  const existingItems = new Map((await db.workItems.toArray()).map((x) => [x.id, x]));
-  for (const w of d.workItems) {
-    const ex = existingItems.get(w.id);
-    if (!ex) continue;
-    if (canonicalContentHash(ex as unknown as Record<string, unknown>) === canonicalContentHash(w as unknown as Record<string, unknown>)) {
-      identicalIdCount++;
-    } else {
-      conflictingIdCount++;
+  const [
+    existingItems,
+    existingNotes,
+    existingProjects,
+    existingProjectNodes,
+    existingFunds,
+    existingTx,
+    existingBudgets,
+  ] = await Promise.all([
+    db.workItems.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+    db.quickNotes.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+    db.projects.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+    db.projectNodes.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+    db.financeFunds.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+    db.financeTransactions.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+    db.financeMonthlyBudgets.toArray().then((rows) => new Map(rows.map((x) => [x.id, x]))),
+  ]);
+
+  const countDiffs = <T extends { id: string }>(incoming: T[], existingMap: Map<string, unknown>) => {
+    for (const row of incoming) {
+      const ex = existingMap.get(row.id);
+      if (!ex) continue;
+      if (
+        canonicalContentHash(ex as Record<string, unknown>) ===
+        canonicalContentHash(row as unknown as Record<string, unknown>)
+      ) {
+        identicalIdCount++;
+      } else {
+        conflictingIdCount++;
+      }
     }
-  }
+  };
+
+  countDiffs(d.workItems, existingItems);
+  countDiffs(d.quickNotes, existingNotes);
+  countDiffs(d.projects, existingProjects);
+  countDiffs(d.projectNodes, existingProjectNodes);
+  countDiffs(d.financeFunds, existingFunds);
+  countDiffs(d.financeTransactions, existingTx);
+  countDiffs(d.financeMonthlyBudgets, existingBudgets);
 
   const warnings: string[] = [
     'Bản sao lưu JSON không bao gồm ảnh nền cá nhân tải lên từ máy.',
@@ -462,8 +492,10 @@ export async function applyBackupImport(
   conflictPolicy: 'keep_existing' | 'fork_copy' = 'fork_copy'
 ): Promise<BackupApplyResult> {
   await ensureWorkspaceDefaults(db);
-  const defTaskGroupId = getDefaultTaskGroupId(db.namespace);
-  const defNoteGroupId = getDefaultNoteGroupId(db.namespace);
+  const [defTaskGroupId, defNoteGroupId] = await Promise.all([
+    resolveDefaultTaskGroupId(db),
+    resolveDefaultNoteGroupId(db),
+  ]);
   const d = parsed.data;
   const nowIso = new Date().toISOString();
 
@@ -490,6 +522,9 @@ export async function applyBackupImport(
       db.financeFunds,
       db.financeTransactions,
       db.financeMonthlyBudgets,
+      db.syncOutbox,
+      db.syncConflicts,
+      db.notificationDispatches,
     ],
     async () => {
       // Map imported default group IDs onto the protected deterministic default group IDs
@@ -514,6 +549,9 @@ export async function applyBackupImport(
           db.financeFunds.clear(),
           db.taskGroups.clear(),
           db.noteGroups.clear(),
+          db.syncOutbox.clear(),
+          db.syncConflicts.clear(),
+          db.notificationDispatches.clear(),
         ]);
 
         const meta = await db.accountMeta.get('account');
@@ -746,6 +784,20 @@ export async function applyBackupImport(
       for (const ex of d.workItemExceptions) {
         const targetItemId = workItemIdRemap.get(ex.workItemId);
         if (!targetItemId) continue;
+        const wasForked = targetItemId !== ex.workItemId;
+        if (wasForked) {
+          await db.workItemExceptions.put({
+            ...ex,
+            id: createUuid(),
+            workItemId: targetItemId,
+            serverVersion: 1,
+            commitSeq: 0,
+            localRev: 1,
+            lastOpId: null,
+          });
+          importedCount++;
+          continue;
+        }
         const existing = await db.workItemExceptions.get(ex.id);
         if (!existing) {
           await db.workItemExceptions.put({
@@ -794,6 +846,104 @@ export async function applyBackupImport(
         }
       }
 
+      // Safe Merge for Projects & ProjectNodes (remaps IDs cleanly on conflict fork)
+      const projectIdRemap = new Map<string, string>();
+      const forkedProjectIds = new Set<string>();
+      for (const p of d.projects) {
+        const existing = await db.projects.get(p.id);
+        if (!existing) {
+          projectIdRemap.set(p.id, p.id);
+          await db.projects.put({
+            ...p,
+            serverVersion: 1,
+            commitSeq: 0,
+            localRev: 1,
+            lastOpId: null,
+          });
+          importedCount++;
+        } else if (
+          canonicalContentHash(existing as unknown as Record<string, unknown>) ===
+          canonicalContentHash(p as unknown as Record<string, unknown>)
+        ) {
+          projectIdRemap.set(p.id, p.id);
+          skippedIdenticalCount++;
+        } else {
+          forkedConflictCount++;
+          if (conflictPolicy === 'fork_copy') {
+            const newProjId = createUuid();
+            projectIdRemap.set(p.id, newProjId);
+            forkedProjectIds.add(p.id);
+            await db.projects.put({
+              ...p,
+              id: newProjId,
+              title: `${p.title} (Bản nhập)`,
+              serverVersion: 1,
+              commitSeq: 0,
+              localRev: 1,
+              lastOpId: null,
+            });
+            importedCount++;
+          }
+        }
+      }
+
+      // Pass 1: determine target IDs for every imported ProjectNode so parentId remaps stay valid
+      const nodeIdRemap = new Map<string, string>();
+      const nodesToWrite: {
+        source: (typeof d.projectNodes)[number];
+        targetId: string;
+        targetProjectId: string;
+      }[] = [];
+      for (const pn of d.projectNodes) {
+        const targetProjectId = projectIdRemap.get(pn.projectId);
+        if (!targetProjectId) continue;
+
+        if (forkedProjectIds.has(pn.projectId)) {
+          const newNodeId = createUuid();
+          nodeIdRemap.set(pn.id, newNodeId);
+          nodesToWrite.push({ source: pn, targetId: newNodeId, targetProjectId });
+          continue;
+        }
+
+        const existing = await db.projectNodes.get(pn.id);
+        if (!existing) {
+          nodeIdRemap.set(pn.id, pn.id);
+          nodesToWrite.push({ source: pn, targetId: pn.id, targetProjectId });
+        } else if (
+          canonicalContentHash(existing as unknown as Record<string, unknown>) ===
+          canonicalContentHash(pn as unknown as Record<string, unknown>)
+        ) {
+          nodeIdRemap.set(pn.id, pn.id);
+          skippedIdenticalCount++;
+        } else {
+          forkedConflictCount++;
+          if (conflictPolicy === 'fork_copy') {
+            const newNodeId = createUuid();
+            nodeIdRemap.set(pn.id, newNodeId);
+            nodesToWrite.push({ source: pn, targetId: newNodeId, targetProjectId });
+          } else {
+            nodeIdRemap.set(pn.id, pn.id);
+          }
+        }
+      }
+
+      // Pass 2: persist ProjectNodes with remapped projectId & parentId
+      for (const entry of nodesToWrite) {
+        const pn = entry.source;
+        const mappedParentId = pn.parentId ? (nodeIdRemap.get(pn.parentId) ?? null) : null;
+        await db.projectNodes.put({
+          ...pn,
+          id: entry.targetId,
+          projectId: entry.targetProjectId,
+          parentId: mappedParentId,
+          serverVersion: 1,
+          commitSeq: 0,
+          localRev: 1,
+          lastOpId: null,
+        });
+        importedCount++;
+      }
+
       for (const f of d.financeFunds) {
         const existing = await db.financeFunds.get(f.id);
         if (!existing) {
@@ -816,6 +966,32 @@ export async function applyBackupImport(
           skippedIdenticalCount++;
         } else {
           // Finance: never duplicate silently on merge conflict; leave existing untouched and count conflict
+          forkedConflictCount++;
+        }
+      }
+
+      // Safe Merge for Finance Monthly Budgets (deduplicated by id AND yearMonth+category)
+      const existingBudgets = await db.financeMonthlyBudgets.toArray();
+      const existingBudgetByKey = new Map(
+        existingBudgets.map((b) => [`${b.yearMonth}|${b.category.trim().toLowerCase()}`, b])
+      );
+      for (const b of d.financeMonthlyBudgets) {
+        const key = `${b.yearMonth}|${b.category.trim().toLowerCase()}`;
+        const existing = (await db.financeMonthlyBudgets.get(b.id)) ?? existingBudgetByKey.get(key);
+        if (!existing) {
+          const row: FinanceMonthlyBudget = {
+            ...b,
+            serverVersion: 1,
+            commitSeq: 0,
+            localRev: 1,
+            lastOpId: null,
+          };
+          await db.financeMonthlyBudgets.put(row);
+          existingBudgetByKey.set(key, row);
+          importedCount++;
+        } else if (existing.limitVnd === b.limitVnd) {
+          skippedIdenticalCount++;
+        } else {
           forkedConflictCount++;
         }
       }

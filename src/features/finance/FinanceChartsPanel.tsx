@@ -82,9 +82,7 @@ export function FinanceChartsPanel({
         if (t.kind === 'expense') {
           byCat.set(t.category, (byCat.get(t.category) ?? 0n) + BigInt(t.amountVnd));
         } else if (t.kind === 'refund') {
-          const prev = byCat.get(t.category) ?? 0n;
-          const next = prev - BigInt(t.amountVnd);
-          byCat.set(t.category, next > 0n ? next : 0n);
+          byCat.set(t.category, (byCat.get(t.category) ?? 0n) - BigInt(t.amountVnd));
         }
       }
     } else {

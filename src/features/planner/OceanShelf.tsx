@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { createUuid, type TideDatabase } from '../../db/dexie';
-import { todayLocalDate } from '../../domain/recurrence';
+import { addDaysLocal, expandWorkItemOccurrences, todayLocalDate } from '../../domain/recurrence';
 import { deleteTaskGroupWithUndo } from '../../domain/trash';
 import { maybeEnqueueDeleteTaskGroup, maybeEnqueueTaskGroup } from '../../lib/plannerOutboxHook';
 import { handleMenuKeyDown, handleTabListKeyDown } from '../../lib/a11y';
@@ -26,8 +26,10 @@ import {
   type DeviceSettings,
   type TaskGroup,
   type WorkItem,
+  type WorkItemException,
 } from '../../types/models';
 import { OceanCanvas } from '../../components/background/OceanCanvas';
+import { FloatingMenuPortal } from '../../components/ui/FloatingMenuPortal';
 
 interface OceanShelfProps {
   db: TideDatabase;
@@ -35,6 +37,7 @@ interface OceanShelfProps {
   deviceSettings: DeviceSettings;
   taskGroups: TaskGroup[];
   workItems: WorkItem[];
+  exceptions?: WorkItemException[];
 }
 
 export function OceanShelf({
@@ -43,6 +46,7 @@ export function OceanShelf({
   deviceSettings,
   taskGroups,
   workItems,
+  exceptions = [],
 }: OceanShelfProps) {
   const {
     shelfTab,
@@ -64,6 +68,7 @@ export function OceanShelf({
   const [editingGroupName, setEditingGroupName] = useState('');
   const [menuGroupId, setMenuGroupId] = useState<string | null>(null);
   const [displayMenuGroupId, setDisplayMenuGroupId] = useState<string | null>(null);
+  const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLButtonElement | null>(null);
   const menuGroupPresence = useAnimatedPresence(Boolean(menuGroupId), 155);
   const [colorPickerGroupId, setColorPickerGroupId] = useState<string | null>(null);
   const [displayColorGroupId, setDisplayColorGroupId] = useState<string | null>(null);
@@ -73,7 +78,7 @@ export function OceanShelf({
     height: 0,
     visible: false,
   });
-  const shelfRef = useRef<HTMLElement>(null);
+  const colorPickerRef = useRef<HTMLDivElement>(null);
   const lastMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -84,18 +89,22 @@ export function OceanShelf({
     if (colorPickerGroupId) setDisplayColorGroupId(colorPickerGroupId);
   }, [colorPickerGroupId]);
 
-  // Close group action menu / color picker on Escape or outside click (and restore focus on Escape)
+  // Clear open group menu / color picker whenever switching shelf tabs
   useEffect(() => {
-    if (!menuGroupId && !colorPickerGroupId) return;
+    setMenuGroupId(null);
+    setColorPickerGroupId(null);
+  }, [shelfTab]);
+
+  // Close color picker on Escape or clicking anywhere outside the color picker
+  useEffect(() => {
+    if (!colorPickerGroupId) return;
     const onDown = (e: MouseEvent) => {
-      if (shelfRef.current && !shelfRef.current.contains(e.target as Node)) {
-        setMenuGroupId(null);
+      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
         setColorPickerGroupId(null);
       }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setMenuGroupId(null);
         setColorPickerGroupId(null);
         lastMenuTriggerRef.current?.focus();
       }
@@ -106,29 +115,65 @@ export function OceanShelf({
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [menuGroupId, colorPickerGroupId]);
+  }, [colorPickerGroupId]);
 
   const today = todayLocalDate();
-  const activeGroups = [...taskGroups]
-    .filter((g) => g.deletedAt === null)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const activeGroups = useMemo(
+    () =>
+      [...taskGroups]
+        .filter((g) => g.deletedAt === null)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [taskGroups]
+  );
 
-  const activeItems = workItems.filter((w) => w.deletedAt === null);
-  const activeTasks = activeItems.filter((w) => w.kind === 'task');
-  const activeReminders = activeItems.filter((w) => w.kind === 'reminder');
+  const activeItems = useMemo(() => workItems.filter((w) => w.deletedAt === null), [workItems]);
+  const activeTasks = useMemo(() => activeItems.filter((w) => w.kind === 'task'), [activeItems]);
+  const activeReminders = useMemo(() => activeItems.filter((w) => w.kind === 'reminder'), [activeItems]);
 
-  // Reminder bucket counts
-  const overdueCount = activeReminders.filter(
-    (r) => !r.completed && r.dueDate !== null && r.dueDate < today
-  ).length;
-  const todayCount = activeReminders.filter(
-    (r) => !r.completed && r.dueDate === today
-  ).length;
-  const importantCount = activeReminders.filter((r) => !r.completed && r.isImportant).length;
-  const upcomingCount = activeReminders.filter(
-    (r) => !r.completed && r.dueDate !== null && r.dueDate > today
-  ).length;
-  const completedRemindersCount = activeReminders.filter((r) => r.completed).length;
+  // Reminder bucket counts (expanded for recurring series so counts match PlannerPage)
+  const { overdueCount, todayCount, importantCount, upcomingCount, completedRemindersCount } = useMemo(() => {
+    const windowStart = addDaysLocal(today, -90);
+    const windowEnd = addDaysLocal(today, 60);
+    let overdue = 0;
+    let todayC = 0;
+    let important = 0;
+    let upcoming = 0;
+    let completed = 0;
+
+    for (const r of activeReminders) {
+      if (!r.recurrenceRule) {
+        if (r.completed) {
+          completed++;
+        } else {
+          if (r.dueDate !== null && r.dueDate < today) overdue++;
+          if (r.dueDate === today) todayC++;
+          if (r.isImportant) important++;
+          if (r.dueDate !== null && r.dueDate > today) upcoming++;
+        }
+        continue;
+      }
+
+      const occs = expandWorkItemOccurrences(r, exceptions, windowStart, windowEnd);
+      for (const occ of occs) {
+        if (occ.completed) {
+          completed++;
+        } else {
+          if (occ.effectiveDueDate < today) overdue++;
+          if (occ.effectiveDueDate === today) todayC++;
+          if (occ.isImportant) important++;
+          if (occ.effectiveDueDate > today) upcoming++;
+        }
+      }
+    }
+
+    return {
+      overdueCount: overdue,
+      todayCount: todayC,
+      importantCount: important,
+      upcomingCount: upcoming,
+      completedRemindersCount: completed,
+    };
+  }, [activeReminders, exceptions, today]);
 
   const toggleNight = async () => {
     const nextNight = !preferences.oceanNight;
@@ -200,17 +245,27 @@ export function OceanShelf({
   const handleReorderGroup = async (index: number, delta: -1 | 1) => {
     const targetIdx = index + delta;
     if (targetIdx < 0 || targetIdx >= activeGroups.length) return;
-    const gA = activeGroups[index]!;
-    const gB = activeGroups[targetIdx]!;
+    const reordered = [...activeGroups];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved!);
+
     const now = new Date().toISOString();
-    const nextA: TaskGroup = { ...gA, sortOrder: gB.sortOrder, localRev: gA.localRev + 1, updatedAt: now };
-    const nextB: TaskGroup = { ...gB, sortOrder: gA.sortOrder, localRev: gB.localRev + 1, updatedAt: now };
-    await db.transaction('rw', db.taskGroups, async () => {
-      await db.taskGroups.put(nextA);
-      await db.taskGroups.put(nextB);
+    const changed: TaskGroup[] = [];
+    reordered.forEach((g, idx) => {
+      if (g.sortOrder !== idx) {
+        changed.push({ ...g, sortOrder: idx, localRev: g.localRev + 1, updatedAt: now });
+      }
     });
-    await maybeEnqueueTaskGroup(db, nextA, false);
-    await maybeEnqueueTaskGroup(db, nextB, false);
+    if (changed.length > 0) {
+      await db.transaction('rw', db.taskGroups, async () => {
+        for (const item of changed) {
+          await db.taskGroups.put(item);
+        }
+      });
+      for (const item of changed) {
+        await maybeEnqueueTaskGroup(db, item, false);
+      }
+    }
     setMenuGroupId(null);
   };
 
@@ -248,18 +303,22 @@ export function OceanShelf({
     ? activeGroups.find((g) => g.id === selectedTaskGroupId) ?? null
     : null;
 
+  const displayMenuGroupIdx = displayMenuGroupId
+    ? activeGroups.findIndex((g) => g.id === displayMenuGroupId)
+    : -1;
+  const displayMenuGroup = displayMenuGroupIdx >= 0 ? activeGroups[displayMenuGroupIdx]! : null;
+
   return (
     <section
-      ref={shelfRef}
       aria-label={pick('Danh mục công việc và lời nhắc', 'Tasks and reminders sidebar')}
-      className="relative overflow-hidden rounded-[24px] border shadow-sm xl:sticky xl:top-5"
+      className="relative rounded-[24px] border shadow-sm xl:sticky xl:top-5"
       style={{
         borderColor: 'var(--line)',
         boxShadow: 'var(--shadow-soft)',
       }}
     >
-      {/* Embedded Ocean Canvas backdrop with calibrated readability scrim */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+      {/* Embedded Ocean Canvas backdrop clipped inside rounded card without clipping menus */}
+      <div className="absolute inset-0 overflow-hidden rounded-[24px] pointer-events-none" aria-hidden="true">
         <OceanCanvas
           night={preferences.oceanNight}
           motionEnabled={deviceSettings.motionEnabled}
@@ -270,8 +329,8 @@ export function OceanShelf({
           className="absolute inset-0"
           style={{
             background: preferences.oceanNight
-              ? 'linear-gradient(180deg, rgb(11 26 42 / 0.92) 0%, rgb(11 26 42 / 0.86) 66%, rgb(10 24 38 / 0.56) 100%)'
-              : 'linear-gradient(180deg, rgb(241 248 251 / 0.84) 0%, rgb(236 245 249 / 0.72) 60%, rgb(224 238 245 / 0.24) 100%)',
+              ? 'linear-gradient(180deg, color-mix(in srgb, var(--paper) 92%, transparent) 0%, color-mix(in srgb, var(--paper) 86%, transparent) 66%, color-mix(in srgb, var(--paper) 54%, transparent) 100%)'
+              : 'linear-gradient(180deg, color-mix(in srgb, var(--paper) 86%, transparent) 0%, color-mix(in srgb, var(--paper) 74%, transparent) 60%, color-mix(in srgb, var(--paper) 26%, transparent) 100%)',
           }}
         />
       </div>
@@ -284,7 +343,7 @@ export function OceanShelf({
           onKeyDown={(e) => handleTabListKeyDown(e, ['tasks', 'reminders'] as const, shelfTab, setShelfTab)}
           className="grid grid-cols-2 p-1 rounded-full border mb-5"
           style={{
-            background: preferences.oceanNight ? 'rgb(10 23 36 / 0.78)' : 'rgb(232 242 247 / 0.72)',
+            background: 'color-mix(in srgb, var(--paper) 72%, var(--soft))',
             borderColor: 'var(--line)',
           }}
         >
@@ -366,8 +425,8 @@ export function OceanShelf({
                   }}
                   placeholder={pick('Tên nhóm mới...', 'New group name...')}
                   autoFocus
-                  className="flex-1 min-w-0 rounded-xl px-3.5 py-2 text-[1rem] border bg-white/90 dark:bg-slate-900/85"
-                  style={{ borderColor: 'var(--line-strong)' }}
+                  className="flex-1 min-w-0 rounded-xl px-3.5 py-2 text-[1rem] border"
+                  style={{ borderColor: 'var(--line-strong)', background: 'var(--preview-item-bg)' }}
                 />
                 <button
                   type="button"
@@ -397,45 +456,50 @@ export function OceanShelf({
             >
               <li
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 rounded-2xl tide-glide-bg bg-white/65 dark:bg-slate-900/55"
+                className="pointer-events-none absolute inset-x-0 top-0 rounded-2xl tide-glide-bg"
                 style={{
+                  background: 'color-mix(in srgb, var(--paper) 64%, transparent)',
                   transform: `translateY(${groupGlide.top}px)`,
                   height: `${groupGlide.height}px`,
-                  opacity: groupGlide.visible ? 1 : 0,
+                  opacity: groupGlide.visible && !colorPickerGroupId ? 1 : 0,
                 }}
               />
-              {activeGroups.map((group, idx) => {
+              {activeGroups.map((group) => {
                 const count = activeTasks.filter(
                   (t) => t.groupId === group.id && !t.completed
                 ).length;
                 const selected = selectedTaskGroupId === group.id;
                 const isEditing = editingGroupId === group.id;
                 const menuOpen = menuGroupId === group.id;
-                const menuVisible = menuGroupPresence.mounted && displayMenuGroupId === group.id;
-                const menuClosing = menuGroupPresence.closing || menuGroupId !== group.id;
                 const colorPickerVisible = colorPickerPresence.mounted && displayColorGroupId === group.id;
                 const colorPickerClosing = colorPickerPresence.closing || colorPickerGroupId !== group.id;
 
                 return (
                   <li
                     key={group.id}
-                    onMouseEnter={(e) => {
-                      if (!selected) {
-                        setGroupGlide({
-                          top: e.currentTarget.offsetTop,
-                          height: e.currentTarget.offsetHeight,
-                          visible: true,
-                        });
-                      } else {
-                        setGroupGlide((g) => ({ ...g, visible: false }));
-                      }
-                    }}
-                    className={`relative ${menuVisible || colorPickerVisible ? 'z-30' : 'z-10'}`}
+                    className={`relative ${colorPickerVisible ? 'z-30' : 'z-10'}`}
                   >
                     <div
+                      onMouseEnter={(e) => {
+                        const parentLi = e.currentTarget.parentElement;
+                        if (!selected && !colorPickerGroupId && parentLi) {
+                          setGroupGlide({
+                            top: parentLi.offsetTop,
+                            height: e.currentTarget.offsetHeight,
+                            visible: true,
+                          });
+                        } else {
+                          setGroupGlide((g) => ({ ...g, visible: false }));
+                        }
+                      }}
                       className={`group flex items-center gap-2.5 px-3 py-2 rounded-2xl transition-colors ${
-                        selected ? 'bg-white/88 dark:bg-slate-900/82 shadow-xs' : ''
+                        selected ? 'shadow-xs' : ''
                       }`}
+                      style={
+                        selected
+                          ? { background: 'color-mix(in srgb, var(--paper) 88%, transparent)' }
+                          : undefined
+                      }
                     >
                       {/* Color Halo Dot */}
                       <span
@@ -450,7 +514,7 @@ export function OceanShelf({
                       </span>
 
                       {isEditing ? (
-                        <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                        <div className="flex-1 flex items-center gap-1 min-w-0">
                           <input
                             type="text"
                             value={editingGroupName}
@@ -464,8 +528,8 @@ export function OceanShelf({
                               }
                             }}
                             autoFocus
-                            className="flex-1 min-w-0 rounded-lg px-2.5 py-1 text-[1rem] border bg-white/95 dark:bg-slate-900/95"
-                            style={{ borderColor: 'var(--line-strong)' }}
+                            className="flex-1 min-w-0 rounded-lg px-2.5 py-1 text-[1rem] border"
+                            style={{ borderColor: 'var(--line-strong)', background: 'var(--preview-item-bg)' }}
                           />
                           <button
                             type="button"
@@ -474,6 +538,14 @@ export function OceanShelf({
                             className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
                           >
                             <Check className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingGroupId(null)}
+                            aria-label={pick('Hủy đổi tên', 'Cancel rename')}
+                            className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                          >
+                            <X className="w-4 h-4" />
                           </button>
                         </div>
                       ) : (
@@ -500,6 +572,7 @@ export function OceanShelf({
                           type="button"
                           onClick={(e) => {
                             lastMenuTriggerRef.current = e.currentTarget;
+                            setMenuAnchorEl(e.currentTarget);
                             setColorPickerGroupId(null);
                             setMenuGroupId(menuOpen ? null : group.id);
                           }}
@@ -517,81 +590,12 @@ export function OceanShelf({
                       )}
                     </div>
 
-                    {/* Per-Group Action Menu */}
-                    {menuVisible && (
-                      <div
-                        role="menu"
-                        aria-label={pick(`Hành động cho nhóm ${group.name}`, `Actions for ${localizeDefaultName(group.name, lang)}`)}
-                        onKeyDown={handleMenuKeyDown}
-                        data-closing={menuClosing ? 'true' : undefined}
-                        className="absolute right-2 top-11 w-52 p-1.5 rounded-2xl glass-popover z-50 space-y-0.5 tide-pop-in"
-                        style={{ borderColor: 'var(--line-strong)' }}
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          autoFocus
-                          onClick={() => {
-                            setMenuGroupId(null);
-                            setColorPickerGroupId(group.id);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
-                        >
-                          <Palette className="w-4 h-4 opacity-75" />
-                          {pick('Đổi màu nhóm', 'Change color')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuGroupId(null);
-                            setEditingGroupId(group.id);
-                            setEditingGroupName(group.name);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
-                        >
-                          <Pencil className="w-4 h-4 opacity-75" />
-                          {pick('Đổi tên', 'Rename')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={idx === 0}
-                          onClick={() => void handleReorderGroup(idx, -1)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
-                        >
-                          <ArrowUp className="w-4 h-4 opacity-75" />
-                          {pick('Di chuyển lên', 'Move up')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={idx === activeGroups.length - 1}
-                          onClick={() => void handleReorderGroup(idx, 1)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
-                        >
-                          <ArrowDown className="w-4 h-4 opacity-75" />
-                          {pick('Di chuyển xuống', 'Move down')}
-                        </button>
-                        {!group.isDefault && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => void handleDeleteGroup(group)}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer text-left"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                            {pick('Xóa nhóm', 'Delete group')}
-                          </button>
-                        )}
-                      </div>
-                    )}
-
                     {/* 14-Swatch + Custom Stage Color Picker */}
                     {colorPickerVisible && (
                       <div
+                        ref={colorPickerRef}
                         data-closing={colorPickerClosing ? 'true' : undefined}
-                        className="mt-1.5 ml-3 p-3 rounded-2xl glass-panel-strong flex flex-wrap items-center gap-2 tide-expand-panel"
+                        className="mt-1.5 ml-3 p-3 rounded-2xl glass-popover flex flex-wrap items-center gap-2 tide-expand-panel"
                       >
                         {STAGE_SWATCHES.map((hex) => (
                           <button
@@ -623,6 +627,83 @@ export function OceanShelf({
               })}
             </ul>
 
+            {/* Portal Per-Group Action Menu (auto-flips above bottom edge & escapes overflow clipping) */}
+            {displayMenuGroup && (
+              <FloatingMenuPortal
+                anchorEl={menuAnchorEl}
+                mounted={menuGroupPresence.mounted}
+                closing={menuGroupPresence.closing || !menuGroupId}
+                onClose={() => setMenuGroupId(null)}
+                align="right"
+                offsetY={6}
+                role="menu"
+                ariaLabel={pick(
+                  `Hành động cho nhóm ${displayMenuGroup.name}`,
+                  `Actions for ${localizeDefaultName(displayMenuGroup.name, lang)}`
+                )}
+                onKeyDown={handleMenuKeyDown}
+                className="w-52 p-1.5 rounded-2xl space-y-0.5"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  autoFocus
+                  onClick={() => {
+                    setMenuGroupId(null);
+                    setColorPickerGroupId(displayMenuGroup.id);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                >
+                  <Palette className="w-4 h-4 opacity-75" />
+                  {pick('Đổi màu nhóm', 'Change color')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuGroupId(null);
+                    setEditingGroupId(displayMenuGroup.id);
+                    setEditingGroupName(displayMenuGroup.name);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer text-left"
+                >
+                  <Pencil className="w-4 h-4 opacity-75" />
+                  {pick('Đổi tên', 'Rename')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={displayMenuGroupIdx <= 0}
+                  onClick={() => void handleReorderGroup(displayMenuGroupIdx, -1)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
+                >
+                  <ArrowUp className="w-4 h-4 opacity-75" />
+                  {pick('Di chuyển lên', 'Move up')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={displayMenuGroupIdx >= activeGroups.length - 1}
+                  onClick={() => void handleReorderGroup(displayMenuGroupIdx, 1)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer text-left"
+                >
+                  <ArrowDown className="w-4 h-4 opacity-75" />
+                  {pick('Di chuyển xuống', 'Move down')}
+                </button>
+                {!displayMenuGroup.isDefault && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleDeleteGroup(displayMenuGroup)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[0.9375rem] font-medium text-red-600 dark:text-red-400 hover:bg-red-500/12 cursor-pointer text-left"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    {pick('Xóa nhóm', 'Delete group')}
+                  </button>
+                )}
+              </FloatingMenuPortal>
+            )}
+
             {/* Unscheduled backlog preview */}
             {unscheduledTasks.length > 0 && (
               <div
@@ -641,8 +722,11 @@ export function OceanShelf({
                       key={task.id}
                       type="button"
                       onClick={() => openWorkItemModal({ editingId: task.id })}
-                      className="text-[0.875rem] font-medium px-3 py-1.5 rounded-full bg-white/85 dark:bg-slate-900/80 border hover:scale-[1.01] transition-transform cursor-pointer truncate max-w-full"
-                      style={{ borderColor: 'var(--line)' }}
+                      className="text-[0.875rem] font-medium px-3 py-1.5 rounded-full border hover:scale-[1.01] transition-transform cursor-pointer truncate max-w-full"
+                      style={{
+                        borderColor: 'var(--line)',
+                        background: 'color-mix(in srgb, var(--paper) 82%, transparent)',
+                      }}
                     >
                       {task.title}
                     </button>
@@ -676,10 +760,13 @@ export function OceanShelf({
                       type="button"
                       onClick={() => setSelectedReminderBucket(active ? 'all' : b.id)}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-[1.0625rem] font-semibold transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-white/85 dark:bg-slate-900/80 shadow-xs'
-                          : 'hover:bg-white/55 dark:hover:bg-slate-900/45'
+                        active ? 'shadow-xs' : 'hover:bg-black/5 dark:hover:bg-white/8'
                       }`}
+                      style={
+                        active
+                          ? { background: 'color-mix(in srgb, var(--paper) 86%, transparent)' }
+                          : undefined
+                      }
                     >
                       <span
                         className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
@@ -723,8 +810,8 @@ export function OceanShelf({
             }
             className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm border cursor-pointer transition-transform hover:scale-105 shrink-0"
             style={{
-              background: preferences.oceanNight ? '#102436' : 'rgb(242 248 251 / 0.82)',
-              color: preferences.oceanNight ? '#fde047' : '#0c1d28',
+              background: 'color-mix(in srgb, var(--paper) 86%, transparent)',
+              color: preferences.oceanNight ? '#fde047' : 'var(--ink)',
               borderColor: 'var(--line-strong)',
             }}
           >

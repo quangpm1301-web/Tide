@@ -1,5 +1,5 @@
 import type { TaskGroup, WorkItem, WorkItemException } from '../types/models';
-import { expandWorkItemOccurrences, type ExpandedOccurrence } from './recurrence';
+import { expandWorkItemOccurrences, todayLocalDate, type ExpandedOccurrence } from './recurrence';
 
 export interface ReviewGroupStat {
   id: string;
@@ -53,7 +53,8 @@ export function computePlanningReview(
   taskGroups: TaskGroup[],
   excludedReportIds: string[],
   rangeStart: string,
-  rangeEnd: string
+  rangeEnd: string,
+  asOfDate: string = todayLocalDate()
 ): PlanningReviewReport {
   const excludedSet = new Set(excludedReportIds);
   const groupMap = new Map(taskGroups.map((g) => [g.id, g]));
@@ -116,10 +117,11 @@ export function computePlanningReview(
     const sorted = [...occs].sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate));
     const hTotal = sorted.length;
     const hDone = sorted.filter((o) => o.completed).length;
-    // Trailing consecutive completion streak within the window
+    // Trailing consecutive completion streak up through asOfDate (future incomplete days don't break active streaks)
+    const streakPool = sorted.filter((o) => o.effectiveDueDate <= asOfDate || o.completed);
     let streak = 0;
-    for (let i = sorted.length - 1; i >= 0; i--) {
-      if (sorted[i]!.completed) streak++;
+    for (let i = streakPool.length - 1; i >= 0; i--) {
+      if (streakPool[i]!.completed) streak++;
       else break;
     }
     recurringHabits.push({

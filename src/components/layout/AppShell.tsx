@@ -194,12 +194,13 @@ export function AppShell({
         {/* Top bar (Mobile drawer trigger + Desktop floating account button) */}
         <header
           aria-hidden={isRelax}
-          className={`flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-20 transition-all duration-300 ${
-            isRelax ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'
+          {...(isRelax ? { inert: '' as unknown as boolean } : {})}
+          className={`flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-4 md:px-8 pt-4 md:pt-5 pb-2 relative z-40 transition-opacity duration-300 ${
+            isRelax ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100'
           }`}
           style={{ transitionTimingFunction: 'var(--ease-tide)' }}
         >
-          <div className="flex items-center gap-1.5 sm:gap-3 md:hidden shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 md:hidden min-w-0">
             <button
               ref={mobileMenuBtnRef}
               type="button"
@@ -265,7 +266,11 @@ export function AppShell({
                     : pick('Đã đăng nhập — bấm để đồng bộ Kế hoạch', 'Signed in — click to sync Planner')
                   : pick('Đã lưu trên thiết bị này — bấm để xem hoặc bật đồng bộ', 'Saved on this device — click to inspect or enable sync')
               }
-              className="inline-flex items-center justify-center gap-2 h-8 w-8 sm:w-auto sm:h-9 sm:px-3.5 rounded-full text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums"
+              className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 h-8 sm:h-9 rounded-full text-[0.8125rem] sm:text-[0.875rem] font-semibold glass-panel cursor-pointer hover:scale-[1.02] transition-transform tabular-nums ${
+                openConflictCount > 0 || epochStashCount > 0
+                  ? 'w-auto px-2.5 sm:px-3.5'
+                  : 'w-8 sm:w-auto sm:px-3.5'
+              }`}
               style={
                 openConflictCount > 0 || epochStashCount > 0
                   ? { borderColor: 'var(--accent-coral)', color: 'var(--accent-coral)' }
@@ -274,13 +279,15 @@ export function AppShell({
             >
               {openConflictCount > 0 ? (
                 <>
-                  <AlertTriangle className="w-4 h-4" />
-                  <span>{pick(`Xung đột (${openConflictCount})`, `Conflicts (${openConflictCount})`)}</span>
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{pick(`Xung đột (${openConflictCount})`, `Conflicts (${openConflictCount})`)}</span>
+                  <span className="sm:hidden">{openConflictCount}</span>
                 </>
               ) : epochStashCount > 0 ? (
                 <>
-                  <AlertTriangle className="w-4 h-4" />
-                  <span>{pick(`Phục hồi (${epochStashCount})`, `Recovery (${epochStashCount})`)}</span>
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{pick(`Phục hồi (${epochStashCount})`, `Recovery (${epochStashCount})`)}</span>
+                  <span className="sm:hidden">{epochStashCount}</span>
                 </>
               ) : syncing ? (
                 <>

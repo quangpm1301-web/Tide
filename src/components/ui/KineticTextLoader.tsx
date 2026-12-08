@@ -1241,7 +1241,7 @@ export function TideOpeningScreen({
       a.href = url;
       a.download = `tide-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setLocalExported(true);
       window.setTimeout(() => setLocalExported(false), 3200);
     } finally {

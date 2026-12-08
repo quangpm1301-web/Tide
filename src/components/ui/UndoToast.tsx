@@ -3,9 +3,11 @@ import { RotateCcw, X } from 'lucide-react';
 import type { TideDatabase } from '../../db/dexie';
 import { executeUndo } from '../../domain/trash';
 import { useI18n } from '../../lib/i18n';
+import { maybeEnqueueTaskGroup, maybeEnqueueWorkItem } from '../../lib/plannerOutboxHook';
 import { useAnimatedPresence } from '../../lib/useAnimatedPresence';
 import { useUiStore } from '../../store/uiStore';
 import type { UndoSnapshot } from '../../types/models';
+import { TopLayerToast } from './TopLayerToast';
 
 interface UndoToastProps {
   db: TideDatabase;
@@ -45,6 +47,22 @@ export function UndoToast({ db }: UndoToastProps) {
     const snap = activeUndo ?? displayUndo;
     setActiveUndo(null);
     const res = await executeUndo(db, snap);
+
+    // Enqueue restored Planner records back to Cloud Sync outbox so deletions don't remain stuck in cloud
+    if (!res.expired && res.restoredCount > 0) {
+      const skipped = new Set(res.skippedIds);
+      for (const ch of snap.changes) {
+        if (skipped.has(ch.id)) continue;
+        if (ch.table === 'taskGroups') {
+          const row = await db.taskGroups.get(ch.id);
+          if (row) await maybeEnqueueTaskGroup(db, row, false);
+        } else if (ch.table === 'workItems') {
+          const row = await db.workItems.get(ch.id);
+          if (row) await maybeEnqueueWorkItem(db, row, false);
+        }
+      }
+    }
+
     if (res.expired) {
       showNotice(
         'info',
@@ -67,11 +85,11 @@ export function UndoToast({ db }: UndoToastProps) {
   };
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      data-closing={toastPresence.closing ? 'true' : undefined}
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-full glass-popover shadow-lg max-w-[calc(100vw-24px)] tide-toast-enter"
+    <TopLayerToast
+      mounted={toastPresence.mounted}
+      closing={toastPresence.closing}
+      position="bottom"
+      className="flex items-center gap-3 px-4 py-3 rounded-full glass-popover shadow-lg max-w-[calc(100vw-24px)]"
     >
       <span className="text-[0.9375rem] font-medium truncate">{displayUndo.label}</span>
       <button
@@ -91,6 +109,6 @@ export function UndoToast({ db }: UndoToastProps) {
       >
         <X className="w-4 h-4" />
       </button>
-    </div>
+    </TopLayerToast>
   );
 }

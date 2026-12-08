@@ -553,7 +553,9 @@ export async function runPlannerSyncCycle(
 
         if (pullRes.commits.length > 0) {
           const pendingEntityIds = new Set(
-            (await db.syncOutbox.toArray()).flatMap((o) => o.affectedEntities.map((e) => e.entityId))
+            (await db.syncOutbox.toArray())
+              .filter((o) => o.status === 'pending' || o.status === 'syncing' || o.status === 'retry_wait')
+              .flatMap((o) => o.affectedEntities.map((e) => e.entityId))
           );
 
           await db.transaction(
